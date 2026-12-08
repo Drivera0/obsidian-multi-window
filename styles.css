@@ -1,6 +1,6 @@
 /* Multi Window plugin styles */
 
-/* ---- Per-window file tree ---------------------------------------------- */
+/* ---- Fallback file tree (used only if the core file explorer is off) ---- */
 
 .mw-file-tree {
 	padding: var(--size-4-2) var(--size-4-2) var(--size-4-8);
@@ -21,4 +21,50 @@
 
 .mw-prompt-input {
 	width: 100%;
+}
+
+/* ---- Sidebar columns in pop-out windows -------------------------------- */
+
+.workspace-window .mw-collapsed {
+	display: none !important;
+}
+
+/* Hide the resize handle that would sit against a collapsed column. */
+.workspace-window > :has(+ .mw-collapsed) > .workspace-leaf-resize-handle {
+	display: none;
+}
+
+/* ---- Ribbon + sidebar toggles in pop-out windows ----------------------- */
+
+.mw-ribbon {
+	flex: 0 0 auto;
+}
+
+.mw-ribbon.mw-ribbon-unavailable .side-dock-actions {
+	display: none;
+}
+
+.workspace-tab-header-container > .mw-sidebar-toggle {
+	flex: 0 0 auto;
+	align-self: center;
+	margin: 0 var(--size-4-1);
+	-webkit-app-region: no-drag;
+}
+
+/* ---- "Not the main window" indicator ----------------------------------- */
+
+.mw-window-badge {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 22px;
+	margin-bottom: var(--size-4-2);
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	cursor: default;
 }
