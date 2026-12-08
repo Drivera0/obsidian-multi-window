@@ -13,6 +13,7 @@ import {
 	getChildren,
 	getCurrentTabIndex,
 	getItemEl,
+	reapplyIconize,
 	selectTab,
 	setItemSize,
 } from "./internals";
@@ -238,6 +239,7 @@ export class WindowManager {
 			this.setCollapsed(m, "right", true);
 		}
 		workspace.setActiveLeaf(editor, { focus: true });
+		this.scheduleDecorationRefresh();
 		return m;
 	}
 
@@ -250,6 +252,24 @@ export class WindowManager {
 				await this.applyState(leaf, { type: "file-explorer" });
 			}
 		}
+	}
+
+	// ---- other plugins' decorations ---------------------------------------------------
+
+	/**
+	 * Ask plugins that decorate the file explorer (Iconize) to redo our
+	 * windows' explorers once they have settled. Runs twice: soon, and again
+	 * after slower vaults finish building the tree.
+	 */
+	scheduleDecorationRefresh(): void {
+		for (const delay of [300, 1500]) window.setTimeout(() => this.refreshDecorations(), delay);
+	}
+
+	private refreshDecorations(): void {
+		const explorers = this.getManagedWindows()
+			.flatMap((m) => (m.left ? this.leavesIn(m.left) : []))
+			.filter((l) => l.view?.getViewType() === "file-explorer");
+		if (explorers.length) reapplyIconize(this.app, explorers);
 	}
 
 	// ---- collapse / expand ----------------------------------------------------------
