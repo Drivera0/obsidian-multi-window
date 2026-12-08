@@ -1,13 +1,17 @@
-import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
+import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { beforeGetLeaf } from "./internals";
+import { Persistence } from "./persistence";
 import { WindowChrome } from "./windowChrome";
+import { WindowContext } from "./windowContext";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
-import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
+import { activeLeaf, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
 export default class MultiWindowPlugin extends Plugin {
 	manager!: WindowManager;
+	scope!: FolderScope;
 
 	async onload(): Promise<void> {
 		this.manager = new WindowManager(this.app);
@@ -19,6 +23,11 @@ export default class MultiWindowPlugin extends Plugin {
 			id: "open-new-window",
 			name: "Open new window",
 			callback: () => void this.openNewWindow(),
+		});
+		this.addCommand({
+			id: "open-folder-in-new-window",
+			name: "Open folder in new window",
+			callback: () => new FolderSuggestModal(this.app, (folder) => void this.openFolderWindow(folder)).open(),
 		});
 		this.addSidebarCommand("left");
 		this.addSidebarCommand("right");
@@ -34,7 +43,7 @@ export default class MultiWindowPlugin extends Plugin {
 		// window's editor first so the file opens in the SAME window.
 		this.register(
 			beforeGetLeaf(this.app.workspace, () => {
-				const active = this.app.workspace.activeLeaf;
+				const active = activeLeaf(this.app);
 				if (!active) return;
 				const m = this.manager.managedFor(active);
 				if (!m || !this.manager.isInSidebar(active, m)) return;
@@ -48,8 +57,40 @@ export default class MultiWindowPlugin extends Plugin {
 			this.manager.scheduleDecorationRefresh();
 		});
 
+		this.scope = this.addChild(new FolderScope(this.app, this.manager));
+		// Remember each window's folder, lock and collapsed sidebars across restarts.
+		this.addChild(new Persistence(this.app, this, this.manager, this.scope));
+		this.addScopeCommands();
+		this.registerEvent(
+			this.app.workspace.on("file-menu", (menu, file) => {
+				if (!(file instanceof TFolder) || file.isRoot()) return;
+				menu.addItem((item) =>
+					item
+						.setSection("open")
+						.setTitle("Open in new window")
+						.setIcon("app-window")
+						.onClick(() => void this.openFolderWindow(file)),
+				);
+				// In the main window or one of ours, unless its folder is locked: show only this folder here.
+				const win = activeWindow;
+				if (!this.scope.canScope(win)) return;
+				const current = this.scope.get(win);
+				if (current?.locked || current?.folder === file) return;
+				menu.addItem((item) =>
+					item
+						.setSection("open")
+						.setTitle("Show only this folder in this window")
+						.setIcon("folder-search")
+						.onClick(() => this.scope.set(win, file)),
+				);
+			}),
+		);
+
+		// Outline, backlinks... follow the note active in their own window.
+		this.addChild(new WindowContext(this.app, this.manager));
+
 		const chrome = new WindowChrome(this.app, this.manager);
-		this.addChild(new WindowIndicator(this.app, this.manager, chrome));
+		this.addChild(new WindowIndicator(this.app, this.manager, chrome, (win) => this.scope.label(win)));
 		this.addChild(chrome);
 	}
 
@@ -68,6 +109,44 @@ export default class MultiWindowPlugin extends Plugin {
 				return true;
 			},
 		});
+	}
+
+	/** Commands that act on the folder of the window they are run in. */
+	private addScopeCommands(): void {
+		const inWindow = (run: (win: Window) => void, when: (win: Window) => boolean) => (checking: boolean) => {
+			const win = activeWindow;
+			if (!this.scope.canScope(win) || !when(win)) return false;
+			if (!checking) run(win);
+			return true;
+		};
+		const unlocked = (win: Window) => !this.scope.get(win)?.locked;
+		const scoped = (win: Window) => !!this.scope.get(win);
+		this.addCommand({
+			id: "choose-window-folder",
+			name: "Show only one folder in this window",
+			checkCallback: inWindow((win) => this.scope.pick(win), unlocked),
+		});
+		this.addCommand({
+			id: "show-whole-vault",
+			name: "Show the whole vault in this window",
+			checkCallback: inWindow((win) => this.scope.set(win, null), (win) => scoped(win) && unlocked(win)),
+		});
+		this.addCommand({
+			id: "toggle-folder-lock",
+			name: "Lock or unlock this window's folder",
+			checkCallback: inWindow((win) => this.scope.setLocked(win, !this.scope.get(win)?.locked), scoped),
+		});
+	}
+
+	/** Open a new window that shows only `folder`, locked so it can't change by accident. */
+	async openFolderWindow(folder: TFolder): Promise<void> {
+		try {
+			const m = await this.manager.openWindow();
+			if (m) this.scope.set(m.win, folder, true);
+		} catch (err) {
+			console.error("[multi-window] could not open window", err);
+			new Notice("Multi Window: could not open a new window. See the developer console for details.");
+		}
 	}
 
 	async openNewWindow(): Promise<void> {

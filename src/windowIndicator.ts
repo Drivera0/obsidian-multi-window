@@ -1,4 +1,5 @@
 import { App, Component, setTooltip } from "obsidian";
+import { SCOPE_CHANGE_EVENT } from "./events";
 import type { WindowChrome } from "./windowChrome";
 import type { WindowManager } from "./windowManager";
 
@@ -7,19 +8,22 @@ const BODY_CLASS = "mw-secondary-window";
 
 /**
  * Makes it obvious a window is NOT the main window: a numbered badge at the
- * bottom of its ribbon and "Window N ·" at the
- * start of its title (shown in the taskbar and Alt+Tab). The main window is
+ * bottom of its ribbon and "Window N ·" (plus the window's folder, if it is
+ * scoped to one) at the start of its title (shown in the taskbar and Alt+Tab). The main window is
  * window 1; pop-outs are numbered 2, 3, ... in the order they were opened.
  */
 export class WindowIndicator extends Component {
 	private badges = new Map<Window, HTMLElement>();
 	private numbers = new Map<Window, number>();
 	private titleObservers = new Map<Window, MutationObserver>();
+	/** Title prefix last added to each window. */
+	private prefixes = new Map<Window, string>();
 
 	constructor(
 		private app: App,
 		private manager: WindowManager,
 		chrome: WindowChrome,
+		private labelFor?: (win: Window) => string | null,
 	) {
 		super();
 		chrome.onChromeCreated((m, footerEl) => {
@@ -36,10 +40,11 @@ export class WindowIndicator extends Component {
 		workspace.onLayoutReady(() => this.update());
 		this.registerEvent(workspace.on("layout-change", () => this.update()));
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.forget(win)));
+		this.registerEvent(workspace.on(SCOPE_CHANGE_EVENT, (win) => this.applyTitle(win)));
 	}
 
 	onunload(): void {
-		for (const win of new Set([...this.badges.keys(), ...this.numbers.keys()])) this.forget(win);
+		for (const win of new Set([...this.badges.keys(), ...this.numbers.keys(), window])) this.forget(win);
 	}
 
 	private update(): void {
@@ -59,22 +64,39 @@ export class WindowIndicator extends Component {
 			}
 
 			this.applyTitle(m.win);
-			if (!this.titleObservers.has(m.win)) {
-				// Obsidian rewrites the title when the active note changes; re-add our prefix.
-				const Observer = (m.win as unknown as typeof globalThis).MutationObserver;
-				const obs = new Observer(() => this.applyTitle(m.win));
-				obs.observe(m.win.document.head, { childList: true, subtree: true, characterData: true });
-				this.titleObservers.set(m.win, obs);
-			}
+			this.observeTitle(m.win);
 		});
+
+		// The main window's title names its folder when it is scoped to one.
+		this.applyTitle(window);
+		this.observeTitle(window);
+	}
+
+	/** Obsidian rewrites the title when the active note changes; re-add our prefix. */
+	private observeTitle(win: Window): void {
+		if (this.titleObservers.has(win)) return;
+		const Observer = (win as unknown as typeof globalThis).MutationObserver;
+		const obs = new Observer(() => this.applyTitle(win));
+		obs.observe(win.document.head, { childList: true, subtree: true, characterData: true });
+		this.titleObservers.set(win, obs);
 	}
 
 	private applyTitle(win: Window): void {
 		const n = this.numbers.get(win);
-		if (!n) return;
+		if (!n && win !== window) return;
 		const doc = win.document;
-		const want = `Window ${n} · ${doc.title.replace(TITLE_PREFIX, "")}`;
+		const label = this.labelFor?.(win);
+		const prefix = n ? (label ? `Window ${n} · ${label} · ` : `Window ${n} · `) : label ? `${label} · ` : "";
+		const want = prefix + this.stripPrefix(win, doc.title);
+		this.prefixes.set(win, prefix);
 		if (doc.title !== want) doc.title = want;
+	}
+
+	/** The title without the prefix we added last time (it may name a folder). */
+	private stripPrefix(win: Window, title: string): string {
+		const prev = this.prefixes.get(win);
+		if (prev && title.startsWith(prev)) return title.slice(prev.length);
+		return title.replace(TITLE_PREFIX, "");
 	}
 
 	private forget(win: Window): void {
@@ -85,9 +107,10 @@ export class WindowIndicator extends Component {
 		this.numbers.delete(win);
 		try {
 			win.document.body?.removeClass(BODY_CLASS);
-			win.document.title = win.document.title.replace(TITLE_PREFIX, "");
+			win.document.title = this.stripPrefix(win, win.document.title);
 		} catch {
 			// Window already closed.
 		}
+		this.prefixes.delete(win);
 	}
 }

@@ -1,4 +1,5 @@
 import { App, Component, setIcon, setTooltip, WorkspaceItem } from "obsidian";
+import { SIDEBAR_TOGGLE_EVENT } from "./events";
 import { getItemEl, getRibbonItems, getRibbonItemsEl } from "./internals";
 import { StatusBarMirror } from "./statusBarMirror";
 import { createVaultProfile } from "./vaultProfile";
@@ -66,8 +67,7 @@ export class WindowChrome extends Component {
 		this.registerEvent(workspace.on("window-open", refresh));
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.remove(win)));
 		this.registerEvent(workspace.on("resize", refresh));
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		this.registerEvent((workspace as any).on("multi-window:sidebar-toggle", refresh));
+		this.registerEvent(workspace.on(SIDEBAR_TOGGLE_EVENT, refresh));
 
 		// Re-render ribbons when plugins add, remove, reorder or hide main ribbon buttons.
 		workspace.onLayoutReady(() => {

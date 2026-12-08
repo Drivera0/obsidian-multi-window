@@ -43,6 +43,8 @@ export class FileTreeView extends ItemView {
 	private expanded = new Set<string>();
 	private activePath: string | null = null;
 	private treeEl!: HTMLElement;
+	/** Folder shown as the top of the tree (folder scoping), or null for the whole vault. */
+	private scopeFolder: TFolder | null = null;
 
 	private requestRender = debounce(() => this.render(), 50, true);
 
@@ -65,6 +67,17 @@ export class FileTreeView extends ItemView {
 		return "folder-tree";
 	}
 
+	/** Show only `folder` (as the top of the tree), or the whole vault when null. */
+	setScope(folder: TFolder | null): void {
+		if (this.scopeFolder === folder) return;
+		this.scopeFolder = folder;
+		this.render();
+	}
+
+	private rootFolder(): TFolder {
+		return this.scopeFolder ?? this.app.vault.getRoot();
+	}
+
 	// ---- state (saved in the workspace layout) ------------------------------
 
 	getState(): Record<string, unknown> {
@@ -85,12 +98,12 @@ export class FileTreeView extends ItemView {
 		this.contentEl.addClass("mw-file-tree");
 		this.treeEl = this.contentEl.createDiv({ cls: "nav-files-container mw-file-tree-container" });
 
-		// Right-click on empty space: create at vault root.
+		// Right-click on empty space: create at the top of the tree.
 		this.registerDomEvent(this.treeEl, "contextmenu", (evt) => {
 			if (evt.target !== this.treeEl) return;
 			evt.preventDefault();
 			const menu = new Menu();
-			this.addCreateItems(menu, this.app.vault.getRoot());
+			this.addCreateItems(menu, this.rootFolder());
 			menu.showAtMouseEvent(evt);
 		});
 
@@ -119,7 +132,7 @@ export class FileTreeView extends ItemView {
 		if (!this.treeEl) return;
 		const scrollTop = this.contentEl.scrollTop;
 		this.treeEl.empty();
-		this.renderChildren(this.app.vault.getRoot(), this.treeEl);
+		this.renderChildren(this.rootFolder(), this.treeEl);
 		this.contentEl.scrollTop = scrollTop;
 	}
 
