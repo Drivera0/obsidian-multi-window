@@ -17,7 +17,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Ribbon, sidebar toggles, vault bar and status bar in each window, like the main window | ✅ |
 | "Window N" badge and title so you know it's not the main window | ✅ |
 | Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | ✅ |
-| Per-window outline and backlinks that follow the note active in that window | planned |
+| Per-window outline and backlinks that follow the note active in that window | ✅ |
 | Windows restore on restart with their display, scope, sidebars and tabs | ✅ |
 | Scope the main window too | ✅ |
 
@@ -45,6 +45,7 @@ npm run build
 - Collapse or expand each sidebar with the buttons in the top-left and top-right tab headers, or the commands **Toggle left/right sidebar in this window**. Drag the dividers to resize.
 - The ribbon shows the same plugin buttons as the main window. They act on the window you clicked them in.
 - Each extra window has a numbered badge at the bottom of its ribbon and "Window N ·" in its title.
+- Outline, backlinks, outgoing links and other sidebar views that follow the active note follow the note active in *their own* window. Working in window 2 doesn't change the main window's outline, and the other way round. Views you pin or link to a tab keep doing that.
 
 ### After a restart
 

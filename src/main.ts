@@ -4,6 +4,7 @@ import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { beforeGetLeaf } from "./internals";
 import { Persistence } from "./persistence";
 import { WindowChrome } from "./windowChrome";
+import { WindowContext } from "./windowContext";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
 import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
@@ -84,6 +85,9 @@ export default class MultiWindowPlugin extends Plugin {
 				);
 			}),
 		);
+
+		// Outline, backlinks... follow the note active in their own window.
+		this.addChild(new WindowContext(this.app, this.manager));
 
 		const chrome = new WindowChrome(this.app, this.manager);
 		this.addChild(new WindowIndicator(this.app, this.manager, chrome, (win) => this.scope.label(win)));
