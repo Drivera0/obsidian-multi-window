@@ -22,6 +22,8 @@ interface SavedData {
 
 /** How long after startup to keep looking for saved windows that Obsidian is still restoring. */
 const RESTORE_WINDOW_MS = 15000;
+/** How long after a window closes to forget it, unless Obsidian is quitting. */
+const FORGET_CLOSED_MS = 3000;
 
 /**
  * Persistence across restarts. Obsidian already restores each pop-out's
@@ -30,8 +32,9 @@ const RESTORE_WINDOW_MS = 15000;
  * sidebars are collapsed; and the main window's folder and lock. Saved in the plugin's data.json; each window is
  * found again by the ids of its leaves, which Obsidian keeps across restarts.
  *
- * Entries are only dropped at startup, for windows that did not come back.
- * Windows closing while Obsidian quits must not erase their entry.
+ * A window the user closes is forgotten a few seconds later. Windows closing
+ * because Obsidian quits must not erase their entry; leftovers are dropped
+ * at the next startup, for windows that did not come back.
  */
 export class Persistence extends Component {
 	private entries: SavedWindow[] = [];
@@ -42,6 +45,8 @@ export class Persistence extends Component {
 	private restoring = false;
 	private ready = false;
 	private pruneTimer: number | null = null;
+	/** Windows closed during the session, forgotten after a delay (see onload). */
+	private closeTimers = new Set<number>();
 	private requestSave = debounce(() => void this.save(), 500, true);
 
 	constructor(
@@ -57,17 +62,44 @@ export class Persistence extends Component {
 		const { workspace } = this.app;
 		workspace.onLayoutReady(() => void this.start());
 		const changed = () => {
-			if (!this.ready) return;
+			// Restoring a window changes its folder and sidebars, which fires these
+			// events: ignore them until the restore is done.
+			if (!this.ready || this.restoring) return;
 			this.matchPending();
 			this.snapshot();
 		};
 		this.registerEvent(workspace.on("layout-change", changed));
 		this.registerEvent(workspace.on(SCOPE_CHANGE_EVENT, changed));
 		this.registerEvent(workspace.on(SIDEBAR_TOGGLE_EVENT, changed));
+
+		// A window the user closes is forgotten a little later. When Obsidian
+		// quits, its windows close too, but then the app is gone before the
+		// timer runs, so their entries are kept for the next start.
+		this.registerEvent(
+			workspace.on("window-close", (_w, win) => {
+				const entry = this.byWindow.get(win);
+				if (!entry) return;
+				this.byWindow.delete(win);
+				const timer = window.setTimeout(() => {
+					this.closeTimers.delete(timer);
+					this.entries.remove(entry);
+					this.requestSave();
+				}, FORGET_CLOSED_MS);
+				this.closeTimers.add(timer);
+			}),
+		);
+		// Quitting: keep every entry.
+		this.registerDomEvent(window, "beforeunload", () => this.cancelCloseTimers());
+	}
+
+	private cancelCloseTimers(): void {
+		for (const timer of this.closeTimers) window.clearTimeout(timer);
+		this.closeTimers.clear();
 	}
 
 	onunload(): void {
 		this.requestSave.cancel();
+		this.cancelCloseTimers();
 		if (this.pruneTimer !== null) window.clearTimeout(this.pruneTimer);
 	}
 
@@ -91,7 +123,7 @@ export class Persistence extends Component {
 
 	/** Give saved state back to windows Obsidian has restored. */
 	private matchPending(): void {
-		if (!this.pending.size) return;
+		if (!this.pending.size || this.restoring) return;
 		for (const m of this.manager.getManagedWindows()) {
 			if (this.byWindow.has(m.win)) continue;
 			const ids = new Set(this.leafIds(m));
@@ -104,11 +136,12 @@ export class Persistence extends Component {
 	}
 
 	private restore(m: ManagedWindow, entry: SavedWindow): void {
+		const { scope, collapsed } = entry;
 		this.restoring = true;
 		try {
-			this.restoreScope(m.win, entry.scope);
+			this.restoreScope(m.win, scope);
 			for (const side of ["left", "right"] as Side[]) {
-				if (entry.collapsed[side] !== this.manager.isCollapsed(m, side)) this.manager.setCollapsed(m, side, entry.collapsed[side]);
+				if (collapsed[side] !== this.manager.isCollapsed(m, side)) this.manager.setCollapsed(m, side, collapsed[side]);
 			}
 		} finally {
 			this.restoring = false;
