@@ -26,7 +26,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 ### Manual install
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the latest release, or build them yourself (see below).
-2. Copy them into `<your vault>/.obsidian/plugins/obsidian-multi-window/`.
+2. Copy them into `<your vault>/.obsidian/plugins/multi-window/`.
 3. In Obsidian, open **Settings → Community plugins**, reload the list, and enable **Multi Window**.
 
 ### Build from source
@@ -37,6 +37,10 @@ npm run build
 ```
 
 `npm run dev` rebuilds on save.
+
+### Upgrading from 0.3.0 or earlier
+
+The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (plugin ids may not contain "obsidian"). With Obsidian closed, rename `<your vault>/.obsidian/plugins/obsidian-multi-window/` to `multi-window`, install the new files there, and in `<your vault>/.obsidian/community-plugins.json` replace `"obsidian-multi-window"` with `"multi-window"`. Your windows' saved folders (`data.json`) move with the folder. Hotkeys set for its commands have to be set again.
 
 ## Usage
 
@@ -62,6 +66,10 @@ npm run build
 - Commands for the window you are in: **Show only one folder in this window**, **Show the whole vault in this window**, **Lock or unlock this window's folder**.
 - Only the file explorer is scoped. Search, the quick switcher, links and graph still cover the whole vault.
 
+## Privacy
+
+The plugin makes no network requests and collects no data. It saves each window's folder, lock and collapsed sidebars in its own `data.json` inside your vault. The vault menu in a window's ribbon reads the list of vaults Obsidian already knows (the same list as Obsidian's vault switcher) so you can switch to one; it does not read anything inside other vaults.
+
 ## Known limitations
 
 - Sidebars in extra windows are split columns inside the window, not Obsidian's own sidebar docks (those only exist in the main window). They look and behave the same, but sidebar-specific settings don't apply to them.
@@ -80,7 +88,7 @@ npm run check      # type-check and lint (eslint-plugin-obsidianmd)
 npm run test:e2e   # end-to-end tests in a real Obsidian (see below)
 ```
 
-To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/obsidian-multi-window/` and reload the plugin.
+To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/multi-window/` and reload the plugin.
 
 | File | What it does |
 | --- | --- |
