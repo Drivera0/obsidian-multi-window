@@ -14,7 +14,7 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-07
+## [0.2.0] - 2026-12-08
 
 ### Added
 
