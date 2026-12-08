@@ -16,7 +16,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Left and right sidebars that mirror the main window's tabs, collapsible and resizable | ✅ |
 | Ribbon, sidebar toggles, vault bar and status bar in each window, like the main window | ✅ |
 | "Window N" badge and title so you know it's not the main window | ✅ |
-| Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | planned |
+| Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | ✅ |
 | Per-window outline and backlinks that follow the note active in that window | planned |
 | Windows restore on restart with their display, scope, sidebars and tabs | planned |
 | Scope the main window too | planned |
@@ -46,10 +46,21 @@ npm run build
 - The ribbon shows the same plugin buttons as the main window. They act on the window you clicked them in.
 - Each extra window has a numbered badge at the bottom of its ribbon and "Window N ·" in its title.
 
+### One folder per window
+
+- Command palette → **Multi Window: Open folder in new window**, then pick a folder. Or right-click a folder in any file explorer → **Open in new window**.
+- That window's file explorer shows only that folder, as if it were the whole vault. Its name shows in a bar at the top of the explorer and in the window title ("Window 2 · COOP · ...").
+- New notes and folders made from that explorer (its buttons, or right-clicking empty space) go inside the folder. So do files dropped on the empty space under the tree.
+- A window opened on a folder starts **locked**: the bar shows only a lock button, and the folder can't be changed until you click it to unlock.
+- Unlocked, the bar has buttons to go up to the parent folder, choose another folder, or show the whole vault. Right-clicking a folder in that window also offers **Show only this folder in this window**.
+- Commands for the window you are in: **Show only one folder in this window**, **Show the whole vault in this window**, **Lock or unlock this window's folder**.
+- Only the file explorer is scoped. Search, the quick switcher, links and graph still cover the whole vault.
+
 ## Known limitations
 
 - Sidebars in extra windows are split columns inside the window, not Obsidian's own sidebar docks (those only exist in the main window). They look and behave the same, but sidebar-specific settings don't apply to them.
-- Whether a sidebar is collapsed is not yet remembered after a restart.
+- Whether a sidebar is collapsed, and which folder a window shows, are not yet remembered after a restart.
+- The main window can't be scoped to a folder yet.
 - If the core file explorer is turned off, the plugin falls back to its own lightweight file tree.
 - Some behavior relies on undocumented Obsidian internals. All of it lives in `src/internals.ts` and is guarded by runtime checks, so an Obsidian update should degrade a feature instead of crashing the plugin.
 
