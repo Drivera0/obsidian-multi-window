@@ -53,10 +53,6 @@
 
 /* ---- "Not the main window" indicator ----------------------------------- */
 
-body.mw-secondary-window .horizontal-main-container {
-	border-top: 2px solid var(--interactive-accent);
-}
-
 .mw-window-badge {
 	display: flex;
 	align-items: center;
