@@ -138,6 +138,116 @@ export function getRibbonItemsEl(workspace: Workspace): HTMLElement | null {
 	return el && "classList" in el ? (el as HTMLElement) : null;
 }
 
+// ---- status bar -------------------------------------------------------------------
+
+/** The main window's status bar element (`app.statusBar.containerEl`). */
+export function getStatusBarEl(app: App): HTMLElement | null {
+	const el = (app as any).statusBar?.containerEl;
+	if (el && "classList" in el) return el as HTMLElement;
+	const found = document.body.querySelector<HTMLElement>(":scope > .status-bar");
+	if (!found) warnOnce("App.statusBar");
+	return found;
+}
+
+// ---- sidebars -------------------------------------------------------------------
+
+/** Width in CSS px of one of the main window's sidebars, collapsed or not. */
+export function getSidedockWidth(dock: WorkspaceItem | null | undefined): number | null {
+	try {
+		const size = (dock as any)?.size;
+		if (typeof size === "number" && size > 0) return size;
+		const width = getItemEl(dock)?.offsetWidth;
+		if (width) return width;
+		warnOnce("WorkspaceSidedock.size");
+	} catch (err) {
+		warnOnce("WorkspaceSidedock.size", err);
+	}
+	return null;
+}
+
+// ---- app actions used by the vault profile ---------------------------------------
+
+function runCommand(app: App, id: string): void {
+	try {
+		(app as any).commands?.executeCommandById?.(id);
+	} catch (err) {
+		warnOnce(`command ${id}`, err);
+	}
+}
+
+export function openSettings(app: App): void {
+	const setting = (app as any).setting;
+	if (typeof setting?.open === "function") setting.open();
+	else runCommand(app, "app:open-settings");
+}
+
+export function openHelp(app: App): void {
+	if (typeof (app as any).openHelp === "function") (app as any).openHelp();
+	else runCommand(app, "app:open-help");
+}
+
+export function openVaultChooser(app: App): void {
+	if (typeof (app as any).openVaultChooser === "function") (app as any).openVaultChooser();
+	else runCommand(app, "app:open-vault");
+}
+
+/** Reveal the vault folder in the system file manager. */
+export function showVaultInFolder(app: App): boolean {
+	if (typeof (app as any).showInFolder !== "function") {
+		warnOnce("App.showInFolder");
+		return false;
+	}
+	(app as any).showInFolder("");
+	return true;
+}
+
+function ipc(): { sendSync: (channel: string, ...args: unknown[]) => unknown } | null {
+	const r = (window as any).electron?.ipcRenderer;
+	return typeof r?.sendSync === "function" ? r : null;
+}
+
+/** Vaults known to Obsidian (the same list as the main window's vault switcher). */
+export function getVaultList(): { current: string | null; paths: string[] } | null {
+	try {
+		const r = ipc();
+		if (!r) {
+			warnOnce("electron.ipcRenderer");
+			return null;
+		}
+		const current = (r.sendSync("vault") as { path?: string } | null)?.path ?? null;
+		const list = r.sendSync("vault-list") as Record<string, { path: string }> | null;
+		const paths = Object.values(list ?? {})
+			.map((v) => v?.path)
+			.filter((p): p is string => typeof p === "string");
+		return { current, paths };
+	} catch (err) {
+		warnOnce("vault-list", err);
+		return null;
+	}
+}
+
+/** Open a vault the way the vault switcher does. Returns an error message on failure. */
+export function openVault(path: string): string | null {
+	try {
+		const r = ipc();
+		if (!r) return "Obsidian's vault switcher is not available.";
+		const result = r.sendSync("vault-open", path, false);
+		return result === true ? null : String(result);
+	} catch (err) {
+		return String(err);
+	}
+}
+
+/**
+ * Tie a menu to the element that opened it (`Menu.setParentElement`), so the
+ * element shows as pressed while the menu is open, like Obsidian's own menus.
+ */
+export function setMenuParent(menu: unknown, el: HTMLElement): void {
+	const m = menu as any;
+	if (typeof m?.setParentElement === "function") m.setParentElement(el);
+	else warnOnce("Menu.setParentElement");
+}
+
 // ---- other plugins ------------------------------------------------------------
 
 /**
@@ -159,11 +269,62 @@ export function reapplyIconize(app: App, explorerLeaves: WorkspaceLeaf[]): boole
 			return false;
 		}
 		for (const leaf of explorerLeaves) registered.delete(leaf.view);
+		// Iconize never forgets explorers of closed windows and re-checks every
+		// file in each of them on every layout change. Drop the dead ones.
+		for (const view of [...registered]) if (view?.containerEl && !view.containerEl.isConnected) registered.delete(view);
 		iconize.handleChangeLayout();
+		applyIconizeRules(iconize, explorerLeaves);
 		return true;
 	} catch (err) {
 		warnOnce("Iconize refresh", err);
 		return false;
+	}
+}
+
+/**
+ * Iconize's own custom-rule pass checks each file on disk one at a time, for
+ * every rule and every explorer, so in a new window it can take minutes to
+ * hours. Apply the rules to our explorers directly: same matching as Iconize
+ * (first rule by order wins, name or full path, regex or plain text), drawn
+ * with Iconize's public `api.setIconForNode`, in the same element Iconize uses.
+ */
+function applyIconizeRules(iconize: any, explorerLeaves: WorkspaceLeaf[]): void {
+	const api = iconize.api;
+	const rules = iconize.getSettings?.()?.rules;
+	if (typeof api?.setIconForNode !== "function" || !Array.isArray(rules)) {
+		warnOnce("Iconize api.setIconForNode / settings.rules");
+		return;
+	}
+	const sorted = [...rules].sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
+	const matches = (rule: any, path: string, isFolder: boolean): boolean => {
+		const type = rule.for ?? "everything";
+		if (type === "files" && isFolder) return false;
+		if (type === "folders" && !isFolder) return false;
+		const target = rule.useFilePath ? path : (path.split("/").pop() ?? path);
+		try {
+			return new RegExp(rule.rule).test(target);
+		} catch {
+			return target.includes(rule.rule);
+		}
+	};
+	for (const leaf of explorerLeaves) {
+		const items = (leaf.view as any)?.fileItems as Record<string, any> | undefined;
+		if (!items) continue;
+		for (const [path, item] of Object.entries(items)) {
+			const titleEl: HTMLElement | undefined = item?.titleEl ?? item?.selfEl;
+			if (!titleEl || titleEl.querySelector(".iconize-icon")) continue;
+			if (iconize.getIconNameFromPath?.(path)) continue; // has its own icon: Iconize draws it
+			const isFolder = Array.isArray(item.file?.children);
+			const rule = sorted.find((r: any) => matches(r, path, isFolder));
+			if (!rule?.icon) continue;
+			const contentEl = titleEl.querySelector(".nav-folder-title-content, .nav-file-title-content");
+			if (!contentEl) continue;
+			const iconEl = titleEl.doc.createElement("div");
+			iconEl.setAttribute("data-icon", rule.icon);
+			iconEl.classList.add("iconize-icon");
+			api.setIconForNode(rule.icon, iconEl, rule.color);
+			titleEl.insertBefore(iconEl, contentEl);
+		}
 	}
 }
 

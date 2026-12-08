@@ -44,11 +44,125 @@
 	display: none;
 }
 
-.workspace-tab-header-container > .mw-sidebar-toggle {
+/*
+ * Sidebar columns get Obsidian's own sidebar classes (mod-sidedock,
+ * mod-left-split, ...), so they already look like the main window's sidebars.
+ * In a pop-out they sit inside the editor area (.mod-root), whose tab styles
+ * would otherwise win. Undo those, back to how sidebar tabs look.
+ */
+.workspace .mod-root .mw-sidedock .workspace-tab-header {
 	flex: 0 0 auto;
-	align-self: center;
-	margin: 0 var(--size-4-1);
-	-webkit-app-region: no-drag;
+	width: auto;
+	min-width: 0;
+	max-width: none;
+	padding: 0;
+	container-type: normal;
+}
+
+.workspace .mod-root .mw-sidedock .workspace-tab-header-inner {
+	padding: 0 var(--size-2-3);
+}
+
+.workspace .mod-root .mw-sidedock .workspace-tab-header-inner::after {
+	display: none;
+}
+
+.workspace .mod-root .mw-sidedock .workspace-tab-header .workspace-tab-header-inner-icon {
+	display: flex;
+	padding-inline-end: 0;
+	--icon-size: unset;
+	--icon-stroke: unset;
+}
+
+.workspace .mod-root .mw-sidedock .workspace-tab-header .workspace-tab-header-inner-close-button,
+.workspace .mod-root .mw-sidedock .workspace-tab-header-new-tab,
+.workspace .mod-root .mw-sidedock .workspace-tab-header-tab-list {
+	display: none !important;
+}
+
+/* Sidebar views have no view header, as in the main window. */
+.mw-sidedock .view-header {
+	display: none;
+}
+
+.workspace-split.mod-root .mw-sidedock .workspace-leaf {
+	background-color: var(--background-secondary);
+}
+
+/* A stacked sidebar column is a split: keep its resize handle full height on its edge. */
+.workspace-split.mod-root > .mw-sidedock.workspace-split > .workspace-leaf-resize-handle {
+	top: 0;
+	bottom: 0;
+	height: 100%;
+	z-index: var(--layer-cover);
+	inset-inline-start: unset;
+	inset-inline-end: 0;
+	border-inline-start-width: 0;
+	border-inline-end-style: solid;
+	border-inline-end-width: var(--divider-width);
+}
+
+/* Vault bar at the bottom of the left sidebar (same rules as the main window's). */
+body:not(.is-mobile) .mw-sidedock .mw-vault-profile {
+	background-color: var(--background-secondary);
+	border-top: var(--divider-width) solid var(--divider-color);
+	display: var(--vault-profile-display);
+	align-items: center;
+	height: unset;
+	flex: 0 0 auto;
+	gap: var(--size-4-1);
+	justify-content: space-between;
+	padding: var(--size-4-2) var(--size-4-2);
+	order: 1;
+}
+
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-switcher {
+	color: var(--vault-profile-color);
+	border-radius: var(--vault-profile-radius);
+	corner-shape: var(--corner-shape);
+	display: flex;
+	flex-grow: 1;
+	align-items: center;
+	gap: var(--size-4-2);
+	overflow: hidden;
+	padding: var(--size-4-1) var(--size-4-2);
+}
+
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-switcher.has-active-menu {
+	background-color: var(--background-modifier-hover);
+}
+
+@media (hover: hover) {
+	body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-switcher:hover {
+		color: var(--vault-profile-color-hover);
+		background-color: var(--background-modifier-hover);
+	}
+}
+
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-switcher:hover .workspace-drawer-vault-switcher-icon,
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-switcher.has-active-menu .workspace-drawer-vault-switcher-icon {
+	color: var(--text-muted);
+}
+
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-name {
+	font-size: var(--vault-profile-font-size);
+	font-weight: var(--vault-profile-font-weight);
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-switcher-icon {
+	--icon-size: var(--icon-s);
+	--icon-stroke: var(--icon-s-stroke-width);
+	display: flex;
+	align-items: center;
+	color: var(--text-faint);
+}
+
+body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-actions {
+	display: var(--vault-profile-actions-display);
+	align-items: center;
 }
 
 /* ---- "Not the main window" indicator ----------------------------------- */
