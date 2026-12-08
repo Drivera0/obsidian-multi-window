@@ -14,6 +14,23 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Fixed
+
+- A window's sidebar reopened a little narrower every time it was collapsed and expanded.
+- Sliding one sidebar could leave the other one only a few pixels wide.
+- The divider next to a column stayed hidden if columns were added while a sidebar was collapsed.
+- Turning a sidebar back on after closing all its tabs built it next to the focused note (between two notes, or inside a split) instead of at the edge of the window.
+- Closing the file explorer in a window left a collapsed sidebar hidden with no way to show it again.
+- A combined window that was not on screen lost its folder, and its tabs their notes, when that folder (or a folder above it) was renamed or moved.
+- Closing the file explorer in a combined window left the windows hidden in it out of reach, and they were gone after a restart. They now get windows of their own.
+- After a restart, a window could show another window's open folders, and overwrite its own on the next change.
+- Switching or combining windows while one of them closed could lose a window or leave its tabs loaded in the background.
+- A change made just before the plugin was turned off or updated (such as combining two windows) was not saved.
+- Dropping the only window's number onto another window could leave the drag highlight stuck.
+- Renaming a note to a name with a dot ("Lecture 3.5") in the plugin's own file list turned it into a non-note file. Names that already exist or that contain characters such as `:` or `/` now show a message instead of failing silently.
+- In the plugin's own file list, the open note stayed highlighted after following a link or renaming it.
+- Renaming any file no longer redraws every folder bar and rewrites the plugin's settings.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

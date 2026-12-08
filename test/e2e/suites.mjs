@@ -482,3 +482,84 @@ export async function foldsForgotten() {
 	check("and starts with the main window's folders, not the closed one's", !view().fileItems["Beta"]?.collapsed, mainOpen);
 	await closeWindows();
 }
+
+/** Bugs fixed after 0.6.0. */
+export async function bugFixes() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	await mw.manager.getEditorLeaf(a).openFile(folder("Alpha/Alpha note.md"));
+	const fresh = () => mw.manager.managedFor(a.win);
+	const width = (col) => col.containerEl.offsetWidth;
+	mw.manager.setCollapsed(fresh(), "right", false, false);
+	await wait(300);
+
+	// A sidebar reopens as wide as it was, every time.
+	const rightBefore = width(fresh().right);
+	const leftBefore = width(fresh().left);
+	for (let i = 0; i < 3; i++) {
+		mw.manager.setCollapsed(fresh(), "right", true);
+		await wait(300);
+		mw.manager.setCollapsed(fresh(), "right", false);
+		await wait(300);
+	}
+	check("right sidebar reopens at the same width after 3 slides", Math.abs(width(fresh().right) - rightBefore) <= 2, true);
+	check("and the left sidebar kept its width", Math.abs(width(fresh().left) - leftBefore) <= 2, true);
+
+	// The divider hidden next to a collapsed column moves with the columns.
+	mw.manager.setCollapsed(fresh(), "right", true, false);
+	const split = app.workspace.createLeafBySplit(mw.manager.getEditorLeaf(fresh()), "vertical", false);
+	await split.openFile(folder("Beta/Beta note.md"));
+	await wait(800);
+	const marked = () => [...fresh().container.containerEl.children].filter((el) => el.hasClass("mw-before-collapsed")).length;
+	check("only the column just before the collapsed one hides its divider", marked(), 1);
+	mw.manager.setCollapsed(fresh(), "right", false, false);
+	await wait(500);
+	check("expanding leaves no hidden divider behind", marked(), 0);
+	split.detach();
+	await wait(500);
+
+	// A missing right sidebar is built at the window's edge, not next to the focused editor.
+	for (const leaf of mw.manager.leavesIn(fresh().right)) leaf.detach();
+	await wait(800);
+	check("right sidebar is gone", fresh()?.right ?? null, null);
+	const second = app.workspace.createLeafBySplit(mw.manager.getEditorLeaf(fresh()), "vertical", false);
+	await second.openFile(folder("Beta/Beta note.md"));
+	app.workspace.setActiveLeaf(mw.manager.leavesIn(fresh().container).find((l) => l.view.file?.path === "Alpha/Alpha note.md"), { focus: true });
+	await wait(500);
+	await mw.manager.toggle(fresh(), "right");
+	await wait(1000);
+	const cols = fresh().container.children;
+	check("toggling builds it as the last column", fresh().right === cols[cols.length - 1], true);
+	check("and only one", cols.length, 4);
+	second.detach();
+	await wait(500);
+
+	// A hidden combined window keeps its folder through a rename.
+	mw.scope.set(a.win, folder("Alpha"), true);
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	await mw.groups.combine(a.win, 2, b.win);
+	await wait(1500);
+	await mw.groups.switchTo(b.win, 3);
+	await wait(800);
+	check("set up: window 2 hidden in window 3", badges(b), ["*3", "2"]);
+	await app.fileManager.renameFile(folder("Alpha"), "Alpha renamed");
+	await wait(800);
+	await mw.groups.switchTo(b.win, 2);
+	await wait(800);
+	check("its folder followed the rename", [mw.scope.get(b.win)?.folder.path, !!mw.scope.get(b.win)?.locked], ["Alpha renamed", true]);
+	check("and its note too", shownNotes(b), ["Alpha renamed/Alpha note.md"]);
+	await app.fileManager.renameFile(folder("Alpha renamed"), "Alpha");
+	await wait(800);
+
+	// Closing the explorer of a combined window gives the hidden ones their own window.
+	await mw.groups.switchTo(b.win, 3);
+	await wait(800);
+	for (const leaf of mw.manager.explorerLeaves(mw.manager.managedFor(b.win))) leaf.detach();
+	await until(() => byNumber(2), 8000);
+	const c = byNumber(2);
+	check("the hidden window gets its own window again", !!c && c.win !== b.win, true);
+	check("with its note", c ? shownNotes(c) : null, ["Alpha/Alpha note.md"]);
+	await closeWindows();
+}

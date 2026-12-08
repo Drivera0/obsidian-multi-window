@@ -1,4 +1,4 @@
-import { App, Component, setIcon, setTooltip, WorkspaceItem } from "obsidian";
+import { App, Component, setIcon, setTooltip } from "obsidian";
 import { GROUP_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import { getItemEl, getRibbonItems, getRibbonItemsEl } from "./internals";
 import { StatusBarMirror } from "./statusBarMirror";
@@ -13,6 +13,8 @@ interface Chrome {
 	toggles: Record<Side, HTMLElement>;
 	vaultProfileEl: HTMLElement;
 	statusBar: StatusBarMirror;
+	/** The sidebar columns we decorated, to undo even when the window is no longer ours. */
+	columns: Partial<Record<Side, HTMLElement>>;
 }
 
 /**
@@ -96,7 +98,10 @@ export class WindowChrome extends Component {
 			if (!chrome) return;
 			this.decorate(m, chrome);
 			// Wait a frame so positions are measured after Obsidian's own layout pass.
-			m.win.requestAnimationFrame(() => this.placeRightToggle(m, chrome));
+			m.win.requestAnimationFrame(() => {
+				// The chrome may have been removed or rebuilt in the meantime.
+				if (this.chrome.get(m.win) === chrome) this.placeRightToggle(m, chrome);
+			});
 		});
 	}
 
@@ -124,6 +129,7 @@ export class WindowChrome extends Component {
 			toggles: { left, right: this.makeToggle(m.win, "right") },
 			vaultProfileEl: createVaultProfile(this.app),
 			statusBar: new StatusBarMirror(this.app, m.win),
+			columns: {},
 		};
 		this.chrome.set(m.win, chrome);
 		this.renderRibbon(m, chrome);
@@ -140,8 +146,15 @@ export class WindowChrome extends Component {
 		chrome.vaultProfileEl.remove();
 		chrome.statusBar.destroy();
 		chrome.workspaceEl.removeClasses([...OPEN_CLASSES.left, ...OPEN_CLASSES.right]);
-		const m = this.manager.managedFor(win);
-		if (m) for (const side of SIDES) this.undecorateColumn(side === "left" ? m.left : m.right, side);
+		// Not managedFor(win): when the window stops being ours (its explorer
+		// was closed), that is null, and a collapsed column would stay hidden
+		// with no toggle left to show it.
+		for (const side of SIDES) {
+			const el = chrome.columns[side];
+			if (!el) continue;
+			el.removeClasses(SIDEDOCK_CLASSES[side]);
+			this.manager.uncollapseColumn(el);
+		}
 		this.chrome.delete(win);
 	}
 
@@ -154,7 +167,11 @@ export class WindowChrome extends Component {
 
 	private decorate(m: ManagedWindow, chrome: Chrome): void {
 		for (const side of SIDES) {
-			getItemEl(side === "left" ? m.left : m.right)?.addClasses(SIDEDOCK_CLASSES[side]);
+			const el = getItemEl(side === "left" ? m.left : m.right);
+			// A column that is no longer this side's sidebar (it became an editor column) loses the look.
+			if (chrome.columns[side] && chrome.columns[side] !== el) chrome.columns[side].removeClasses(SIDEDOCK_CLASSES[side]);
+			chrome.columns[side] = el ?? undefined;
+			el?.addClasses(SIDEDOCK_CLASSES[side]);
 			const open = !this.manager.isCollapsed(m, side);
 			for (const cls of OPEN_CLASSES[side]) chrome.workspaceEl.toggleClass(cls, open);
 			setTooltip(chrome.toggles[side], open ? "Collapse" : "Expand");
@@ -164,10 +181,6 @@ export class WindowChrome extends Component {
 		// Vault bar at the bottom of the left sidebar, as in the main window.
 		const leftEl = getItemEl(m.left);
 		if (leftEl && chrome.vaultProfileEl.parentElement !== leftEl) leftEl.appendChild(chrome.vaultProfileEl);
-	}
-
-	private undecorateColumn(col: WorkspaceItem | null, side: Side): void {
-		getItemEl(col)?.removeClasses(SIDEDOCK_CLASSES[side]);
 	}
 
 	// ---- ribbon ---------------------------------------------------------------------

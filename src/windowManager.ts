@@ -329,6 +329,9 @@ export class WindowManager {
 	 */
 	syncWidths(): void {
 		for (const m of this.getManagedWindows()) {
+			this.markBeforeCollapsed(m);
+			// A sliding column has an in-between width; the slide applies widths when it ends.
+			if (this.slides.has(m.win)) continue;
 			const width = getItemEl(m.container)?.offsetWidth ?? 0;
 			if (!width) continue;
 			if (this.winWidth.get(m.win) === width) this.recordWidths(m);
@@ -431,7 +434,7 @@ export class WindowManager {
 		const from = before.get(col) ?? 0;
 		if (collapsed && from >= MIN_SIDEBAR_PX) this.lastWidth.set(col, from);
 		el.toggleClass(COLLAPSED_CLASS, collapsed);
-		el.previousElementSibling?.toggleClass(BEFORE_COLLAPSED_CLASS, collapsed);
+		this.markBeforeCollapsed(m);
 		const to = collapsed ? 0 : this.expandedWidth(col, el, side);
 		if (!collapsed) this.sidebarPx.set(col, to);
 
@@ -444,27 +447,42 @@ export class WindowManager {
 		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
 
+	/** Show a column again that we hid, in a window we no longer manage (its explorer was closed). */
+	uncollapseColumn(el: HTMLElement): void {
+		el.removeClass(COLLAPSED_CLASS);
+		(el.previousElementSibling as HTMLElement | null)?.removeClass(BEFORE_COLLAPSED_CLASS);
+	}
+
 	/** Jump a sidebar slide running in `win` to its end (before rebuilding the window). */
 	finishSlide(win: Window): void {
 		this.slides.get(win)?.finish();
 	}
 
 	/**
-	 * How wide a column being shown again should be: its width as laid out
-	 * now, unless that was lost while it was hidden (it measures 0 px then,
-	 * and dragging any divider makes Obsidian save the 0). Then its old width,
-	 * or the main window's sidebar width.
+	 * How wide a column being shown again should be: the width it had before
+	 * it was collapsed. Not its width as laid out now: while hidden it keeps
+	 * a share of the window that no longer matches (it reopened narrower each
+	 * time), or 0 px if a divider was dragged meanwhile. With nothing
+	 * remembered (restored collapsed), its width now if usable, else the main
+	 * window's sidebar width.
 	 */
 	private expandedWidth(col: WorkspaceItem, el: HTMLElement, side: Side): number {
+		const remembered = this.lastWidth.get(col) ?? this.sidebarPx.get(col);
+		if (remembered !== undefined) return remembered;
 		const now = el.offsetWidth;
 		if (now >= MIN_SIDEBAR_PX) return now;
 		const { workspace } = this.app;
-		return (
-			this.lastWidth.get(col) ??
-			this.sidebarPx.get(col) ??
-			getSidedockWidth(side === "left" ? workspace.leftSplit : workspace.rightSplit) ??
-			300
-		);
+		return getSidedockWidth(side === "left" ? workspace.leftSplit : workspace.rightSplit) ?? 300;
+	}
+
+	/**
+	 * Hide the divider before each collapsed column (it would be a handle
+	 * for nothing), and only there: columns added or moved since it was
+	 * collapsed must not keep a hidden divider.
+	 */
+	private markBeforeCollapsed(m: ManagedWindow): void {
+		const els = getChildren(m.container).map((c) => getItemEl(c));
+		els.forEach((el, i) => el?.toggleClass(BEFORE_COLLAPSED_CLASS, !!els[i + 1]?.hasClass(COLLAPSED_CLASS)));
 	}
 
 	/**
@@ -477,9 +495,12 @@ export class WindowManager {
 		const el = getItemEl(col);
 		if (!el) return;
 		const full = Math.max(from, to);
-		const pinned: { el: HTMLElement; flex: string }[] = [];
+		// Obsidian sizes columns with flex-grow alone, and the `flex` shorthand
+		// reads "" then: keep each part, or putting it back wipes the size.
+		const pinned: { el: HTMLElement; grow: string; shrink: string; basis: string }[] = [];
 		const pin = (target: HTMLElement, px: number) => {
-			pinned.push({ el: target, flex: target.style.flex });
+			const { flexGrow: grow, flexShrink: shrink, flexBasis: basis } = target.style;
+			pinned.push({ el: target, grow, shrink, basis });
 			target.style.flex = `0 0 ${px}px`;
 		};
 		for (const [c, px] of before) {
@@ -503,7 +524,12 @@ export class WindowManager {
 			el.style.transition = "";
 			for (const child of content) child.style.minWidth = "";
 			// Pinned flex was inline-only; put back what was there (Obsidian's size).
-			for (const p of pinned) p.el.style.flex = p.flex;
+			for (const p of pinned) {
+				p.el.style.flex = "";
+				p.el.style.flexGrow = p.grow;
+				p.el.style.flexShrink = p.shrink;
+				p.el.style.flexBasis = p.basis;
+			}
 			this.applyWidths(m, this.layoutWidth(m));
 			for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
 		};
@@ -525,8 +551,17 @@ export class WindowManager {
 			this.setCollapsed(m, side, !this.isCollapsed(m, side));
 			return;
 		}
-		// No column on this side yet (e.g. a phase 1 window): build one.
-		const built = await this.buildColumn(side, this.getEditorLeaf(m));
+		// No column on this side yet (e.g. a phase 1 window, or every tab of
+		// it was closed): build one at the window's edge, not next to whichever
+		// editor has focus (between two editors, or inside a split). A blank tab
+		// at the edge marks the spot and goes once the column is beside it.
+		const edge = this.app.workspace.createLeafInParent(m.container, side === "left" ? 0 : getChildren(m.container).length);
+		let built: WorkspaceItem | null = null;
+		try {
+			built = await this.buildColumn(side, edge);
+		} finally {
+			edge.detach();
+		}
 		if (built) setItemSize(built, SIZE.side);
 		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
@@ -545,8 +580,8 @@ export class WindowManager {
 			for (const col of [m.left, m.right]) {
 				const el = getItemEl(col);
 				el?.removeClass(COLLAPSED_CLASS);
-				el?.previousElementSibling?.removeClass(BEFORE_COLLAPSED_CLASS);
 			}
+			this.markBeforeCollapsed(m);
 		}
 	}
 }
