@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Added
 
 - Combine windows: drag a window's number onto another window's ribbon. The combined window shows one at a time; click a number to switch, or drag it away to give it its own window again. Right-click a number for the same actions. Switching is instant: the windows you are not looking at stay loaded, so they come back with their scroll positions and undo history. Combined windows are remembered across restarts.
@@ -171,7 +173,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.3...0.4.4
