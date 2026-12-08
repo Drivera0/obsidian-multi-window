@@ -14,6 +14,11 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+One folder per window, sidebars that follow their own window, and windows that come back as you
+left them after a restart.
+
 ### Added
 
 - The main window can be scoped to a folder too, with the same folder bar, lock, commands and
@@ -32,6 +37,11 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 - Outline, backlinks, outgoing links and other sidebar views that follow the active note now follow
   the note active in their own window, in the main window and in new windows. Pinned and linked
   views are unchanged.
+
+### Changed
+
+- Development: the code is linted with Obsidian's official ESLint rules and type-checked in strict
+  mode, CI checks every push, and releases are built and published from version tags.
 
 ## [0.2.1] - 2026-12-08
 
@@ -84,7 +94,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/Drivera0/obsidian-multi-window/releases/tag/0.1.0
