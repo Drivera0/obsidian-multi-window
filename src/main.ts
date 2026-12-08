@@ -25,6 +25,10 @@ export default class MultiWindowPlugin extends Plugin {
 
 		this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.manager.rememberEditorLeaf(leaf)));
 
+		// Sidebars keep their pixel width when a window is resized, like the main window's.
+		this.registerEvent(this.app.workspace.on("resize", () => this.manager.syncWidths()));
+		this.registerEvent(this.app.workspace.on("layout-change", () => this.manager.syncWidths()));
+
 		// When a sidebar view in one of our windows opens something (the core
 		// file explorer, search results, bookmarks...), point Obsidian at that
 		// window's editor first so the file opens in the SAME window.
