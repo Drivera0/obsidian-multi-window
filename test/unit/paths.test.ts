@@ -1,0 +1,50 @@
+import { strict as assert } from "node:assert";
+import { describe, it } from "node:test";
+import { isSameOrInside, nameProblem, renameInLayout } from "../../src/paths";
+
+const mover = (oldPath: string, path: string) => (p: string) => (isSameOrInside(p, oldPath) ? path + p.slice(oldPath.length) : p);
+
+describe("renameInLayout", () => {
+	it("moves every file path inside a renamed folder, at any depth", () => {
+		const layout = [
+			{
+				type: "split",
+				children: [
+					{ type: "tabs", children: [{ type: "leaf", state: { type: "markdown", state: { file: "School/CPSC 418/Lab 1.md" } } }] },
+					{ type: "leaf", state: { type: "markdown", state: { file: "School2/Other.md" } } },
+				],
+			},
+		];
+		assert.equal(renameInLayout(layout, mover("School", "UBC")), true);
+		const json = JSON.stringify(layout);
+		assert.ok(json.includes('"UBC/CPSC 418/Lab 1.md"'));
+		// A folder that only starts with the same letters is left alone.
+		assert.ok(json.includes('"School2/Other.md"'));
+	});
+
+	it("moves a renamed file itself", () => {
+		const layout = [{ type: "leaf", state: { state: { file: "Notes/A.md" } } }];
+		assert.equal(renameInLayout(layout, mover("Notes/A.md", "Notes/B.md")), true);
+		assert.equal(layout[0].state.state.file, "Notes/B.md");
+	});
+
+	it("reports no change when nothing points at the renamed item", () => {
+		const layout = [{ type: "leaf", state: { state: { file: "Notes/A.md" } } }];
+		assert.equal(renameInLayout(layout, mover("Other", "Else")), false);
+		assert.equal(layout[0].state.state.file, "Notes/A.md");
+	});
+});
+
+describe("nameProblem", () => {
+	it("accepts ordinary names, dots inside included", () => {
+		for (const name of ["Lecture 3.5", "Dr. Smith", "Notes", "a-b_c (1)"]) assert.equal(nameProblem(name), null, name);
+	});
+
+	it("rejects characters that some systems refuse, and slashes", () => {
+		for (const name of ["a/b", "a\\b", "a:b", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b"]) assert.notEqual(nameProblem(name), null, name);
+	});
+
+	it("rejects a leading dot (hidden files Obsidian ignores)", () => {
+		assert.notEqual(nameProblem(".hidden"), null);
+	});
+});

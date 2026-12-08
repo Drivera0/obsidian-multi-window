@@ -17,6 +17,7 @@ import {
 	setItemSize,
 	useOwnFoldKey,
 } from "./internals";
+import { isSameOrInside, renameInLayout } from "./paths";
 import type { SavedHidden, SavedScope, Side } from "./savedData";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 import { isEditorLeaf } from "./windows";
@@ -78,6 +79,8 @@ export class WindowGroups extends Component {
 	private busy = new Set<Window>();
 	/** Pending "forget the open folders of a closed window" timers (see onload). */
 	private forgetTimers = new Set<number>();
+	/** Windows whose hidden members are being given windows of their own (see sync). */
+	private rescuing = new Set<Window>();
 
 	constructor(
 		private app: App,
@@ -104,6 +107,7 @@ export class WindowGroups extends Component {
 		// Quitting closes every window too, but those come back after the
 		// restart with their folders: keep them.
 		this.registerDomEvent(window, "beforeunload", () => this.cancelForget());
+		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.onRename(file.path, oldPath)));
 		// Windows closed while the plugin was off, or that did not come back.
 		workspace.onLayoutReady(() => {
 			const timer = window.setTimeout(() => {
@@ -167,6 +171,48 @@ export class WindowGroups extends Component {
 		// its group: only closing it ends the group.
 		for (const win of [...this.groups.keys()]) if (win.closed) this.groups.delete(win);
 		for (const win of added) this.changed(win);
+		for (const [win, members] of this.groups) {
+			if (members.length > 1 && !this.busy.has(win) && !this.rescuing.has(win) && !this.manager.managedFor(win)) void this.rescue(win);
+		}
+	}
+
+	/**
+	 * A combined window that is no longer ours (its file explorer was closed)
+	 * has no numbers to click, and is not saved: the windows hidden in it
+	 * would be out of reach, and lost at the next restart. Give each its own
+	 * window again.
+	 */
+	private async rescue(win: Window): Promise<void> {
+		this.rescuing.add(win);
+		try {
+			const hidden = (this.groups.get(win) ?? []).filter((x) => x.snapshot).map((x) => x.number);
+			if (!hidden.length) return;
+			new Notice(`Multi Window: this window's file explorer was closed, so the windows combined into it (${hidden.join(", ")}) get windows of their own again.`);
+			for (const number of hidden) await this.separate(win, number);
+		} finally {
+			this.rescuing.delete(win);
+		}
+	}
+
+	/**
+	 * Keep hidden windows' folders and tabs pointing at renamed files and
+	 * folders. Windows on screen, and kept columns, follow by themselves (they
+	 * hold the folder or file, not its path); a path saved for later does not.
+	 */
+	private onRename(path: string, oldPath: string): void {
+		const move = (p: string) => (isSameOrInside(p, oldPath) ? path + p.slice(oldPath.length) : p);
+		for (const [win, members] of this.groups) {
+			let touched = false;
+			for (const { snapshot: s } of members) {
+				if (!s) continue;
+				if (s.scope && isSameOrInside(s.scope.path, oldPath)) {
+					s.scope = { ...s.scope, path: move(s.scope.path) };
+					touched = true;
+				}
+				if (!s.items && renameInLayout(s.layout, move)) touched = true;
+			}
+			if (touched) this.changed(win);
+		}
 	}
 
 	/** Each window number remembers which folders are open in its explorer. */
@@ -224,10 +270,15 @@ export class WindowGroups extends Component {
 
 		this.busy.add(win);
 		try {
-			const current = this.capture(m);
-			if (!(await this.showIn(m.container, win, target, true))) return;
-			if (from >= 0) members[from].snapshot = current;
-			members[to].snapshot = null;
+			// What goes off screen is captured at the swap itself (after any
+			// build), so a column added meanwhile goes with it. The group says
+			// which window is on screen before the new one gets its folder and
+			// open folders, which are looked up by its number.
+			await this.showIn(m.container, win, target, () => {
+				const current = this.capture(this.manager.managedFor(win) ?? m);
+				if (from >= 0) members[from].snapshot = current;
+				members[to].snapshot = null;
+			});
 		} finally {
 			this.busy.delete(win);
 			this.changed(win);
@@ -257,6 +308,8 @@ export class WindowGroups extends Component {
 			if (source.length > 1) {
 				// Show another window there first, so this one is off screen.
 				await this.switchTo(from, source[neighborIndex(source.length, index)].number);
+				// Either window may have closed or changed while that ran.
+				if (this.groups.get(from) !== source || this.groups.get(to) !== target || to.closed) return;
 			} else {
 				const m = this.manager.managedFor(from);
 				if (!m) return;
@@ -309,7 +362,7 @@ export class WindowGroups extends Component {
 		this.groups.set(newWin, [{ number: member.number, snapshot: null }]);
 		this.busy.add(newWin);
 		try {
-			if (!(await this.showIn(container, newWin, snapshot, false))) {
+			if (!(await this.showIn(container, newWin, snapshot, null))) {
 				new Notice(`Multi Window: could not rebuild window ${member.number}. See the developer console for details.`);
 			}
 		} finally {
@@ -338,14 +391,22 @@ export class WindowGroups extends Component {
 	 * Put the columns of `target` on screen in `container`, in place of the
 	 * ones there. Kept columns go back in a single step (no frame in between
 	 * shows half of each); a window known only by its layout is built first.
-	 * The columns taken off are kept loaded if `keepOld` (they are the
-	 * window being switched away from), else closed.
+	 * The columns taken off are kept loaded if `keepOld` is given (they are
+	 * the window being switched away from; it is called just before, to
+	 * capture them), else closed.
 	 */
-	private async showIn(container: WorkspaceItem, win: Window, target: Snapshot, keepOld: boolean): Promise<boolean> {
+	private async showIn(container: WorkspaceItem, win: Window, target: Snapshot, keepOld: (() => void) | null): Promise<boolean> {
 		this.manager.finishSlide(win);
 		const built = !target.items;
 		const items = target.items ?? (await this.build(target.layout));
+		if (built && (win.closed || !this.groups.has(win))) {
+			// The window closed while its columns were being built: close them too.
+			for (const leaf of items.flatMap((i) => leavesUnder(i, isLeaf))) leaf.detach();
+			return false;
+		}
 		if (!items.length) return false;
+		this.manager.finishSlide(win);
+		keepOld?.();
 
 		// ---- from here to the end of the swap: no awaits, so one frame ----
 		const old = [...getChildren(container)];
@@ -464,6 +525,11 @@ export class WindowGroups extends Component {
 		const moved = resolveNumbers([members, ...others], members);
 		this.changed(win);
 		for (const [w, g] of this.groups) if (w !== win && g.some((x) => moved.includes(x))) this.changed(w);
+		// Their explorers loaded the open folders of the number they had until now.
+		for (const w of this.groups.keys()) {
+			const m = this.manager.managedFor(w);
+			if (m) this.ownFolds(m);
+		}
 	}
 }
 

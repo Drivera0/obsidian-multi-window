@@ -87,7 +87,12 @@ export class Persistence extends Component {
 	}
 
 	onunload(): void {
-		if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+		// A change from the last half second (a window just combined) would be
+		// lost, and windows hidden in a combined one close with the plugin: save now.
+		if (this.saveTimer !== null) {
+			window.clearTimeout(this.saveTimer);
+			void this.save();
+		}
 		this.saveTimer = null;
 		this.cancelCloseTimers();
 		if (this.pruneTimer !== null) window.clearTimeout(this.pruneTimer);

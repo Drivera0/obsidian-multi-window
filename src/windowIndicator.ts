@@ -163,13 +163,18 @@ export class WindowIndicator extends Component {
 		for (const w of this.badgeBoxes.keys()) w.document.body.addClass(DRAGGING_CLASS);
 	}
 
-	private onDragEnd(box: HTMLElement, evt: DragEvent): void {
-		const drag = this.drag;
+	/** Forget the drag and its highlights in every window. */
+	private endDrag(): void {
 		this.drag = null;
 		for (const w of this.badgeBoxes.keys()) {
 			w.document.body.removeClass(DRAGGING_CLASS);
 			w.document.querySelectorAll(".mw-ribbon.is-drop-target").forEach((el) => el.removeClass("is-drop-target"));
 		}
+	}
+
+	private onDragEnd(box: HTMLElement, evt: DragEvent): void {
+		const drag = this.drag;
+		this.endDrag();
 		if (!drag || drag.dropped) return;
 		// Not dropped on a ribbon: dragged away from the ribbon (and not just
 		// let go next to it, or cancelled with Escape) means "own window".
@@ -203,7 +208,9 @@ export class WindowIndicator extends Component {
 			if (!drag) return;
 			evt.preventDefault();
 			drag.dropped = true;
-			ribbonEl.removeClass("is-drop-target");
+			// Combining a window on its own closes it, and its dragend may then
+			// never come: end the drag here.
+			this.endDrag();
 			if (drag.win !== win) void this.groups.combine(drag.win, drag.number, win);
 		});
 	}

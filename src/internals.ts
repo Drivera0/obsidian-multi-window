@@ -230,22 +230,33 @@ function runCommand(app: App, id: string): void {
 	}
 }
 
+/**
+ * Call an internal app action. If it is missing or throws (its signature
+ * changed), warn once and fall back to the command that does the same.
+ */
+function callOrRun(app: App, key: string, call: (() => unknown) | null, command: string): void {
+	if (!call) return runCommand(app, command);
+	try {
+		void Promise.resolve(call()).catch((err) => warnOnce(key, err));
+	} catch (err) {
+		warnOnce(key, err);
+		runCommand(app, command);
+	}
+}
+
 export function openSettings(app: App): void {
 	const setting = internal<AppInternals>(app)?.setting;
-	if (typeof setting?.open === "function") setting.open();
-	else runCommand(app, "app:open-settings");
+	callOrRun(app, "App.setting.open", typeof setting?.open === "function" ? () => setting.open?.() : null, "app:open-settings");
 }
 
 export function openHelp(app: App): void {
 	const a = internal<AppInternals>(app);
-	if (typeof a?.openHelp === "function") a.openHelp();
-	else runCommand(app, "app:open-help");
+	callOrRun(app, "App.openHelp", typeof a?.openHelp === "function" ? () => a.openHelp?.() : null, "app:open-help");
 }
 
 export function openVaultChooser(app: App): void {
 	const a = internal<AppInternals>(app);
-	if (typeof a?.openVaultChooser === "function") a.openVaultChooser();
-	else runCommand(app, "app:open-vault");
+	callOrRun(app, "App.openVaultChooser", typeof a?.openVaultChooser === "function" ? () => a.openVaultChooser?.() : null, "app:open-vault");
 }
 
 /** Reveal the vault folder in the system file manager. */
@@ -255,8 +266,13 @@ export function showVaultInFolder(app: App): boolean {
 		warnOnce("App.showInFolder");
 		return false;
 	}
-	a.showInFolder("");
-	return true;
+	try {
+		void Promise.resolve(a.showInFolder("")).catch((err) => warnOnce("App.showInFolder", err));
+		return true;
+	} catch (err) {
+		warnOnce("App.showInFolder", err);
+		return false;
+	}
 }
 
 /**
@@ -265,8 +281,12 @@ export function showVaultInFolder(app: App): boolean {
  */
 export function setMenuParent(menu: unknown, el: HTMLElement): void {
 	const m = internal<{ setParentElement: (el: HTMLElement) => unknown }>(menu);
-	if (typeof m?.setParentElement === "function") m.setParentElement(el);
-	else warnOnce("Menu.setParentElement");
+	if (typeof m?.setParentElement !== "function") return warnOnce("Menu.setParentElement");
+	try {
+		m.setParentElement(el);
+	} catch (err) {
+		warnOnce("Menu.setParentElement", err);
+	}
 }
 
 // ---- file explorer scoping ------------------------------------------------------
@@ -750,6 +770,8 @@ interface FolderItem {
 
 /** Explorers whose fold key we changed, with Obsidian's own getFoldKey. */
 const foldPatched = new WeakMap<object, () => string>();
+/** The key each patched explorer's open folders were last loaded from. */
+const foldLoaded = new WeakMap<object, string>();
 
 /**
  * Make a file explorer remember its open folders under its own key.
@@ -761,7 +783,9 @@ const foldPatched = new WeakMap<object, () => string>();
  * it returns null the explorer uses the shared key as before.
  *
  * The first time a window has its own key, the explorer's current folders are
- * saved under it; after that, its saved folders are applied.
+ * saved under it; after that, its saved folders are applied. Call again when
+ * the window's number may have changed (a restart gives windows a number
+ * before their saved one is known): the folders of the new key are loaded.
  */
 export function useOwnFoldKey(app: App, view: unknown, suffix: () => string | null): void {
 	const tree = internal<FoldTree>(internal<{ tree: unknown }>(view)?.tree);
@@ -770,22 +794,27 @@ export function useOwnFoldKey(app: App, view: unknown, suffix: () => string | nu
 		warnOnce("FileExplorerView.tree.getFoldKey");
 		return;
 	}
-	if (foldPatched.has(tree) || !explorer.ready) return; // not ready: tried again on the next layout change
+	if (!explorer.ready) return; // not ready: tried again on the next layout change
 	try {
-		const shared: () => string = tree.getFoldKey.bind(tree);
-		foldPatched.set(tree, shared);
-		sharedFoldKey = shared();
-		tree.getFoldKey = () => {
-			const s = suffix();
-			return s ? `${shared()}-${s}` : shared();
-		};
+		if (!foldPatched.has(tree)) {
+			const shared: () => string = tree.getFoldKey.bind(tree);
+			foldPatched.set(tree, shared);
+			sharedFoldKey = shared();
+			tree.getFoldKey = () => {
+				const s = suffix();
+				return s ? `${shared()}-${s}` : shared();
+			};
+		}
+		const key = tree.getFoldKey();
+		if (foldLoaded.get(tree) === key) return;
+		foldLoaded.set(tree, key);
 		// App.loadLocalStorage: public since 1.8.7, there (internal) before.
 		const load = internal<{ loadLocalStorage: (key: string) => unknown }>(app)?.loadLocalStorage;
 		if (typeof load !== "function") {
 			warnOnce("App.loadLocalStorage");
 			return;
 		}
-		const saved = load.call(app, tree.getFoldKey());
+		const saved = load.call(app, key);
 		if (!Array.isArray(saved)) {
 			tree.saveFolds.call(tree);
 			return;
@@ -827,4 +856,5 @@ export function restoreFoldKey(view: unknown): void {
 	if (!tree || !shared) return;
 	tree.getFoldKey = shared;
 	foldPatched.delete(tree);
+	foldLoaded.delete(tree);
 }

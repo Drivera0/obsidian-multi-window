@@ -40,7 +40,7 @@ export class FolderScope extends Component {
 		workspace.onLayoutReady(() => this.refresh());
 		this.registerEvent(workspace.on("layout-change", () => this.refresh()));
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.forget(win)));
-		this.registerEvent(vault.on("rename", () => this.refresh(true)));
+		this.registerEvent(vault.on("rename", (file) => this.onRename(file)));
 		this.registerEvent(vault.on("delete", (file) => this.onDelete(file)));
 	}
 
@@ -104,6 +104,17 @@ export class FolderScope extends Component {
 	}
 
 	// ---- applying it to explorers ------------------------------------------------------
+
+	/**
+	 * A scope folder keeps its TFolder through a rename, so only its bar (and
+	 * the saved path) need updating, and only when the renamed item is that
+	 * folder or one of its parents. Other renames used to redraw every bar and
+	 * rewrite data.json.
+	 */
+	private onRename(file: TAbstractFile): void {
+		const affected = [...this.scopes.values()].some((s) => isSameOrInside(s.folder.path, file.path));
+		this.refresh(affected);
+	}
 
 	/** Apply each window's scope to its explorers. `force` redraws the bars (after a rename). */
 	refresh(force = false): void {

@@ -4,6 +4,7 @@ import {
 	ItemView,
 	Keymap,
 	Menu,
+	Notice,
 	setIcon,
 	TAbstractFile,
 	TFile,
@@ -13,7 +14,8 @@ import {
 } from "obsidian";
 import type MultiWindowPlugin from "./main";
 import { confirm, promptText } from "./modals";
-import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
+import { nameProblem } from "./paths";
+import { activeLeaf, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
 interface FileTreeState extends Record<string, unknown> {
 	expanded?: string[];
@@ -113,11 +115,12 @@ export class FileTreeView extends ItemView {
 		this.registerEvent(
 			vault.on("rename", (file, oldPath) => {
 				if (file instanceof TFolder) this.remapExpanded(oldPath, file.path);
+				if (this.activePath === oldPath) this.activePath = file.path;
 				this.requestRender();
 			}),
 		);
 		this.registerEvent(workspace.on("active-leaf-change", (leaf) => this.onActiveLeafChange(leaf)));
-		this.registerEvent(workspace.on("file-open", () => this.onActiveLeafChange(workspace.getMostRecentLeaf())));
+		this.registerEvent(workspace.on("file-open", () => this.onActiveLeafChange(activeLeaf(this.app))));
 
 		this.render();
 	}
@@ -311,20 +314,37 @@ export class FileTreeView extends ItemView {
 	private async createFolder(folder: TFolder): Promise<void> {
 		const name = await promptText(this.app, "New folder", "Untitled", "Create");
 		if (!name) return;
+		const problem = nameProblem(name);
+		if (problem) return void new Notice(problem);
 		const path = joinPath(folder, name);
-		if (this.app.vault.getAbstractFileByPath(path)) return;
-		await this.app.vault.createFolder(path);
+		if (this.app.vault.getAbstractFileByPath(path)) return void new Notice(`"${name}" already exists here.`);
+		try {
+			await this.app.vault.createFolder(path);
+		} catch (err) {
+			return void new Notice(`Could not create the folder: ${errorText(err)}`);
+		}
 		this.expand(folder);
 		this.requestRender();
 	}
 
 	private async rename(file: TAbstractFile): Promise<void> {
-		const initial = file instanceof TFile && file.extension === "md" ? file.basename : file.name;
+		// Notes are renamed by their name without ".md" (like Obsidian's own
+		// rename), so a dot in the new name ("Lecture 3.5") stays part of it.
+		const isNote = file instanceof TFile && file.extension === "md";
+		const initial = isNote ? file.basename : file.name;
 		let name = await promptText(this.app, "Rename", initial, "Rename");
 		if (!name || name === initial) return;
-		if (file instanceof TFile && file.extension === "md" && !name.includes(".")) name += ".md";
+		if (isNote) name = name.replace(/\.md$/i, "") + ".md";
+		const problem = nameProblem(name);
+		if (problem) return void new Notice(problem);
 		const parent = file.parent ?? this.app.vault.getRoot();
-		await this.app.fileManager.renameFile(file, joinPath(parent, name));
+		const path = joinPath(parent, name);
+		if (path !== file.path && this.app.vault.getAbstractFileByPath(path)) return void new Notice(`"${name}" already exists here.`);
+		try {
+			await this.app.fileManager.renameFile(file, path);
+		} catch (err) {
+			new Notice(`Could not rename "${file.name}": ${errorText(err)}`);
+		}
 	}
 
 	private async delete(file: TAbstractFile): Promise<void> {
@@ -332,4 +352,8 @@ export class FileTreeView extends ItemView {
 		const ok = await confirm(this.app, "Delete", `Delete "${file.name}"? This ${what} will be moved to the trash.`);
 		if (ok) await this.app.fileManager.trashFile(file);
 	}
+}
+
+function errorText(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
 }
