@@ -7,11 +7,15 @@ import type { ManagedWindow, Side, WindowManager } from "./windowManager";
 interface SavedWindow {
 	/** Ids of the window's leaves when it was last saved; used to find it again after a restart. */
 	leafIds: string[];
-	scope: { path: string; locked: boolean } | null;
+	scope: SavedScope;
 	collapsed: Record<Side, boolean>;
 }
 
+type SavedScope = { path: string; locked: boolean } | null;
+
 interface SavedData {
+	/** The main window's folder. */
+	main: { scope: SavedScope };
 	windows: SavedWindow[];
 }
 
@@ -22,7 +26,7 @@ const RESTORE_WINDOW_MS = 15000;
  * Persistence across restarts. Obsidian already restores each pop-out's
  * position (display), size, tabs and sidebar columns from its layout. This
  * adds what only the plugin knows: the window's folder and lock, and which
- * sidebars are collapsed. Saved in the plugin's data.json; each window is
+ * sidebars are collapsed; and the main window's folder and lock. Saved in the plugin's data.json; each window is
  * found again by the ids of its leaves, which Obsidian keeps across restarts.
  *
  * Entries are only dropped at startup, for windows that did not come back.
@@ -30,6 +34,7 @@ const RESTORE_WINDOW_MS = 15000;
  */
 export class Persistence extends Component {
 	private entries: SavedWindow[] = [];
+	private mainScope: SavedScope = null;
 	private byWindow = new Map<Window, SavedWindow>();
 	/** Saved windows not matched to a live window yet (only during startup). */
 	private pending = new Set<SavedWindow>();
@@ -71,6 +76,9 @@ export class Persistence extends Component {
 		const data = (await this.plugin.loadData()) as Partial<SavedData> | null;
 		this.entries = Array.isArray(data?.windows) ? data.windows.filter(isSavedWindow) : [];
 		this.pending = new Set(this.entries);
+		const main = data?.main?.scope;
+		this.mainScope = main && typeof main.path === "string" ? { path: main.path, locked: !!main.locked } : null;
+		this.restoreScope(window, this.mainScope);
 		this.ready = true;
 		this.matchPending();
 		// Windows that have not come back by now were closed: forget them.
@@ -99,8 +107,7 @@ export class Persistence extends Component {
 	private restore(m: ManagedWindow, entry: SavedWindow): void {
 		this.restoring = true;
 		try {
-			const folder = entry.scope ? this.app.vault.getAbstractFileByPath(entry.scope.path) : null;
-			if (folder instanceof TFolder) this.scope.set(m.win, folder, entry.scope?.locked ?? false);
+			this.restoreScope(m.win, entry.scope);
 			for (const side of ["left", "right"] as Side[]) {
 				if (entry.collapsed[side] !== this.manager.isCollapsed(m, side)) this.manager.setCollapsed(m, side, entry.collapsed[side]);
 			}
@@ -109,9 +116,16 @@ export class Persistence extends Component {
 		}
 	}
 
+	private restoreScope(win: Window, saved: SavedScope): void {
+		const folder = saved ? this.app.vault.getAbstractFileByPath(saved.path) : null;
+		if (saved && folder instanceof TFolder) this.scope.set(win, folder, saved.locked);
+	}
+
 	/** Record the current state of every live window, then save. */
 	private snapshot(): void {
 		if (this.restoring) return;
+		const main = this.scope.get(window);
+		this.mainScope = main ? { path: main.folder.path, locked: main.locked } : null;
 		for (const m of this.manager.getManagedWindows()) {
 			let entry = this.byWindow.get(m.win);
 			if (!entry) {
@@ -135,7 +149,7 @@ export class Persistence extends Component {
 	}
 
 	private async save(): Promise<void> {
-		const data: SavedData = { windows: this.entries };
+		const data: SavedData = { main: { scope: this.mainScope }, windows: this.entries };
 		await this.plugin.saveData(data);
 	}
 }

@@ -45,7 +45,7 @@ export class WindowIndicator extends Component {
 	}
 
 	onunload(): void {
-		for (const win of new Set([...this.badges.keys(), ...this.numbers.keys()])) this.forget(win);
+		for (const win of new Set([...this.badges.keys(), ...this.numbers.keys(), window])) this.forget(win);
 	}
 
 	private update(): void {
@@ -65,22 +65,29 @@ export class WindowIndicator extends Component {
 			}
 
 			this.applyTitle(m.win);
-			if (!this.titleObservers.has(m.win)) {
-				// Obsidian rewrites the title when the active note changes; re-add our prefix.
-				const Observer = (m.win as unknown as typeof globalThis).MutationObserver;
-				const obs = new Observer(() => this.applyTitle(m.win));
-				obs.observe(m.win.document.head, { childList: true, subtree: true, characterData: true });
-				this.titleObservers.set(m.win, obs);
-			}
+			this.observeTitle(m.win);
 		});
+
+		// The main window's title names its folder when it is scoped to one.
+		this.applyTitle(window);
+		this.observeTitle(window);
+	}
+
+	/** Obsidian rewrites the title when the active note changes; re-add our prefix. */
+	private observeTitle(win: Window): void {
+		if (this.titleObservers.has(win)) return;
+		const Observer = (win as unknown as typeof globalThis).MutationObserver;
+		const obs = new Observer(() => this.applyTitle(win));
+		obs.observe(win.document.head, { childList: true, subtree: true, characterData: true });
+		this.titleObservers.set(win, obs);
 	}
 
 	private applyTitle(win: Window): void {
 		const n = this.numbers.get(win);
-		if (!n) return;
+		if (!n && win !== window) return;
 		const doc = win.document;
 		const label = this.labelFor?.(win);
-		const prefix = label ? `Window ${n} · ${label} · ` : `Window ${n} · `;
+		const prefix = n ? (label ? `Window ${n} · ${label} · ` : `Window ${n} · `) : label ? `${label} · ` : "";
 		const want = prefix + this.stripPrefix(win, doc.title);
 		this.prefixes.set(win, prefix);
 		if (doc.title !== want) doc.title = want;

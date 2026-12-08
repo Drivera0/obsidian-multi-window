@@ -70,16 +70,17 @@ export default class MultiWindowPlugin extends Plugin {
 						.setIcon("app-window")
 						.onClick(() => void this.openFolderWindow(file)),
 				);
-				// In one of our windows, unless its folder is locked: show only this folder here.
-				const m = this.manager.managedFor(activeWindow);
-				const current = m ? this.scope.get(m.win) : null;
-				if (!m || current?.locked || current?.folder === file) return;
+				// In the main window or one of ours, unless its folder is locked: show only this folder here.
+				const win = activeWindow;
+				if (!this.scope.canScope(win)) return;
+				const current = this.scope.get(win);
+				if (current?.locked || current?.folder === file) return;
 				menu.addItem((item) =>
 					item
 						.setSection("open")
 						.setTitle("Show only this folder in this window")
 						.setIcon("folder-search")
-						.onClick(() => this.scope.set(m.win, file)),
+						.onClick(() => this.scope.set(win, file)),
 				);
 			}),
 		);
@@ -109,9 +110,9 @@ export default class MultiWindowPlugin extends Plugin {
 	/** Commands that act on the folder of the window they are run in. */
 	private addScopeCommands(): void {
 		const inWindow = (run: (win: Window) => void, when: (win: Window) => boolean) => (checking: boolean) => {
-			const m = this.manager.managedFor(activeWindow);
-			if (!m || !when(m.win)) return false;
-			if (!checking) run(m.win);
+			const win = activeWindow;
+			if (!this.scope.canScope(win) || !when(win)) return false;
+			if (!checking) run(win);
 			return true;
 		};
 		const unlocked = (win: Window) => !this.scope.get(win)?.locked;
