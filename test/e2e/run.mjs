@@ -1,0 +1,181 @@
+// End-to-end tests: start a separate Obsidian on a throwaway vault, load the
+// built plugin, and run the suites in suites.mjs over the DevTools protocol.
+//
+//   npm run test:e2e
+//
+// Your own Obsidian, vaults and settings are not touched: the test instance
+// uses its own profile folder (--user-data-dir) in the system temp folder.
+//
+// Environment:
+//   OBSIDIAN_PATH  Obsidian executable (defaults to the usual install location)
+//   E2E_PORT       DevTools port (default 9333)
+//   E2E_KEEP=1     keep the temp vault and profile afterwards
+
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { connectMain } from "./cdp.mjs";
+import * as suites from "./suites.mjs";
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const manifest = JSON.parse(readFileSync(join(repo, "manifest.json"), "utf8"));
+const ID = manifest.id;
+const PORT = Number(process.env.E2E_PORT ?? 9333);
+
+/** Suites to run, in order. "restart" quits Obsidian and starts it again. */
+const PLAN = [
+	"folderScope",
+	"mainWindowScope",
+	"windowContext",
+	"persistenceSetup",
+	"restart",
+	"persistenceVerify",
+	"restart",
+	"persistenceVerifyFlipped",
+	"restart",
+	"persistenceVerifyClosed",
+];
+
+function obsidianPath() {
+	if (process.env.OBSIDIAN_PATH) return process.env.OBSIDIAN_PATH;
+	if (process.platform === "win32") return join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData/Local"), "Programs/Obsidian/Obsidian.exe");
+	if (process.platform === "darwin") return "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
+	return "obsidian";
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function makeVault(root) {
+	const vault = join(root, "vault");
+	const files = {
+		"Alpha/Alpha note.md": "# Alpha note\n\n## Alpha heading 1\n\nLinks to [[Beta note]].\n\n## Alpha heading 2\n",
+		"Alpha/Sub/Sub note.md": "# Sub note\n\n## Sub heading\n",
+		"Beta/Beta note.md": "# Beta note\n\n## Beta heading\n\nLinks to [[Alpha note]].\n",
+		"Root note.md": "# Root note\n\n## Root heading\n",
+	};
+	for (const [path, text] of Object.entries(files)) {
+		mkdirSync(dirname(join(vault, path)), { recursive: true });
+		writeFileSync(join(vault, path), text);
+	}
+	const pluginDir = join(vault, ".obsidian/plugins", ID);
+	mkdirSync(pluginDir, { recursive: true });
+	for (const f of ["main.js", "manifest.json", "styles.css"]) cpSync(join(repo, f), join(pluginDir, f));
+	writeFileSync(join(vault, ".obsidian/community-plugins.json"), JSON.stringify([ID]));
+
+	// Register the vault in the test profile and open it on start.
+	const userData = join(root, "userdata");
+	mkdirSync(userData, { recursive: true });
+	writeFileSync(join(userData, "obsidian.json"), JSON.stringify({ vaults: { e2etestvault0001: { path: vault, ts: Date.now(), open: true } } }));
+	return { vault, userData };
+}
+
+let child = null;
+
+async function start(userData) {
+	child = spawn(obsidianPath(), [`--user-data-dir=${userData}`, `--remote-debugging-port=${PORT}`], { stdio: "ignore" });
+	child.on("error", (err) => {
+		console.error(`Could not start Obsidian (${obsidianPath()}): ${err.message}. Set OBSIDIAN_PATH.`);
+		process.exit(2);
+	});
+	for (let i = 0; i < 120; i++) {
+		await sleep(500);
+		const session = await connectMain(PORT).catch(() => null);
+		if (!session) continue;
+		const ready = await session.evaluate("!!(app.workspace && app.workspace.layoutReady)").catch(() => false);
+		if (ready) return session;
+		session.close();
+	}
+	throw new Error("Obsidian did not start");
+}
+
+async function enablePlugin(session) {
+	const ok = await session.evaluate(`(async () => {
+		if (!app.plugins.isEnabled()) await app.plugins.setEnable(true);
+		await app.plugins.loadManifests();
+		if (!app.plugins.plugins[${JSON.stringify(ID)}]) await app.plugins.enablePluginAndSave(${JSON.stringify(ID)});
+		return !!app.plugins.plugins[${JSON.stringify(ID)}];
+	})()`);
+	if (!ok) throw new Error(`plugin ${ID} did not load`);
+}
+
+/** Quit the test Obsidian by closing its main window, like a user would. */
+async function quit(session) {
+	const exited = new Promise((r) => child.once("exit", r));
+	await session.evaluate("setTimeout(() => window.close(), 100), true").catch(() => undefined);
+	session.close();
+	const timedOut = await Promise.race([exited.then(() => false), sleep(15000).then(() => true)]);
+	if (timedOut) child.kill();
+	// Wait until the DevTools port is free again.
+	for (let i = 0; i < 40; i++) {
+		if (!(await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false))) break;
+		await sleep(250);
+	}
+}
+
+/** Wait until the plugin has loaded and restored its windows after a start. */
+async function settle(session) {
+	for (let i = 0; i < 40; i++) {
+		if (await session.evaluate(`!!app.plugins.plugins[${JSON.stringify(ID)}]`).catch(() => false)) break;
+		await sleep(250);
+	}
+	await sleep(3000);
+}
+
+async function runSuite(session, name) {
+	const fn = suites[name];
+	const expression = `(async () => {
+		const ID = ${JSON.stringify(ID)};
+		${suites.PRELUDE}
+		try { await (${fn.toString()})(); }
+		catch (e) { results.push({ name: "threw: " + (e && e.stack || e), ok: false }); }
+		return JSON.parse(JSON.stringify(results, (k, v) => (v && typeof v === "object" && "vault" in v && "path" in v ? v.path : v)));
+	})()`;
+	return session.evaluate(expression);
+}
+
+async function main() {
+	if (!existsSync(join(repo, "main.js"))) throw new Error("main.js not found: run npm run build first");
+	const root = mkdtempSync(join(tmpdir(), "multi-window-e2e-"));
+	const { userData } = makeVault(root);
+	let failed = 0;
+	let passed = 0;
+	let session = await start(userData);
+	try {
+		await enablePlugin(session);
+		await settle(session);
+		for (const step of PLAN) {
+			if (step === "restart") {
+				console.log("\n↻ restarting Obsidian");
+				await quit(session);
+				session = await start(userData);
+				await settle(session);
+				continue;
+			}
+			console.log(`\n${step}`);
+			for (const r of await runSuite(session, step)) {
+				if (r.ok) {
+					passed++;
+					console.log(`  ✓ ${r.name}`);
+				} else {
+					failed++;
+					console.log(`  ✗ ${r.name}`);
+					if ("expected" in r) console.log(`      expected ${JSON.stringify(r.expected)}\n      actual   ${JSON.stringify(r.actual)}`);
+				}
+			}
+		}
+	} finally {
+		await quit(session).catch(() => child?.kill());
+		if (process.env.E2E_KEEP) console.log(`\nKept ${root}`);
+		else rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+	}
+	console.log(`\n${passed} passed, ${failed} failed`);
+	process.exit(failed ? 1 : 0);
+}
+
+main().catch((err) => {
+	console.error(err);
+	child?.kill();
+	process.exit(1);
+});
