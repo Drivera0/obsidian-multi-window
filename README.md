@@ -59,7 +59,8 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - Drag a number away from the ribbon to give it its own window again, where you let go. Dropping it back on its own ribbon does nothing.
 - Right-click a number for the same actions as menu items: **Show window N**, **Move to its own window**, **Combine with window N**.
 - Commands: **Show the next window combined in this window** and **Move the window on screen to its own window**.
-- Only the window on screen is loaded. Switching closes its tabs and reopens the other window's, like Obsidian does after a restart, so it takes a moment. Scroll positions come back; undo history and unsent searches in the window you leave do not.
+- Switching is instant, like browser tabs: the window you leave stays loaded off screen, so it comes back exactly as you left it, with its scroll positions, undo history and searches. Only a window not shown since a restart, or just combined in, is built once first.
+- Each window number remembers its own open folders in the file explorer.
 - Closing a combined window closes every window in it.
 - Combined windows come back after a restart, still combined.
 
@@ -80,7 +81,7 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 
 ## Privacy
 
-The plugin makes no network requests and collects no data. It saves each window's folder, lock and collapsed sidebars in its own `data.json` inside your vault. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
+The plugin makes no network requests and collects no data. It saves each window's folder, lock, collapsed sidebars and combined windows in its own `data.json` inside your vault, and each window's open folders in Obsidian's local storage, as Obsidian does for its own explorer. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
 
 ## Known limitations
 

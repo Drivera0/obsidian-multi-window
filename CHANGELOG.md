@@ -16,11 +16,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ### Added
 
-- Combine windows: drag a window's number onto another window's ribbon. The combined window shows one at a time; click a number to switch, or drag it away to give it its own window again. Right-click a number for the same actions. Combined windows are remembered across restarts.
+- Combine windows: drag a window's number onto another window's ribbon. The combined window shows one at a time; click a number to switch, or drag it away to give it its own window again. Right-click a number for the same actions. Switching is instant: the windows you are not looking at stay loaded, so they come back with their scroll positions and undo history. Combined windows are remembered across restarts.
 - Commands: **Show the next window combined in this window** and **Move the window on screen to its own window**.
 
 ### Fixed
 
+- Opening or closing a folder in one window's file explorer no longer changes the other windows' (or the main window's) after they reload: each pop-out keeps its own open folders.
 - Changes stopped being saved for the rest of the session after a window closed right after a change (its folder, lock or sidebars), because the save timer ran in that window.
 - A sidebar no longer opens files into a tab that has since switched to a non-note view (such as Graph view) when that was the last tab used in the window.
 - Turning the plugin off right after opening a window no longer leaves timers that try to refresh Iconize afterwards.
