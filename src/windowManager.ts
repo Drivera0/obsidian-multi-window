@@ -131,6 +131,20 @@ export class WindowManager {
 	 * leaf in that window, else any editor leaf there, else a new one placed
 	 * right after the left column. Never a leaf in another window.
 	 */
+	/** The editor leaf the user last used in `m`, or any editor leaf there. Never creates one. */
+	currentEditorLeaf(m: ManagedWindow): WorkspaceLeaf | null {
+		const remembered = this.lastEditorLeaf.get(m.win);
+		if (remembered && isLeafAttached(this.app, remembered) && leafWindow(remembered) === m.win && !this.isInSidebar(remembered, m)) {
+			return remembered;
+		}
+		return this.leavesIn(m.container).find((l) => isEditorLeaf(l) && !this.isInSidebar(l, m)) ?? null;
+	}
+
+	/** Leaves in a window's left and right sidebar columns. */
+	sidebarLeaves(m: ManagedWindow): WorkspaceLeaf[] {
+		return [m.left, m.right].flatMap((col) => (col ? this.leavesIn(col) : []));
+	}
+
 	getEditorLeaf(m: ManagedWindow): WorkspaceLeaf {
 		const remembered = this.lastEditorLeaf.get(m.win);
 		if (

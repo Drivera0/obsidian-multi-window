@@ -2,6 +2,7 @@ import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
 import { beforeGetLeaf } from "./internals";
 import { WindowChrome } from "./windowChrome";
+import { WindowContext } from "./windowContext";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
 import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
@@ -47,6 +48,9 @@ export default class MultiWindowPlugin extends Plugin {
 			// Windows restored on startup: let Iconize redo their explorers too.
 			this.manager.scheduleDecorationRefresh();
 		});
+
+		// Outline, backlinks... follow the note active in their own window.
+		this.addChild(new WindowContext(this.app, this.manager));
 
 		const chrome = new WindowChrome(this.app, this.manager);
 		this.addChild(new WindowIndicator(this.app, this.manager, chrome));
