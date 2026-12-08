@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Outline, backlinks, outgoing links and other sidebar views that follow the active note now follow
+  the note active in their own window, in the main window and in new windows. Pinned and linked
+  views are unchanged.
+
 ## [0.2.1] - 2026-12-08
 
 New windows now look and behave like the main window.
