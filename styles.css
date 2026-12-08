@@ -34,3 +34,20 @@
 	display: none;
 }
 
+/* ---- Ribbon + sidebar toggles in pop-out windows ----------------------- */
+
+.mw-ribbon {
+	flex: 0 0 auto;
+}
+
+.mw-ribbon.mw-ribbon-unavailable .side-dock-actions {
+	display: none;
+}
+
+.workspace-tab-header-container > .mw-sidebar-toggle {
+	flex: 0 0 auto;
+	align-self: center;
+	margin: 0 var(--size-4-1);
+	-webkit-app-region: no-drag;
+}
+
