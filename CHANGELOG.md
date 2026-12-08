@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+### Changed
+
+- The plugin is now licensed under the GNU General Public License v3.0 (GPL-3.0-only) instead of MPL-2.0. Releases up to 0.4.4 stay under MPL-2.0.
+
 ## [0.4.4] - 2026-12-08
 
 ### Changed
@@ -139,7 +145,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.4...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.1...0.4.2

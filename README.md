@@ -139,4 +139,6 @@ The release workflow builds, runs the release checks against the tag, attests `m
 
 ## License
 
-[MPL-2.0](LICENSE). You can use, study, change and share this plugin. If you distribute a modified version of its files, those files must stay open source under the same license.
+[GPL-3.0](LICENSE). You can use, study, change and share this plugin. If you distribute it or anything built from it, the whole of that work must be open source under the GPL-3.0 too.
+
+Versions up to 0.4.4 were released under [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/), and those releases stay under it.

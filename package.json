@@ -22,7 +22,7 @@
 		"multi-window"
 	],
 	"author": "Drivera0",
-	"license": "MPL-2.0",
+	"license": "GPL-3.0-only",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/Drivera0/obsidian-multi-window.git"
