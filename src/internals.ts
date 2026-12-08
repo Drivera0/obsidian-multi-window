@@ -259,47 +259,6 @@ export function showVaultInFolder(app: App): boolean {
 	return true;
 }
 
-interface IpcRenderer {
-	sendSync: (channel: string, ...args: unknown[]) => unknown;
-}
-
-function ipc(): IpcRenderer | null {
-	const r = internal<IpcRenderer>(internal<{ electron: { ipcRenderer?: unknown } }>(window)?.electron?.ipcRenderer);
-	return typeof r?.sendSync === "function" ? (r as IpcRenderer) : null;
-}
-
-/** Vaults known to Obsidian (the same list as the main window's vault switcher). */
-export function getVaultList(): { current: string | null; paths: string[] } | null {
-	try {
-		const r = ipc();
-		if (!r) {
-			warnOnce("electron.ipcRenderer");
-			return null;
-		}
-		const current = (r.sendSync("vault") as { path?: string } | null)?.path ?? null;
-		const list = r.sendSync("vault-list") as Record<string, { path?: unknown } | null> | null;
-		const paths = Object.values(list ?? {})
-			.map((v) => v?.path)
-			.filter((p): p is string => typeof p === "string");
-		return { current, paths };
-	} catch (err) {
-		warnOnce("vault-list", err);
-		return null;
-	}
-}
-
-/** Open a vault the way the vault switcher does. Returns an error message on failure. */
-export function openVault(path: string): string | null {
-	try {
-		const r = ipc();
-		if (!r) return "Obsidian's vault switcher is not available.";
-		const result = r.sendSync("vault-open", path, false);
-		return result === true ? null : String(result);
-	} catch (err) {
-		return String(err);
-	}
-}
-
 /**
  * Tie a menu to the element that opened it (`Menu.setParentElement`), so the
  * element shows as pressed while the menu is open, like Obsidian's own menus.

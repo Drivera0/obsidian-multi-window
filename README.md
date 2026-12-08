@@ -68,7 +68,7 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 
 ## Privacy
 
-The plugin makes no network requests and collects no data. It saves each window's folder, lock and collapsed sidebars in its own `data.json` inside your vault. The vault menu in a window's ribbon reads the list of vaults Obsidian already knows (the same list as Obsidian's vault switcher) so you can switch to one; it does not read anything inside other vaults.
+The plugin makes no network requests and collects no data. It saves each window's folder, lock and collapsed sidebars in its own `data.json` inside your vault. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
 
 ## Known limitations
 
@@ -123,7 +123,7 @@ npm run check:release
 - **Release files and changelog:** `main.js`, `manifest.json` and `styles.css` exist, and `CHANGELOG.md` has a section for the version.
 - **CSS:** no `!important` and no `:has()`.
 - **main.js:** no network use (`fetch`, `requestUrl`, URLs...), no `eval` or `new Function`, no `innerHTML`, no Node `fs` or `child_process`, no raw adapter writes, not obfuscated, not a dev build.
-- **Behavior the review flags:** Electron IPC, clipboard, listing vault files and writing to the vault are allowed only with the reason written in the script. A new one that isn't listed fails the check.
+- **Behavior the review flags:** Electron IPC is not allowed. Clipboard, listing vault files and writing to the vault are allowed only with the reason written in the script. A new one that isn't listed fails the check.
 
 Errors fail it; warnings don't. `--tag 0.4.1` also checks a tag, and `--audit` runs `npm audit`.
 

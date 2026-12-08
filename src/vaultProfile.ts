@@ -1,17 +1,5 @@
-import { App, FileSystemAdapter, Keymap, Menu, Notice, Platform, setIcon, setTooltip, TFile, TFolder } from "obsidian";
-import {
-	getVaultList,
-	openHelp,
-	openSettings,
-	openVault,
-	openVaultChooser,
-	setMenuParent,
-	showVaultInFolder,
-} from "./internals";
-
-function basename(path: string): string {
-	return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-}
+import { App, FileSystemAdapter, Menu, Notice, Platform, setIcon, setTooltip, TFile, TFolder } from "obsidian";
+import { openHelp, openSettings, openVaultChooser, setMenuParent, showVaultInFolder } from "./internals";
 
 function plural(n: number, word: string): string {
 	return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
@@ -42,29 +30,8 @@ export function createVaultProfile(app: App): HTMLElement {
 		setTooltip(switcher, `${basePath}\n\n${plural(files, "file")}, ${plural(folders, "folder")}`, { placement: "top" });
 	});
 
-	switcher.addEventListener("click", (evt) => {
-		if (switcher.hasClass("has-active-menu")) return;
-		const menu = new Menu();
-		const vaults = getVaultList();
-		for (const path of vaults?.paths ?? []) {
-			const isCurrent = path === vaults?.current;
-			menu.addItem((item) =>
-				item
-					.setTitle(basename(path))
-					.setChecked(isCurrent)
-					.onClick((e) => {
-						if (isCurrent) return;
-						const error = openVault(path);
-						if (error) new Notice(`Failed to open vault. ${error}`);
-						else if (e instanceof MouseEvent && Keymap.isModEvent(e)) activeWindow.close();
-					}),
-			);
-		}
-		if (vaults?.paths.length) menu.addSeparator();
-		menu.addItem((item) => item.setTitle("Manage vaults...").setIcon("open-vault").onClick(() => openVaultChooser(app)));
-		setMenuParent(menu, switcher);
-		menu.showAtMouseEvent(evt);
-	});
+	// Opens Obsidian's own vault switcher, which lists and opens your vaults.
+	switcher.addEventListener("click", () => openVaultChooser(app));
 
 	switcher.addEventListener("contextmenu", (evt) => {
 		const menu = new Menu();

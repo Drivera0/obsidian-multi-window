@@ -148,7 +148,7 @@ for (const [what, re] of Object.entries(FORBIDDEN)) {
 const BEHAVIORS = {
 	"Electron IPC (ipcRenderer)": {
 		re: String.raw`\bipcRenderer\b`,
-		allowed: "the vault menu in a window's ribbon lists and opens vaults through Obsidian's own IPC",
+		allowed: null,
 	},
 	"clipboard": {
 		re: String.raw`\bclipboard\.(?:write|writeText|read|readText)\b`,
