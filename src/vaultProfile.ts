@@ -24,8 +24,8 @@ function plural(n: number, word: string): string {
  */
 export function createVaultProfile(app: App, doc: Document): HTMLElement {
 	const basePath = app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
-	const el = doc.createElement("div");
-	el.className = "workspace-sidedock-vault-profile mw-vault-profile";
+	// Made in the window's own document; the caller moves it into place.
+	const el = doc.createDocumentFragment().createDiv({ cls: "workspace-sidedock-vault-profile mw-vault-profile" });
 
 	const switcher = el.createDiv({ cls: "workspace-drawer-vault-switcher" });
 	setIcon(switcher.createDiv({ cls: "workspace-drawer-vault-switcher-icon" }), "chevrons-up-down");

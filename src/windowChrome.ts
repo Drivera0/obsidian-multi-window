@@ -108,8 +108,7 @@ export class WindowChrome extends Component {
 
 		const doc = rootEl.doc;
 		// Same element and classes as the main window's ribbon (`mod-primary`).
-		const ribbonEl = doc.createElement("div");
-		ribbonEl.className = "workspace-ribbon side-dock-ribbon mod-primary mw-ribbon";
+		const ribbonEl = workspaceEl.createDiv({ cls: "workspace-ribbon side-dock-ribbon mod-primary mw-ribbon" });
 		workspaceEl.insertBefore(ribbonEl, rootEl);
 		const left = this.makeToggle(m.win, "left");
 		ribbonEl.appendChild(left);
@@ -200,8 +199,9 @@ export class WindowChrome extends Component {
 
 	/** Same markup as the main window's toggles: `.sidebar-toggle-button.mod-left|right`. */
 	private makeToggle(win: Window, side: Side): HTMLElement {
-		const el = win.document.createElement("div");
-		el.className = `sidebar-toggle-button ${side === "left" ? "mod-primary mod-left" : "mod-secondary mod-right"} mw-sidebar-toggle`;
+		const el = win.document.createDocumentFragment().createDiv({
+			cls: `sidebar-toggle-button ${side === "left" ? "mod-primary mod-left" : "mod-secondary mod-right"} mw-sidebar-toggle`,
+		});
 		setIcon(el.createDiv({ cls: "clickable-icon" }), "sidebar-toggle-button-icon");
 		el.addEventListener("click", () => {
 			const m = this.manager.managedFor(win);

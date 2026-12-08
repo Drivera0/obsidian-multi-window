@@ -151,8 +151,7 @@ export class FolderScope extends Component {
 		const filesEl = view.containerEl.querySelector<HTMLElement>(".nav-files-container");
 		if (!filesEl?.parentElement) return;
 		if (!bar) {
-			bar = view.containerEl.doc.createElement("div");
-			bar.className = "mw-scope-bar";
+			bar = filesEl.parentElement.createDiv({ cls: "mw-scope-bar" });
 			this.bars.set(view, bar);
 		}
 		if (bar.nextElementSibling !== filesEl) filesEl.parentElement.insertBefore(bar, filesEl);

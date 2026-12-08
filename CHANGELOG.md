@@ -14,6 +14,13 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-08
+
+### Changed
+
+- Clears the community directory review's code warnings. Elements are made with Obsidian's `createDiv` helpers instead of `document.createElement`, and pop-out windows' own constructors are reached without `globalThis`.
+- Type-checks with the ES2019 library and without Node's types, the same setup as the directory's review, so `flatMap` is typed there too.
+
 ## [0.4.2] - 2026-12-08
 
 ### Fixed
@@ -126,7 +133,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.2...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.3...HEAD
+[0.4.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.2...0.4.3
 [0.4.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.3.0...0.4.0

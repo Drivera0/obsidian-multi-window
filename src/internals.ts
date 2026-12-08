@@ -20,6 +20,12 @@
 
 import type { App, TAbstractFile, TFile, TFolder, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
 
+/** Constructors a pop-out window has of its own, so objects made with them belong to that window. */
+export interface WindowConstructors {
+	DragEvent: typeof DragEvent;
+	MutationObserver: typeof MutationObserver;
+}
+
 const warned = new Set<string>();
 
 function warnOnce(key: string, err?: unknown): void {
@@ -436,7 +442,7 @@ function patchExplorer(v: ExplorerInternals): ScopePatch {
 		const folderEl = v.fileItems[scope.path]?.el;
 		if (!folderEl) return;
 		// Create the copy with the explorer's own window's DragEvent.
-		const Ctor = (containerEl.win as unknown as typeof globalThis).DragEvent;
+		const Ctor = (containerEl.win as unknown as WindowConstructors).DragEvent;
 		const copy = new Ctor(evt.type, {
 			dataTransfer: evt.dataTransfer,
 			bubbles: false,
@@ -635,9 +641,7 @@ function applyIconizeRules(iconize: Partial<IconizeInternals>, explorerLeaves: W
 			if (!rule?.icon) continue;
 			const contentEl = titleEl.querySelector(".nav-folder-title-content, .nav-file-title-content");
 			if (!contentEl) continue;
-			const iconEl = titleEl.doc.createElement("div");
-			iconEl.setAttribute("data-icon", rule.icon);
-			iconEl.classList.add("iconize-icon");
+			const iconEl = titleEl.createDiv({ cls: "iconize-icon", attr: { "data-icon": rule.icon } });
 			api.setIconForNode(rule.icon, iconEl, rule.color);
 			titleEl.insertBefore(iconEl, contentEl);
 		}

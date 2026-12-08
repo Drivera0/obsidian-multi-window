@@ -1,5 +1,6 @@
 import { App, Component, setTooltip } from "obsidian";
 import { SCOPE_CHANGE_EVENT } from "./events";
+import type { WindowConstructors } from "./internals";
 import type { WindowChrome } from "./windowChrome";
 import type { WindowManager } from "./windowManager";
 
@@ -27,9 +28,7 @@ export class WindowIndicator extends Component {
 	) {
 		super();
 		chrome.onChromeCreated((m, footerEl) => {
-			const badge = footerEl.doc.createElement("div");
-			badge.className = "mw-window-badge";
-			footerEl.prepend(badge);
+			const badge = footerEl.createDiv({ cls: "mw-window-badge", prepend: true });
 			this.badges.set(m.win, badge);
 			this.update();
 		});
@@ -75,7 +74,7 @@ export class WindowIndicator extends Component {
 	/** Obsidian rewrites the title when the active note changes; re-add our prefix. */
 	private observeTitle(win: Window): void {
 		if (this.titleObservers.has(win)) return;
-		const Observer = (win as unknown as typeof globalThis).MutationObserver;
+		const Observer = (win as unknown as WindowConstructors).MutationObserver;
 		const obs = new Observer(() => this.applyTitle(win));
 		obs.observe(win.document.head, { childList: true, subtree: true, characterData: true });
 		this.titleObservers.set(win, obs);
