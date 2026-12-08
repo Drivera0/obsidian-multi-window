@@ -10,6 +10,8 @@
 //   OBSIDIAN_PATH  Obsidian executable (defaults to the usual install location)
 //   E2E_PORT       DevTools port (default 9333)
 //   E2E_KEEP=1     keep the temp vault and profile afterwards
+//   E2E_ONLY       comma-separated suites to run instead of the whole plan
+//                  (restarts in between are kept), e.g. E2E_ONLY=windowGroups
 
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -37,7 +39,20 @@ const PLAN = [
 	"persistenceVerifyFlipped",
 	"restart",
 	"persistenceVerifyClosed",
+	"windowGroups",
+	"groupsPersistSetup",
+	"restart",
+	"groupsPersistVerify",
+	"foldsForgotten",
 ];
+
+/** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */
+function plan() {
+	const only = process.env.E2E_ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
+	if (!only?.length) return PLAN;
+	for (const name of only) if (name !== "restart" && typeof suites[name] !== "function") throw new Error(`no suite ${name}`);
+	return only;
+}
 
 function obsidianPath() {
 	if (process.env.OBSIDIAN_PATH) return process.env.OBSIDIAN_PATH;
@@ -146,7 +161,7 @@ async function main() {
 	try {
 		await enablePlugin(session);
 		await settle(session);
-		for (const step of PLAN) {
+		for (const step of plan()) {
 			if (step === "restart") {
 				console.log("\n↻ restarting Obsidian");
 				await quit(session);
@@ -174,6 +189,15 @@ async function main() {
 	console.log(`\n${passed} passed, ${failed} failed`);
 	process.exit(failed ? 1 : 0);
 }
+
+// Node quits by itself, with exit code 0, if it is left waiting on something
+// that can no longer happen (say Obsidian stopped answering mid-suite). Never
+// let that pass for success.
+process.on("beforeExit", () => {
+	console.error("\nThe test run stopped before it finished (Obsidian stopped responding).");
+	child?.kill();
+	process.exit(1);
+});
 
 main().catch((err) => {
 	console.error(err);

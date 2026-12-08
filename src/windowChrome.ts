@@ -1,5 +1,5 @@
 import { App, Component, setIcon, setTooltip, WorkspaceItem } from "obsidian";
-import { SIDEBAR_TOGGLE_EVENT } from "./events";
+import { GROUP_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import { getItemEl, getRibbonItems, getRibbonItemsEl } from "./internals";
 import { StatusBarMirror } from "./statusBarMirror";
 import { createVaultProfile } from "./vaultProfile";
@@ -68,6 +68,8 @@ export class WindowChrome extends Component {
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.remove(win)));
 		this.registerEvent(workspace.on("resize", refresh));
 		this.registerEvent(workspace.on(SIDEBAR_TOGGLE_EVENT, refresh));
+		// Right after a switch, in the same frame, so the vault bar and toggles never pop in late.
+		this.registerEvent(workspace.on(GROUP_CHANGE_EVENT, refresh));
 
 		// Re-render ribbons when plugins add, remove, reorder or hide main ribbon buttons.
 		workspace.onLayoutReady(() => {

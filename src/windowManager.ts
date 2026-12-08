@@ -18,9 +18,11 @@ import {
 	setItemSize,
 } from "./internals";
 import { SIDEBAR_TOGGLE_EVENT } from "./events";
+import { columnWidths, toPercents } from "./layout";
+import type { Side } from "./savedData";
 import { isEditorLeaf, isLeafAttached, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
-export type Side = "left" | "right";
+export type { Side } from "./savedData";
 
 /** A pop-out window this plugin manages: it has a sidebar column with a file explorer. */
 export interface ManagedWindow {
@@ -39,11 +41,20 @@ const EXPLORER_TYPES = new Set(["file-explorer", VIEW_TYPE_FILE_TREE]);
 const COLLAPSED_CLASS = "mw-collapsed";
 /** On the column just before a collapsed one, to hide its resize handle. */
 const BEFORE_COLLAPSED_CLASS = "mw-before-collapsed";
+/** On a column while it slides open or shut; keeps it visible until the end. */
+const ANIMATING_CLASS = "mw-animating";
+/** The same timing Obsidian uses for the main window's sidebars. */
+const SLIDE = { ms: 140, easing: "var(--anim-motion-swing)" };
 /** A sidebar narrower than this when shown again has lost its width. */
 const MIN_SIDEBAR_PX = 60;
 
 /** Share of the window width for each part when a window opens. */
 const SIZE = { side: 18, editor: 64 };
+
+/** Sidebar-style views only (no note editors), and at least one. */
+function isSidebarLeaves(leaves: WorkspaceLeaf[]): boolean {
+	return leaves.length > 0 && leaves.every((l) => l.view?.navigation === false);
+}
 
 /** Is `item` the same as, or nested inside, `ancestor`? Public `parent` links only. */
 function isWithin(item: WorkspaceItem | null, ancestor: WorkspaceItem): boolean {
@@ -62,6 +73,10 @@ export class WindowManager {
 	private sidebarPx = new WeakMap<WorkspaceItem, number>();
 	/** Last measured width of each window's layout, to tell window resizes from divider drags. */
 	private winWidth = new WeakMap<Window, number>();
+	/** The sidebar slide running in each window; `finish` jumps to its end. */
+	private slides = new WeakMap<Window, { finish: () => void }>();
+	/** Pending scheduleDecorationRefresh timers, cleared on unload. */
+	private decorationTimers = new Set<number>();
 
 	constructor(private app: App) {}
 
@@ -83,16 +98,16 @@ export class WindowManager {
 
 	/** Is this column made only of sidebar-style views (no note editors)? */
 	private isSidebarColumn(item: WorkspaceItem | undefined): boolean {
-		if (!item) return false;
-		const leaves = this.leavesIn(item);
-		return leaves.length > 0 && leaves.every((l) => l.view?.navigation === false);
+		return !!item && isSidebarLeaves(this.leavesIn(item));
 	}
 
 	private describe(container: WorkspaceContainer): ManagedWindow | null {
 		const children = getChildren(container);
 		const first = children[0];
-		if (!this.isSidebarColumn(first)) return null;
-		if (!this.leavesIn(first).some((l) => EXPLORER_TYPES.has(l.view.getViewType()))) return null;
+		if (!first) return null;
+		const firstLeaves = this.leavesIn(first);
+		if (!isSidebarLeaves(firstLeaves)) return null;
+		if (!firstLeaves.some((l) => EXPLORER_TYPES.has(l.view.getViewType()))) return null;
 		const last = children.length > 1 ? children[children.length - 1] : undefined;
 		return {
 			container,
@@ -116,9 +131,25 @@ export class WindowManager {
 		return out;
 	}
 
+	/**
+	 * The managed window a leaf is in, or of a browser window. Only looks at
+	 * that window, not every window (this runs on each file open from a sidebar).
+	 */
 	managedFor(leafOrWin: WorkspaceLeaf | Window): ManagedWindow | null {
-		const win = leafOrWin instanceof WorkspaceLeaf ? leafWindow(leafOrWin) : leafOrWin;
-		return this.getManagedWindows().find((m) => m.win === win) ?? null;
+		const container = leafOrWin instanceof WorkspaceLeaf ? leafOrWin.getContainer() : this.containerOf(leafOrWin);
+		if (!container || container.win === window) return null;
+		return this.describe(container);
+	}
+
+	/** The workspace container of a pop-out window, found through its leaves. */
+	private containerOf(win: Window): WorkspaceContainer | null {
+		let found: WorkspaceContainer | null = null;
+		this.app.workspace.iterateAllLeaves((leaf) => {
+			if (found) return;
+			const container = leaf.getContainer();
+			if (container?.win === win) found = container;
+		});
+		return found;
 	}
 
 	isInSidebar(leaf: WorkspaceLeaf, m = this.managedFor(leaf)): boolean {
@@ -129,14 +160,19 @@ export class WindowManager {
 	// ---- editor leaves ----------------------------------------------------------
 
 	/**
-	 * The leaf a sidebar in `m` should open files into: the last focused editor
-	 * leaf in that window, else any editor leaf there, else a new one placed
-	 * right after the left column. Never a leaf in another window.
+	 * The editor leaf the user last focused in `m`, or else any editor leaf
+	 * there. Never a sidebar leaf or a leaf in another window; never creates one.
 	 */
-	/** The editor leaf the user last used in `m`, or any editor leaf there. Never creates one. */
 	currentEditorLeaf(m: ManagedWindow): WorkspaceLeaf | null {
 		const remembered = this.lastEditorLeaf.get(m.win);
-		if (remembered && isLeafAttached(this.app, remembered) && leafWindow(remembered) === m.win && !this.isInSidebar(remembered, m)) {
+		if (
+			remembered &&
+			isLeafAttached(this.app, remembered) &&
+			leafWindow(remembered) === m.win &&
+			// The remembered tab may have switched to a non-note view (graph, canvas settings...).
+			isEditorLeaf(remembered) &&
+			!this.isInSidebar(remembered, m)
+		) {
 			return remembered;
 		}
 		return this.leavesIn(m.container).find((l) => isEditorLeaf(l) && !this.isInSidebar(l, m)) ?? null;
@@ -147,20 +183,13 @@ export class WindowManager {
 		return [m.left, m.right].flatMap((col) => (col ? this.leavesIn(col) : []));
 	}
 
+	/**
+	 * The leaf a sidebar in `m` should open files into: the current editor
+	 * leaf (see currentEditorLeaf), else a new one placed right after the left column.
+	 */
 	getEditorLeaf(m: ManagedWindow): WorkspaceLeaf {
-		const remembered = this.lastEditorLeaf.get(m.win);
-		if (
-			remembered &&
-			isLeafAttached(this.app, remembered) &&
-			leafWindow(remembered) === m.win &&
-			isEditorLeaf(remembered) &&
-			!this.isInSidebar(remembered, m)
-		) {
-			return remembered;
-		}
-		const candidates = this.leavesIn(m.container).filter((l) => isEditorLeaf(l) && !this.isInSidebar(l, m));
-		if (candidates.length) return candidates[0];
-
+		const current = this.currentEditorLeaf(m);
+		if (current) return current;
 		const children = getChildren(m.container);
 		const index = m.left ? children.indexOf(m.left) + 1 : 0;
 		const leaf = this.app.workspace.createLeafInParent(m.container, Math.max(index, 0));
@@ -258,7 +287,7 @@ export class WindowManager {
 		const m = this.managedFor(editor);
 		const rightCollapsed = workspace.rightSplit instanceof WorkspaceSidedock && workspace.rightSplit.collapsed;
 		this.matchSidebarWidths(m, left, right, editor);
-		if (m && right && rightCollapsed) this.setCollapsed(m, "right", true);
+		if (m && right && rightCollapsed) this.setCollapsed(m, "right", true, false);
 		workspace.setActiveLeaf(editor, { focus: true });
 		this.scheduleDecorationRefresh();
 		return m;
@@ -324,30 +353,19 @@ export class WindowManager {
 		if (!total) return;
 		const sidebars = this.sidebarsOf(m);
 		const children = getChildren(m.container);
-		const shown = (c: WorkspaceItem) => !getItemEl(c)?.hasClass(COLLAPSED_CLASS);
-		const sidebarWidth = (c: WorkspaceItem) => this.sidebarPx.get(c) ?? getItemEl(c)?.offsetWidth ?? 0;
-		const fixed = sidebars.filter(shown).reduce((sum, c) => sum + sidebarWidth(c), 0);
-		const others = children.filter((c) => !sidebars.includes(c));
-		const now = others.map((c) => (shown(c) ? getItemEl(c)?.offsetWidth ?? 0 : 0));
-		const nowSum = now.reduce((a, b) => a + b, 0);
-		const room = Math.max(total - fixed, MIN_SIDEBAR_PX);
-		const widths = children.map((c) => {
-			if (sidebars.includes(c)) return sidebarWidth(c);
-			const i = others.indexOf(c);
-			return nowSum > 0 ? (now[i] / nowSum) * room : room / others.length;
+		const columns = children.map((c) => {
+			const el = getItemEl(c);
+			const sidebar = sidebars.includes(c);
+			return {
+				sidebar,
+				shown: !el?.hasClass(COLLAPSED_CLASS),
+				width: (sidebar ? this.sidebarPx.get(c) : undefined) ?? el?.offsetWidth ?? 0,
+			};
 		});
-		this.setPixelWidths(children, widths);
-	}
-
-	/**
-	 * Obsidian stores each column's size as a percentage (0-100, exclusive)
-	 * and drops anything else, so turn pixel widths into percentages.
-	 */
-	private setPixelWidths(children: WorkspaceItem[], widths: number[]): void {
-		const sum = widths.reduce((a, b) => a + Math.max(b, 0), 0);
-		if (!sum) return;
+		const percents = toPercents(columnWidths(columns, total, MIN_SIDEBAR_PX));
 		children.forEach((c, i) => {
-			if (widths[i] > 0) setItemSize(c, Math.min(Math.max((100 * widths[i]) / sum, 0.5), 99.5));
+			const percent = percents[i];
+			if (percent !== null) setItemSize(c, percent);
 		});
 	}
 
@@ -370,7 +388,13 @@ export class WindowManager {
 	 * after slower vaults finish building the tree.
 	 */
 	scheduleDecorationRefresh(): void {
-		for (const delay of [300, 1500]) window.setTimeout(() => this.refreshDecorations(), delay);
+		for (const delay of [300, 1500]) {
+			const timer = window.setTimeout(() => {
+				this.decorationTimers.delete(timer);
+				this.refreshDecorations();
+			}, delay);
+			this.decorationTimers.add(timer);
+		}
 	}
 
 	private refreshDecorations(): void {
@@ -392,35 +416,107 @@ export class WindowManager {
 		return !col || !!getItemEl(col)?.hasClass(COLLAPSED_CLASS);
 	}
 
-	setCollapsed(m: ManagedWindow, side: Side, collapsed: boolean): void {
+	/**
+	 * Collapse or expand a sidebar column. It slides like the main window's
+	 * sidebars unless `animate` is false (restoring windows on startup).
+	 * The collapsed state changes at once; only the picture catches up.
+	 */
+	setCollapsed(m: ManagedWindow, side: Side, collapsed: boolean, animate = true): void {
 		const col = side === "left" ? m.left : m.right;
 		const el = getItemEl(col);
 		if (!col || !el) return;
-		if (collapsed && el.offsetWidth >= MIN_SIDEBAR_PX) this.lastWidth.set(col, el.offsetWidth);
+		this.slides.get(m.win)?.finish();
+		// Widths before anything changes, for the slide.
+		const before = new Map(this.sidebarsOf(m).map((c) => [c, getItemEl(c)?.offsetWidth ?? 0]));
+		const from = before.get(col) ?? 0;
+		if (collapsed && from >= MIN_SIDEBAR_PX) this.lastWidth.set(col, from);
 		el.toggleClass(COLLAPSED_CLASS, collapsed);
 		el.previousElementSibling?.toggleClass(BEFORE_COLLAPSED_CLASS, collapsed);
-		if (!collapsed) this.restoreWidth(m, col, side);
-		for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
+		const to = collapsed ? 0 : this.expandedWidth(col, el, side);
+		if (!collapsed) this.sidebarPx.set(col, to);
+
+		if (animate && from !== to && el.isConnected) {
+			this.slide(m, col, before, from, to);
+		} else {
+			this.applyWidths(m, this.layoutWidth(m));
+			for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
+		}
 		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
 
+	/** Jump a sidebar slide running in `win` to its end (before rebuilding the window). */
+	finishSlide(win: Window): void {
+		this.slides.get(win)?.finish();
+	}
+
 	/**
-	 * While a column is hidden it measures 0 px, and dragging any divider in
-	 * the window makes Obsidian save that 0 as its size. When it is shown
-	 * again, give it back its old width (or the main window's sidebar width),
-	 * taken from the widest other column.
+	 * How wide a column being shown again should be: its width as laid out
+	 * now, unless that was lost while it was hidden (it measures 0 px then,
+	 * and dragging any divider makes Obsidian save the 0). Then its old width,
+	 * or the main window's sidebar width.
 	 */
-	private restoreWidth(m: ManagedWindow, col: WorkspaceItem, side: Side): void {
-		const colEl = getItemEl(col);
-		if (!colEl || colEl.offsetWidth >= MIN_SIDEBAR_PX) return;
+	private expandedWidth(col: WorkspaceItem, el: HTMLElement, side: Side): number {
+		const now = el.offsetWidth;
+		if (now >= MIN_SIDEBAR_PX) return now;
 		const { workspace } = this.app;
-		const want =
+		return (
 			this.lastWidth.get(col) ??
 			this.sidebarPx.get(col) ??
 			getSidedockWidth(side === "left" ? workspace.leftSplit : workspace.rightSplit) ??
-			300;
-		this.sidebarPx.set(col, want);
-		this.applyWidths(m, this.layoutWidth(m));
+			300
+		);
+	}
+
+	/**
+	 * Slide `col` from `from` to `to` px, the way Obsidian slides its own
+	 * sidebars: the column's width changes while its content keeps its full
+	 * width and is clipped, and the other sidebars hold still. The editor
+	 * takes up the difference. At the end the columns get their usual sizes.
+	 */
+	private slide(m: ManagedWindow, col: WorkspaceItem, before: Map<WorkspaceItem, number>, from: number, to: number): void {
+		const el = getItemEl(col);
+		if (!el) return;
+		const full = Math.max(from, to);
+		const pinned: { el: HTMLElement; flex: string }[] = [];
+		const pin = (target: HTMLElement, px: number) => {
+			pinned.push({ el: target, flex: target.style.flex });
+			target.style.flex = `0 0 ${px}px`;
+		};
+		for (const [c, px] of before) {
+			const cEl = getItemEl(c);
+			if (cEl && c !== col && !cEl.hasClass(COLLAPSED_CLASS)) pin(cEl, px);
+		}
+		pin(el, from);
+		const content = Array.from(el.querySelectorAll<HTMLElement>(":scope > :not(.workspace-leaf-resize-handle)"));
+		for (const child of content) child.style.minWidth = `${full}px`;
+		el.addClass(ANIMATING_CLASS);
+
+		let done = false;
+		let timer = 0;
+		const finish = () => {
+			if (done) return;
+			done = true;
+			m.win.clearTimeout(timer);
+			el.removeEventListener("transitionend", onEnd);
+			this.slides.delete(m.win);
+			el.removeClass(ANIMATING_CLASS);
+			el.style.transition = "";
+			for (const child of content) child.style.minWidth = "";
+			// Pinned flex was inline-only; put back what was there (Obsidian's size).
+			for (const p of pinned) p.el.style.flex = p.flex;
+			this.applyWidths(m, this.layoutWidth(m));
+			for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
+		};
+		const onEnd = (evt: TransitionEvent) => {
+			if (evt.target === el) finish();
+		};
+		this.slides.set(m.win, { finish });
+
+		void el.offsetWidth; // lay out the starting width before the transition starts
+		el.style.transition = `flex-basis ${SLIDE.ms}ms ${SLIDE.easing}`;
+		el.style.flexBasis = `${to}px`;
+		el.addEventListener("transitionend", onEnd);
+		timer = m.win.setTimeout(finish, SLIDE.ms + 50);
 	}
 
 	async toggle(m: ManagedWindow, side: Side): Promise<void> {
@@ -435,9 +531,17 @@ export class WindowManager {
 		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
 
-	/** Show every collapsed column again (used on unload). */
-	expandAll(): void {
+	/** Undo what the manager changed in open windows and stop its timers (on unload). */
+	unload(): void {
+		for (const timer of this.decorationTimers) window.clearTimeout(timer);
+		this.decorationTimers.clear();
+		this.expandAll();
+	}
+
+	/** Show every collapsed column again. */
+	private expandAll(): void {
 		for (const m of this.getManagedWindows()) {
+			this.slides.get(m.win)?.finish();
 			for (const col of [m.left, m.right]) {
 				const el = getItemEl(col);
 				el?.removeClass(COLLAPSED_CLASS);

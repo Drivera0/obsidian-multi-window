@@ -25,9 +25,14 @@
 
 /* ---- Sidebar columns in pop-out windows -------------------------------- */
 
-.workspace-window .workspace-split .mw-collapsed.mw-collapsed,
-.workspace-window .mw-collapsed.mw-collapsed {
+.workspace-window .workspace-split .mw-collapsed.mw-collapsed:not(.mw-animating),
+.workspace-window .mw-collapsed.mw-collapsed:not(.mw-animating) {
 	display: none;
+}
+
+/* Sliding open or shut: clip the content instead of squeezing it. */
+.workspace-window .mw-animating {
+	overflow: hidden;
 }
 
 /* Hide the resize handle that would sit against a collapsed column. */
@@ -168,20 +173,52 @@ body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-actions {
 
 /* ---- "Not the main window" indicator ----------------------------------- */
 
+/* One badge per window combined here; the one on screen is filled in. */
+.mw-window-badges {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+
 .mw-window-badge {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	box-sizing: border-box;
 	min-width: 22px;
 	height: 22px;
-	margin-bottom: var(--size-4-2);
 	padding: 0 var(--size-4-1);
+	border: 1px solid var(--interactive-accent);
 	border-radius: var(--radius-s);
-	background-color: var(--interactive-accent);
-	color: var(--text-on-accent);
+	background-color: transparent;
+	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-semibold);
-	cursor: default;
+	cursor: pointer;
+	transition: background-color var(--anim-duration-fast) ease-in-out, color var(--anim-duration-fast) ease-in-out;
+}
+
+.mw-window-badge:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.mw-window-badge.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	cursor: grab;
+}
+
+/* While a window number is dragged: every other window's ribbon is a place to drop it. */
+.mw-dragging-window .mw-ribbon {
+	transition: box-shadow var(--anim-duration-fast) ease-in-out;
+}
+
+.mw-ribbon.is-drop-target {
+	background-color: var(--background-modifier-hover);
+	box-shadow: inset 0 0 0 2px var(--interactive-accent);
 }
 
 /* Folder bar: the window's folder, at the top of its file explorer. */
