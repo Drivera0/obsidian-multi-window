@@ -16,7 +16,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Left and right sidebars that mirror the main window's tabs, collapsible and resizable | ✅ |
 | Ribbon, sidebar toggles, vault bar and status bar in each window, like the main window | ✅ |
 | "Window N" badge and title so you know it's not the main window | ✅ |
-| Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | ✅ |
+| Folder scoping per window (e.g. one window on `Work`, another on `Personal`), lockable | ✅ |
 | Per-window outline and backlinks that follow the note active in that window | ✅ |
 | Windows restore on restart with their display, scope, sidebars and tabs | ✅ |
 | Scope the main window too | ✅ |
@@ -54,7 +54,7 @@ npm run build
 ### One folder per window
 
 - Command palette → **Multi Window: Open folder in new window**, then pick a folder. Or right-click a folder in any file explorer → **Open in new window**.
-- That window's file explorer shows only that folder, as if it were the whole vault. Its name shows in a bar at the top of the explorer and in the window title ("Window 2 · COOP · ...").
+- That window's file explorer shows only that folder, as if it were the whole vault. Its name shows in a bar at the top of the explorer and in the window title ("Window 2 · Work · ...").
 - New notes and folders made from that explorer (its buttons, or right-clicking empty space) go inside the folder. So do files dropped on the empty space under the tree.
 - A window opened on a folder starts **locked**: the bar shows only a lock button, and the folder can't be changed until you click it to unlock.
 - Unlocked, the bar has buttons to go up to the parent folder, choose another folder, or show the whole vault. Right-clicking a folder in that window also offers **Show only this folder in this window**.
@@ -77,6 +77,7 @@ npm install
 npm run dev        # rebuild main.js on save
 npm run build      # type-check and build a production main.js
 npm run check      # type-check and lint (eslint-plugin-obsidianmd)
+npm run test:e2e   # end-to-end tests in a real Obsidian (see below)
 ```
 
 To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/obsidian-multi-window/` and reload the plugin.
@@ -91,7 +92,17 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | `src/persistence.ts` | Restores each window's folder and sidebars after a restart |
 | `src/internals.ts` | Every use of undocumented Obsidian internals, with runtime checks |
 
-CI runs lint and build on every push to `main` and every pull request.
+### End-to-end tests
+
+```bash
+npm run test:e2e
+```
+
+This builds the plugin, starts a separate Obsidian with its own profile on a throwaway vault in your temp folder, and checks every feature over Chrome's DevTools protocol: folder scoping, the folder bar and lock, commands, menus, drag and drop, the main window's folder, outline and backlinks per window, and restoring windows across three restarts. Your own Obsidian, vaults and settings are not touched, and it can run while your Obsidian is open. Obsidian windows open and close on screen while it runs (about two minutes).
+
+It needs Obsidian installed. Set `OBSIDIAN_PATH` if it isn't in the default place, `E2E_PORT` to use another port than 9333, and `E2E_KEEP=1` to keep the test vault afterwards. Suites live in `test/e2e/suites.mjs`; each runs inside Obsidian and records checks with `check(name, actual, expected)`.
+
+CI runs lint and build on every push to `main` and every pull request. The end-to-end tests are not run in CI.
 
 ### Releasing
 
