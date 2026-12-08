@@ -2,13 +2,22 @@
 // source text), so it can only use the helpers defined in PRELUDE below.
 // Use check(name, actual, expected) for every assertion.
 
-/* global app, mw, ID, wait, check, paths, bar, click, folder, files, mainExplorer, followViews, menuTitles, setActive, closeWindows, savedData, windowState */
+/* global app, mw, ID, wait, until, check, paths, bar, click, folder, files, mainExplorer, followViews, menuTitles, setActive, closeWindows, savedData, windowState */
 
 /** Helpers available to every suite. `ID` is the plugin id, set by the runner. */
 export const PRELUDE = `
 const mw = app.plugins.plugins[ID];
 const results = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Wait until fn() returns something truthy (polls; gives up after ms and returns the last value). */
+const until = async (fn, ms = 10000) => {
+	let v;
+	for (const end = Date.now() + ms; Date.now() < end; await wait(200)) {
+		try { v = await fn(); } catch { v = undefined; }
+		if (v) return v;
+	}
+	return v;
+};
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const check = (name, actual, expected) => results.push({ name, ok: same(actual, expected), actual, expected });
 const folder = (path) => app.vault.getAbstractFileByPath(path);
@@ -256,8 +265,8 @@ export async function persistenceSetup() {
 	const a = await mw.manager.openWindow();
 	await wait(1500);
 	await mw.openFolderWindow(folder("Beta"));
+	const b = await until(() => mw.manager.getManagedWindows().find((m) => m.win !== a.win));
 	await wait(1500);
-	const b = mw.manager.getManagedWindows().find((m) => m.win !== a.win);
 	mw.scope.set(a.win, folder("Alpha/Sub"));
 	mw.scope.set(window, folder("Alpha"), true);
 	mw.manager.setCollapsed(a, "right", true);
@@ -265,13 +274,15 @@ export async function persistenceSetup() {
 	app.workspace.trigger("multi-window:sidebar-toggle", a.win);
 	await wait(2000);
 	app.workspace.requestSaveLayout();
-	await wait(2000);
-	const saved = (await savedData()).windows.map((w) => [w.scope?.path ?? null, w.collapsed.right]).sort();
+	const savedNow = async () => (await savedData()).windows.map((w) => [w.scope?.path ?? null, w.collapsed.right]).sort();
+	const want = [["Alpha/Sub", true], ["Beta", false]];
+	const saved = await until(async () => { const v = await savedNow(); return same(v, want) ? v : null; }) ?? await savedNow();
 	check("windows are saved", saved, [["Alpha/Sub", true], ["Beta", false]]);
 }
 
 /** Phase 5, after a restart: each window got its folder, lock and sidebars back. */
 export async function persistenceVerify() {
+	await until(() => windowState().length === 2 && windowState().every((w) => w.scope));
 	await wait(1000);
 	const state = windowState().sort((x, y) => String(x.scope).localeCompare(String(y.scope)));
 	check("both windows came back with their state", state, [
@@ -286,6 +297,7 @@ export async function persistenceVerify() {
 
 /** Phase 5, after a second restart: flipped state restored; then close one window. */
 export async function persistenceVerifyFlipped() {
+	await until(() => windowState().length === 2 && windowState().every((w) => w.scope));
 	await wait(1000);
 	const state = windowState().sort((x, y) => String(x.scope).localeCompare(String(y.scope)));
 	check("flipped sidebars came back", state, [
