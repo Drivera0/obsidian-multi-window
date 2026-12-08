@@ -14,6 +14,21 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+Ready for the Obsidian community plugin directory.
+
+### Changed
+
+- **The plugin id is now `multi-window`** (it was `obsidian-multi-window`; the directory does not
+  allow ids that contain "obsidian"). To upgrade an existing install, see "Upgrading from 0.3.0 or
+  earlier" in the README. Hotkeys set for the plugin's commands have to be set again.
+
+### Added
+
+- End-to-end tests (`npm run test:e2e`) that check every feature in a real Obsidian.
+- A privacy section in the README.
+
 ## [0.3.0] - 2026-12-08
 
 One folder per window, sidebars that follow their own window, and windows that come back as you
@@ -94,7 +109,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.1.0...0.2.0
