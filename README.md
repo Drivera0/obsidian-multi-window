@@ -14,7 +14,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | --- | --- |
 | **Open new window** command: pop-out with its own file explorer; files open in that window | ✅ |
 | Left and right sidebars that mirror the main window's tabs, collapsible and resizable | ✅ |
-| Ribbon with your plugin buttons, plus sidebar toggle buttons, in each window | ✅ |
+| Ribbon, sidebar toggles, vault bar and status bar in each window, like the main window | ✅ |
 | "Window N" badge and title so you know it's not the main window | ✅ |
 | Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | planned |
 | Per-window outline and backlinks that follow the note active in that window | planned |

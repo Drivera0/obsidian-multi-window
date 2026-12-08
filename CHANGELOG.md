@@ -14,6 +14,25 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+New windows now look and behave like the main window.
+
+### Fixed
+
+- Sidebar tabs in new windows show as icons without close buttons, like the main window's sidebars.
+- The right sidebar toggle is visible, sits at the end of the top-right tab bar like the main
+  window's, and the tab bar keeps clear of the minimize, maximize and close buttons.
+- The left sidebar toggle sits at the top of the ribbon, and both toggles use Obsidian's own icons
+  and "Collapse"/"Expand" tooltips.
+- New windows have the vault bar (vault switcher, help and settings) at the bottom of the left
+  sidebar, replacing the extra settings button on the ribbon.
+- New windows show the status bar, and clicking its items works like in the main window.
+- Sidebars open at the same width as the main window's, keep that width when the window is
+  resized, and come back at their old width after being collapsed.
+- A new window's right sidebar starts collapsed when the main window's is collapsed.
+- Iconize custom-rule icons (for example on README files) show up in new windows straight away.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
@@ -46,6 +65,7 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.1...HEAD
+[0.2.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/Drivera0/obsidian-multi-window/releases/tag/0.1.0
