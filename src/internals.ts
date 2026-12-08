@@ -11,13 +11,14 @@
  *  If an Obsidian update breaks something here, the feature degrades instead
  *  of the plugin crashing. Keep ALL internal access in this file.
  *
+ *  The shapes below describe what we expect to find. Every member is
+ *  optional (see `internal()`) and checked before use.
+ *
  *  Verified against Obsidian 1.15.1.
  * ============================================================================
  */
 
 import type { App, TAbstractFile, TFile, TFolder, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 const warned = new Set<string>();
 
@@ -27,12 +28,33 @@ function warnOnce(key: string, err?: unknown): void {
 	console.warn(`[multi-window] internal API unavailable: ${key}`, err ?? "");
 }
 
+/** View `x` as an object that may have the members of `T`, or null if it is not an object. */
+function internal<T>(x: unknown): Partial<T> | null {
+	return (typeof x === "object" || typeof x === "function") && x !== null ? x : null;
+}
+
+/** `x` if it is a DOM element. */
+function asElement(x: unknown): HTMLElement | null {
+	return typeof x === "object" && x !== null && "classList" in x ? (x as HTMLElement) : null;
+}
+
 // ---- layout tree ------------------------------------------------------------
+
+interface ItemInternals {
+	children: unknown;
+	containerEl: unknown;
+	setDimension: (flexGrow: number) => void;
+	/** Sidedock width in px. */
+	size: unknown;
+	/** Tab groups: index of the visible tab. */
+	currentTab: unknown;
+	selectTab: (leaf: WorkspaceLeaf) => void;
+}
 
 /** Children of a split / tab group (`WorkspaceParent.children`). */
 export function getChildren(parent: WorkspaceParent | WorkspaceItem | null | undefined): WorkspaceItem[] {
-	const children = (parent as any)?.children;
-	if (Array.isArray(children)) return children;
+	const children = internal<ItemInternals>(parent)?.children;
+	if (Array.isArray(children)) return children as WorkspaceItem[];
 	if (parent) warnOnce("WorkspaceParent.children");
 	return [];
 }
@@ -42,7 +64,7 @@ export function getChildren(parent: WorkspaceParent | WorkspaceItem | null | und
  * restores it after a restart; `workspace.getLeafById(id)` is public API.
  */
 export function getLeafId(leaf: WorkspaceLeaf): string | null {
-	const id = (leaf as any)?.id;
+	const id = internal<{ id: unknown }>(leaf)?.id;
 	if (typeof id === "string" && id) return id;
 	warnOnce("WorkspaceLeaf.id");
 	return null;
@@ -50,10 +72,9 @@ export function getLeafId(leaf: WorkspaceLeaf): string | null {
 
 /** DOM element of any workspace item (`WorkspaceItem.containerEl`). */
 export function getItemEl(item: WorkspaceItem | null | undefined): HTMLElement | null {
-	const el = (item as any)?.containerEl;
-	if (el && typeof el === "object" && "classList" in el) return el as HTMLElement;
-	if (item) warnOnce("WorkspaceItem.containerEl");
-	return null;
+	const el = asElement(internal<ItemInternals>(item)?.containerEl);
+	if (!el && item) warnOnce("WorkspaceItem.containerEl");
+	return el;
 }
 
 /**
@@ -63,9 +84,9 @@ export function getItemEl(item: WorkspaceItem | null | undefined): HTMLElement |
  */
 export function setItemSize(item: WorkspaceItem, flexGrow: number): boolean {
 	try {
-		const anyItem = item as any;
-		if (typeof anyItem.setDimension === "function") {
-			anyItem.setDimension(flexGrow);
+		const it = internal<ItemInternals>(item);
+		if (typeof it?.setDimension === "function") {
+			it.setDimension(flexGrow);
 			return true;
 		}
 		warnOnce("WorkspaceItem.setDimension");
@@ -80,7 +101,7 @@ export function setItemSize(item: WorkspaceItem, flexGrow: number): boolean {
 /** Make `leaf` the visible tab of its tab group without focusing it. */
 export function selectTab(leaf: WorkspaceLeaf): boolean {
 	try {
-		const tabs = leaf.parent as any;
+		const tabs = internal<ItemInternals>(leaf.parent);
 		if (typeof tabs?.selectTab === "function") {
 			tabs.selectTab(leaf);
 			return true;
@@ -94,8 +115,13 @@ export function selectTab(leaf: WorkspaceLeaf): boolean {
 
 /** Index of the visible tab in a tab group (`WorkspaceTabs.currentTab`). */
 export function getCurrentTabIndex(tabs: WorkspaceParent): number {
-	const i = (tabs as any)?.currentTab;
+	const i = internal<ItemInternals>(tabs)?.currentTab;
 	return typeof i === "number" ? i : 0;
+}
+
+interface WorkspaceInternals {
+	createLeafInTabGroup: (tabs: WorkspaceParent) => WorkspaceLeaf;
+	leftRibbon: { items?: unknown; ribbonItemsEl?: unknown };
 }
 
 /**
@@ -105,10 +131,8 @@ export function getCurrentTabIndex(tabs: WorkspaceParent): number {
  */
 export function createTabNextTo(workspace: Workspace, sibling: WorkspaceLeaf): WorkspaceLeaf {
 	try {
-		const ws = workspace as any;
-		if (typeof ws.createLeafInTabGroup === "function") {
-			return ws.createLeafInTabGroup(sibling.parent) as WorkspaceLeaf;
-		}
+		const ws = internal<WorkspaceInternals>(workspace);
+		if (typeof ws?.createLeafInTabGroup === "function") return ws.createLeafInTabGroup(sibling.parent);
 		warnOnce("Workspace.createLeafInTabGroup");
 	} catch (err) {
 		warnOnce("Workspace.createLeafInTabGroup", err);
@@ -126,17 +150,20 @@ export interface RibbonItem {
 	callback: (evt: MouseEvent) => unknown;
 }
 
+function isVisibleRibbonItem(x: unknown): x is RibbonItem {
+	const i = internal<RibbonItem & { hidden: boolean; buttonEl: unknown }>(x);
+	return !!i && !i.hidden && !!i.buttonEl && typeof i.callback === "function" && typeof i.icon === "string";
+}
+
 /** Visible items of the main window's left ribbon (`workspace.leftRibbon.items`). */
 export function getRibbonItems(workspace: Workspace): RibbonItem[] | null {
 	try {
-		const items = (workspace as any).leftRibbon?.items;
+		const items = internal<WorkspaceInternals>(workspace)?.leftRibbon?.items;
 		if (!Array.isArray(items)) {
 			warnOnce("Workspace.leftRibbon.items");
 			return null;
 		}
-		return items.filter(
-			(i: any) => i && !i.hidden && i.buttonEl && typeof i.callback === "function" && typeof i.icon === "string",
-		);
+		return (items as unknown[]).filter(isVisibleRibbonItem);
 	} catch (err) {
 		warnOnce("Workspace.leftRibbon.items", err);
 		return null;
@@ -145,16 +172,27 @@ export function getRibbonItems(workspace: Workspace): RibbonItem[] | null {
 
 /** Element holding the main ribbon's buttons, to watch for changes. */
 export function getRibbonItemsEl(workspace: Workspace): HTMLElement | null {
-	const el = (workspace as any).leftRibbon?.ribbonItemsEl;
-	return el && "classList" in el ? (el as HTMLElement) : null;
+	return asElement(internal<WorkspaceInternals>(workspace)?.leftRibbon?.ribbonItemsEl);
+}
+
+// ---- app ----------------------------------------------------------------------
+
+interface AppInternals {
+	statusBar: { containerEl?: unknown };
+	commands: { executeCommandById?: (id: string) => unknown };
+	setting: { open?: () => void };
+	openHelp: () => void;
+	openVaultChooser: () => void;
+	showInFolder: (path: string) => void;
+	plugins: { getPlugin?: (id: string) => unknown };
 }
 
 // ---- status bar -------------------------------------------------------------------
 
 /** The main window's status bar element (`app.statusBar.containerEl`). */
 export function getStatusBarEl(app: App): HTMLElement | null {
-	const el = (app as any).statusBar?.containerEl;
-	if (el && "classList" in el) return el as HTMLElement;
+	const el = asElement(internal<AppInternals>(app)?.statusBar?.containerEl);
+	if (el) return el;
 	const found = document.body.querySelector<HTMLElement>(":scope > .status-bar");
 	if (!found) warnOnce("App.statusBar");
 	return found;
@@ -165,7 +203,7 @@ export function getStatusBarEl(app: App): HTMLElement | null {
 /** Width in CSS px of one of the main window's sidebars, collapsed or not. */
 export function getSidedockWidth(dock: WorkspaceItem | null | undefined): number | null {
 	try {
-		const size = (dock as any)?.size;
+		const size = internal<ItemInternals>(dock)?.size;
 		if (typeof size === "number" && size > 0) return size;
 		const width = getItemEl(dock)?.offsetWidth;
 		if (width) return width;
@@ -180,41 +218,48 @@ export function getSidedockWidth(dock: WorkspaceItem | null | undefined): number
 
 function runCommand(app: App, id: string): void {
 	try {
-		(app as any).commands?.executeCommandById?.(id);
+		internal<AppInternals>(app)?.commands?.executeCommandById?.(id);
 	} catch (err) {
 		warnOnce(`command ${id}`, err);
 	}
 }
 
 export function openSettings(app: App): void {
-	const setting = (app as any).setting;
+	const setting = internal<AppInternals>(app)?.setting;
 	if (typeof setting?.open === "function") setting.open();
 	else runCommand(app, "app:open-settings");
 }
 
 export function openHelp(app: App): void {
-	if (typeof (app as any).openHelp === "function") (app as any).openHelp();
+	const a = internal<AppInternals>(app);
+	if (typeof a?.openHelp === "function") a.openHelp();
 	else runCommand(app, "app:open-help");
 }
 
 export function openVaultChooser(app: App): void {
-	if (typeof (app as any).openVaultChooser === "function") (app as any).openVaultChooser();
+	const a = internal<AppInternals>(app);
+	if (typeof a?.openVaultChooser === "function") a.openVaultChooser();
 	else runCommand(app, "app:open-vault");
 }
 
 /** Reveal the vault folder in the system file manager. */
 export function showVaultInFolder(app: App): boolean {
-	if (typeof (app as any).showInFolder !== "function") {
+	const a = internal<AppInternals>(app);
+	if (typeof a?.showInFolder !== "function") {
 		warnOnce("App.showInFolder");
 		return false;
 	}
-	(app as any).showInFolder("");
+	a.showInFolder("");
 	return true;
 }
 
-function ipc(): { sendSync: (channel: string, ...args: unknown[]) => unknown } | null {
-	const r = (window as any).electron?.ipcRenderer;
-	return typeof r?.sendSync === "function" ? r : null;
+interface IpcRenderer {
+	sendSync: (channel: string, ...args: unknown[]) => unknown;
+}
+
+function ipc(): IpcRenderer | null {
+	const r = internal<IpcRenderer>(internal<{ electron: { ipcRenderer?: unknown } }>(window)?.electron?.ipcRenderer);
+	return typeof r?.sendSync === "function" ? (r as IpcRenderer) : null;
 }
 
 /** Vaults known to Obsidian (the same list as the main window's vault switcher). */
@@ -226,7 +271,7 @@ export function getVaultList(): { current: string | null; paths: string[] } | nu
 			return null;
 		}
 		const current = (r.sendSync("vault") as { path?: string } | null)?.path ?? null;
-		const list = r.sendSync("vault-list") as Record<string, { path: string }> | null;
+		const list = r.sendSync("vault-list") as Record<string, { path?: unknown } | null> | null;
 		const paths = Object.values(list ?? {})
 			.map((v) => v?.path)
 			.filter((p): p is string => typeof p === "string");
@@ -254,12 +299,43 @@ export function openVault(path: string): string | null {
  * element shows as pressed while the menu is open, like Obsidian's own menus.
  */
 export function setMenuParent(menu: unknown, el: HTMLElement): void {
-	const m = menu as any;
+	const m = internal<{ setParentElement: (el: HTMLElement) => unknown }>(menu);
 	if (typeof m?.setParentElement === "function") m.setParentElement(el);
 	else warnOnce("Menu.setParentElement");
 }
 
 // ---- file explorer scoping ------------------------------------------------------
+
+interface ExplorerItem {
+	el?: HTMLElement;
+	titleEl?: HTMLElement;
+	selfEl?: HTMLElement;
+	file?: TAbstractFile;
+}
+
+interface ExplorerInternals {
+	getSortedFolderItems: (folder: TFolder) => unknown;
+	createAbstractFile: (type: string, parent: TFolder | null, ...rest: unknown[]) => unknown;
+	sort: () => void;
+	navFileContainerEl: HTMLElement;
+	fileItems: Record<string, ExplorerItem | undefined>;
+	ready: boolean;
+}
+
+/** The core file explorer view's internals, or null if they are not what we expect. */
+function asExplorer(view: unknown): ExplorerInternals | null {
+	const v = internal<ExplorerInternals>(view);
+	if (
+		typeof v?.getSortedFolderItems !== "function" ||
+		typeof v.createAbstractFile !== "function" ||
+		typeof v.sort !== "function" ||
+		!asElement(v.navFileContainerEl) ||
+		typeof v.fileItems !== "object"
+	) {
+		return null;
+	}
+	return v as ExplorerInternals;
+}
 
 interface ScopePatch {
 	folder: TFolder | null;
@@ -289,15 +365,9 @@ function isInside(file: TAbstractFile | null | undefined, scope: TFolder): boole
  *   folder instead of the vault root.
  */
 export function scopeFileExplorer(view: unknown, folder: TFolder | null): boolean {
-	const v = view as any;
 	try {
-		if (
-			typeof v?.getSortedFolderItems !== "function" ||
-			typeof v.createAbstractFile !== "function" ||
-			typeof v.sort !== "function" ||
-			!v.navFileContainerEl ||
-			!v.fileItems
-		) {
+		const v = asExplorer(view);
+		if (!v) {
 			warnOnce("FileExplorerView.getSortedFolderItems / createAbstractFile / sort");
 			return false;
 		}
@@ -309,7 +379,7 @@ export function scopeFileExplorer(view: unknown, folder: TFolder | null): boolea
 			patch.undo();
 			scopePatches.delete(v);
 		}
-		(v.navFileContainerEl as HTMLElement).toggleClass("mw-scoped", !!folder);
+		v.navFileContainerEl.toggleClass("mw-scoped", !!folder);
 		if (v.ready) v.sort();
 		return true;
 	} catch (err) {
@@ -318,11 +388,14 @@ export function scopeFileExplorer(view: unknown, folder: TFolder | null): boolea
 	}
 }
 
-function patchExplorer(v: any): ScopePatch {
+function patchExplorer(v: ExplorerInternals): ScopePatch {
 	const patch: ScopePatch = { folder: null, undo: () => undefined };
 	const undos: (() => void)[] = [];
 
-	const wrap = (name: string, make: (original: any) => any) => {
+	const wrap = <K extends "getSortedFolderItems" | "createAbstractFile">(
+		name: K,
+		make: (original: ExplorerInternals[K]) => ExplorerInternals[K],
+	) => {
 		const hadOwn = Object.prototype.hasOwnProperty.call(v, name);
 		const original = v[name];
 		const wrapped = make(original);
@@ -330,35 +403,40 @@ function patchExplorer(v: any): ScopePatch {
 		undos.push(() => {
 			if (v[name] !== wrapped) return; // someone wrapped us: leave theirs alone
 			if (hadOwn) v[name] = original;
-			else delete v[name];
+			else Reflect.deleteProperty(v, name);
 		});
 	};
 
-	wrap("getSortedFolderItems", (original) =>
-		function (this: unknown, folder: TFolder) {
-			return original.call(this, patch.folder && folder?.isRoot?.() ? patch.folder : folder);
-		},
+	wrap(
+		"getSortedFolderItems",
+		(original) =>
+			function (this: unknown, folder: TFolder) {
+				return original.call(this, patch.folder && folder?.isRoot() ? patch.folder : folder);
+			},
 	);
-	wrap("createAbstractFile", (original) =>
-		function (this: unknown, type: string, parent: TFolder | null, ...rest: unknown[]) {
-			const scope = patch.folder;
-			const target = scope && !isInside(parent, scope) ? scope : parent;
-			return original.call(this, type, target, ...rest);
-		},
+	wrap(
+		"createAbstractFile",
+		(original) =>
+			function (this: unknown, type: string, parent: TFolder | null, ...rest: unknown[]) {
+				const scope = patch.folder;
+				const target = scope && !isInside(parent, scope) ? scope : parent;
+				return original.call(this, type, target, ...rest);
+			},
 	);
 
 	// Drops on the empty space under the tree are handled by a listener on the
 	// container that moves files to the vault root. Run first (capture), and
 	// hand those drops to the scoped folder's own drop handler instead.
-	const containerEl = v.navFileContainerEl as HTMLElement;
+	const containerEl = v.navFileContainerEl;
 	const forward = (evt: DragEvent) => {
 		const scope = patch.folder;
 		if (!scope) return;
 		const target = evt.target as HTMLElement | null;
 		if (target && target !== containerEl && target.closest(".tree-item.nav-folder")) return; // a folder takes it
-		const folderEl: HTMLElement | undefined = v.fileItems[scope.path]?.el;
+		const folderEl = v.fileItems[scope.path]?.el;
 		if (!folderEl) return;
-		const Ctor = (containerEl.win as any).DragEvent as typeof DragEvent;
+		// Create the copy with the explorer's own window's DragEvent.
+		const Ctor = (containerEl.win as unknown as typeof globalThis).DragEvent;
 		const copy = new Ctor(evt.type, {
 			dataTransfer: evt.dataTransfer,
 			bubbles: false,
@@ -386,13 +464,22 @@ function patchExplorer(v: any): ScopePatch {
 
 // ---- sidebar views that follow the active note -------------------------------------
 
-const followPatches = new WeakMap<object, { originalBound: (view: any) => boolean; undo: () => void }>();
+interface FollowingView {
+	file: TFile | null;
+	loadFile: (file: TFile | null) => unknown;
+}
+
+type BoundGetter = (this: unknown) => boolean;
+
+const followPatches = new WeakMap<object, { originalBound: (view: object) => boolean; undo: () => void }>();
 
 /** The `isLeafBoundToFile` getter of a view's class, if it has one. */
-function boundGetter(view: any): ((this: unknown) => boolean) | null {
-	for (let proto = Object.getPrototypeOf(view); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+function boundGetter(view: object): BoundGetter | null {
+	for (let proto: unknown = Object.getPrototypeOf(view); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
 		const desc = Object.getOwnPropertyDescriptor(proto, "isLeafBoundToFile");
-		if (desc) return typeof desc.get === "function" ? desc.get : null;
+		if (!desc) continue;
+		const get = Reflect.get(desc, "get") as unknown;
+		return typeof get === "function" ? (get as BoundGetter) : null;
 	}
 	return null;
 }
@@ -406,8 +493,9 @@ function boundGetter(view: any): ((this: unknown) => boolean) | null {
  * view. Pinned and linked views keep working as before.
  */
 export function followOwnWindow(view: unknown, isForeign: () => boolean): boolean {
-	const v = view as any;
-	if (!v || followPatches.has(v)) return !!v;
+	const v = internal<FollowingView>(view);
+	if (!v) return false;
+	if (followPatches.has(v)) return true;
 	try {
 		const getter = boundGetter(v);
 		if (!getter || typeof v.loadFile !== "function") return false;
@@ -419,7 +507,7 @@ export function followOwnWindow(view: unknown, isForeign: () => boolean): boolea
 		});
 		followPatches.set(v, {
 			originalBound: (x) => !!getter.call(x),
-			undo: () => delete v.isLeafBoundToFile,
+			undo: () => Reflect.deleteProperty(v, "isLeafBoundToFile"),
 		});
 		return true;
 	} catch (err) {
@@ -429,29 +517,51 @@ export function followOwnWindow(view: unknown, isForeign: () => boolean): boolea
 }
 
 /** Undo `followOwnWindow` for a view. */
-export function unfollowOwnWindow(view: unknown): void {
-	const patch = followPatches.get(view as object);
+export function unfollowOwnWindow(view: object): void {
+	const patch = followPatches.get(view);
 	if (!patch) return;
 	patch.undo();
-	followPatches.delete(view as object);
+	followPatches.delete(view);
 }
 
 /**
  * Show `file` (or nothing) in a view patched by `followOwnWindow`, the way it
  * would have loaded it on `file-open`. Skips pinned or linked views.
  */
-export function showFileInView(view: unknown, file: TFile | null): void {
-	const v = view as any;
-	const patch = followPatches.get(v);
-	if (!patch || patch.originalBound(v) || v.file === file) return;
+export function showFileInView(view: object, file: TFile | null): void {
+	const v = internal<FollowingView>(view);
+	const patch = followPatches.get(view);
+	if (!v || !patch || patch.originalBound(view) || v.file === file || typeof v.loadFile !== "function") return;
 	try {
-		void v.loadFile(file);
+		Promise.resolve(v.loadFile(file)).catch((err: unknown) => warnOnce("View.loadFile", err));
 	} catch (err) {
 		warnOnce("View.loadFile", err);
 	}
 }
 
 // ---- other plugins ------------------------------------------------------------
+
+interface IconizeRule {
+	rule: string;
+	icon?: string;
+	color?: string;
+	order?: number;
+	for?: "everything" | "files" | "folders";
+	useFilePath?: boolean;
+}
+
+interface IconizeInternals {
+	/** Iconize 2.14.x: a Set of explorer views it has decorated. */
+	registeredFileExplorers: Set<unknown>;
+	handleChangeLayout: () => void;
+	api: { setIconForNode?: (icon: string, node: HTMLElement, color?: string) => void };
+	getSettings: () => { rules?: unknown } | undefined;
+	getIconNameFromPath: (path: string) => unknown;
+}
+
+function isIconizeRule(x: unknown): x is IconizeRule {
+	return typeof internal<IconizeRule>(x)?.rule === "string";
+}
 
 /**
  * Iconize (id "obsidian-icon-folder") decorates each file explorer once, the
@@ -463,18 +573,20 @@ export function showFileInView(view: unknown, file: TFile | null): void {
  */
 export function reapplyIconize(app: App, explorerLeaves: WorkspaceLeaf[]): boolean {
 	try {
-		const iconize = (app as any).plugins?.getPlugin?.("obsidian-icon-folder");
+		const iconize = internal<IconizeInternals>(internal<AppInternals>(app)?.plugins?.getPlugin?.("obsidian-icon-folder"));
 		if (!iconize) return false;
-		// Iconize 2.14.x uses a Set; accept any Set-like cache with delete().
 		const registered = iconize.registeredFileExplorers;
-		if (typeof registered?.delete !== "function" || typeof iconize.handleChangeLayout !== "function") {
+		if (!(registered instanceof Set) || typeof iconize.handleChangeLayout !== "function") {
 			warnOnce("Iconize.registeredFileExplorers / handleChangeLayout");
 			return false;
 		}
 		for (const leaf of explorerLeaves) registered.delete(leaf.view);
 		// Iconize never forgets explorers of closed windows and re-checks every
 		// file in each of them on every layout change. Drop the dead ones.
-		for (const view of [...registered]) if (view?.containerEl && !view.containerEl.isConnected) registered.delete(view);
+		for (const view of [...registered]) {
+			const el = asElement(internal<{ containerEl: unknown }>(view)?.containerEl);
+			if (el && !el.isConnected) registered.delete(view);
+		}
 		iconize.handleChangeLayout();
 		applyIconizeRules(iconize, explorerLeaves);
 		return true;
@@ -491,15 +603,15 @@ export function reapplyIconize(app: App, explorerLeaves: WorkspaceLeaf[]): boole
  * (first rule by order wins, name or full path, regex or plain text), drawn
  * with Iconize's public `api.setIconForNode`, in the same element Iconize uses.
  */
-function applyIconizeRules(iconize: any, explorerLeaves: WorkspaceLeaf[]): void {
+function applyIconizeRules(iconize: Partial<IconizeInternals>, explorerLeaves: WorkspaceLeaf[]): void {
 	const api = iconize.api;
-	const rules = iconize.getSettings?.()?.rules;
+	const rules = typeof iconize.getSettings === "function" ? iconize.getSettings()?.rules : undefined;
 	if (typeof api?.setIconForNode !== "function" || !Array.isArray(rules)) {
 		warnOnce("Iconize api.setIconForNode / settings.rules");
 		return;
 	}
-	const sorted = [...rules].sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
-	const matches = (rule: any, path: string, isFolder: boolean): boolean => {
+	const sorted = (rules as unknown[]).filter(isIconizeRule).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+	const matches = (rule: IconizeRule, path: string, isFolder: boolean): boolean => {
 		const type = rule.for ?? "everything";
 		if (type === "files" && isFolder) return false;
 		if (type === "folders" && !isFolder) return false;
@@ -511,14 +623,15 @@ function applyIconizeRules(iconize: any, explorerLeaves: WorkspaceLeaf[]): void 
 		}
 	};
 	for (const leaf of explorerLeaves) {
-		const items = (leaf.view as any)?.fileItems as Record<string, any> | undefined;
-		if (!items) continue;
+		const items = internal<ExplorerInternals>(leaf.view)?.fileItems;
+		if (!items || typeof items !== "object") continue;
 		for (const [path, item] of Object.entries(items)) {
-			const titleEl: HTMLElement | undefined = item?.titleEl ?? item?.selfEl;
+			const titleEl = item?.titleEl ?? item?.selfEl;
 			if (!titleEl || titleEl.querySelector(".iconize-icon")) continue;
-			if (iconize.getIconNameFromPath?.(path)) continue; // has its own icon: Iconize draws it
-			const isFolder = Array.isArray(item.file?.children);
-			const rule = sorted.find((r: any) => matches(r, path, isFolder));
+			// Has its own icon: Iconize draws it.
+			if (typeof iconize.getIconNameFromPath === "function" && iconize.getIconNameFromPath(path)) continue;
+			const isFolder = Array.isArray(internal<{ children: unknown }>(item?.file)?.children);
+			const rule = sorted.find((r) => matches(r, path, isFolder));
 			if (!rule?.icon) continue;
 			const contentEl = titleEl.querySelector(".nav-folder-title-content, .nav-file-title-content");
 			if (!contentEl) continue;
@@ -533,19 +646,21 @@ function applyIconizeRules(iconize: any, explorerLeaves: WorkspaceLeaf[]): void 
 
 // ---- method wrapping ----------------------------------------------------------
 
+type GetLeaf = (this: unknown, ...args: unknown[]) => WorkspaceLeaf;
+
 /**
  * Run `before(args)` every time `workspace.getLeaf(...)` is called. Returns an
  * uninstaller. `getLeaf` itself is public; replacing it on the instance is the
  * internal part. If another plugin wraps it later, we only unwrap our layer.
  */
 export function beforeGetLeaf(workspace: Workspace, before: (args: unknown[]) => void): () => void {
-	const ws = workspace as any;
+	const ws = workspace as unknown as { getLeaf: GetLeaf };
 	const original = ws.getLeaf;
 	if (typeof original !== "function") {
 		warnOnce("Workspace.getLeaf");
 		return () => undefined;
 	}
-	const wrapped = function (this: unknown, ...args: unknown[]) {
+	const wrapped: GetLeaf = function (this: unknown, ...args: unknown[]) {
 		try {
 			before(args);
 		} catch (err) {

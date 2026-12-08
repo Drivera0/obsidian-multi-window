@@ -1,4 +1,5 @@
 import { App, Component, FuzzySuggestModal, Notice, setIcon, setTooltip, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
+import { SCOPE_CHANGE_EVENT } from "./events";
 import { FileTreeView } from "./fileTreeView";
 import { scopeFileExplorer } from "./internals";
 import type { WindowManager } from "./windowManager";
@@ -13,9 +14,6 @@ export interface Scope {
 	folder: TFolder;
 	locked: boolean;
 }
-
-/** Workspace event fired (with the window) when a window's folder or lock changes. */
-export const SCOPE_CHANGE_EVENT = "multi-window:scope-change";
 
 /**
  * Folder scoping: the file explorer of the main window, or of one of our
