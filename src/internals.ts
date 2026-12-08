@@ -37,6 +37,17 @@ export function getChildren(parent: WorkspaceParent | WorkspaceItem | null | und
 	return [];
 }
 
+/**
+ * A leaf's id (`WorkspaceLeaf.id`). Obsidian saves it in the layout and
+ * restores it after a restart; `workspace.getLeafById(id)` is public API.
+ */
+export function getLeafId(leaf: WorkspaceLeaf): string | null {
+	const id = (leaf as any)?.id;
+	if (typeof id === "string" && id) return id;
+	warnOnce("WorkspaceLeaf.id");
+	return null;
+}
+
 /** DOM element of any workspace item (`WorkspaceItem.containerEl`). */
 export function getItemEl(item: WorkspaceItem | null | undefined): HTMLElement | null {
 	const el = (item as any)?.containerEl;

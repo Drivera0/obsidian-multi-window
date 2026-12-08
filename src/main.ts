@@ -2,6 +2,7 @@ import { Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
 import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { beforeGetLeaf } from "./internals";
+import { Persistence } from "./persistence";
 import { WindowChrome } from "./windowChrome";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
@@ -56,6 +57,8 @@ export default class MultiWindowPlugin extends Plugin {
 		});
 
 		this.scope = this.addChild(new FolderScope(this.app, this.manager));
+		// Remember each window's folder, lock and collapsed sidebars across restarts.
+		this.addChild(new Persistence(this.app, this, this.manager, this.scope));
 		this.addScopeCommands();
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
