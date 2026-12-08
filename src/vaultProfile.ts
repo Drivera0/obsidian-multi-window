@@ -22,10 +22,10 @@ function plural(n: number, word: string): string {
  * help, settings), rebuilt for a pop-out window. Uses Obsidian's own classes,
  * so it looks the same; clicks do the same things as in the main window.
  */
-export function createVaultProfile(app: App, doc: Document): HTMLElement {
+export function createVaultProfile(app: App): HTMLElement {
 	const basePath = app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
-	// Made in the window's own document; the caller moves it into place.
-	const el = doc.createDocumentFragment().createDiv({ cls: "workspace-sidedock-vault-profile mw-vault-profile" });
+	// Detached; the caller moves it into the window, which adopts it into that window's document.
+	const el = createDiv({ cls: "workspace-sidedock-vault-profile mw-vault-profile" });
 
 	const switcher = el.createDiv({ cls: "workspace-drawer-vault-switcher" });
 	setIcon(switcher.createDiv({ cls: "workspace-drawer-vault-switcher-icon" }), "chevrons-up-down");

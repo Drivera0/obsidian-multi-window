@@ -106,7 +106,6 @@ export class WindowChrome extends Component {
 		if (chrome && chrome.ribbonEl.isConnected) return chrome;
 		if (chrome) this.remove(m.win);
 
-		const doc = rootEl.doc;
 		// Same element and classes as the main window's ribbon (`mod-primary`).
 		const ribbonEl = workspaceEl.createDiv({ cls: "workspace-ribbon side-dock-ribbon mod-primary mw-ribbon" });
 		workspaceEl.insertBefore(ribbonEl, rootEl);
@@ -121,7 +120,7 @@ export class WindowChrome extends Component {
 			actionsEl,
 			footerEl,
 			toggles: { left, right: this.makeToggle(m.win, "right") },
-			vaultProfileEl: createVaultProfile(this.app, doc),
+			vaultProfileEl: createVaultProfile(this.app),
 			statusBar: new StatusBarMirror(this.app, m.win),
 		};
 		this.chrome.set(m.win, chrome);
@@ -199,7 +198,7 @@ export class WindowChrome extends Component {
 
 	/** Same markup as the main window's toggles: `.sidebar-toggle-button.mod-left|right`. */
 	private makeToggle(win: Window, side: Side): HTMLElement {
-		const el = win.document.createDocumentFragment().createDiv({
+		const el = createDiv({
 			cls: `sidebar-toggle-button ${side === "left" ? "mod-primary mod-left" : "mod-secondary mod-right"} mw-sidebar-toggle`,
 		});
 		setIcon(el.createDiv({ cls: "clickable-icon" }), "sidebar-toggle-button-icon");
