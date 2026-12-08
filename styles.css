@@ -1,1 +1,24 @@
 /* Multi Window plugin styles */
+
+/* ---- Per-window file tree ---------------------------------------------- */
+
+.mw-file-tree {
+	padding: var(--size-4-2) var(--size-4-2) var(--size-4-8);
+}
+
+.mw-file-tree-container {
+	min-height: 100%;
+}
+
+/* Collapsed folders: rotate the caret, matching the core file explorer. */
+.mw-file-tree .tree-item.is-collapsed > .tree-item-self > .collapse-icon svg.svg-icon {
+	transform: rotate(-90deg);
+}
+
+.mw-file-tree .nav-file-tag {
+	margin-inline-start: auto;
+}
+
+.mw-prompt-input {
+	width: 100%;
+}
