@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+
+# build output
+main.js
+*.js.map
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# local install helper output
+data.json
