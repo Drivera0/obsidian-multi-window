@@ -19,7 +19,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | ✅ |
 | Per-window outline and backlinks that follow the note active in that window | planned |
 | Windows restore on restart with their display, scope, sidebars and tabs | ✅ |
-| Scope the main window too | planned |
+| Scope the main window too | ✅ |
 
 ## Install
 
@@ -48,7 +48,7 @@ npm run build
 
 ### After a restart
 
-- When you quit and reopen Obsidian, each window comes back on the same display, at the same size, with the same tabs and sidebars (Obsidian saves this), and with the same folder, lock and collapsed sidebars (the plugin saves these in its `data.json`).
+- When you quit and reopen Obsidian, each window comes back on the same display, at the same size, with the same tabs and sidebars (Obsidian saves this), and with the same folder, lock and collapsed sidebars (the plugin saves these in its `data.json`). The main window keeps its folder too.
 
 ### One folder per window
 
@@ -57,13 +57,13 @@ npm run build
 - New notes and folders made from that explorer (its buttons, or right-clicking empty space) go inside the folder. So do files dropped on the empty space under the tree.
 - A window opened on a folder starts **locked**: the bar shows only a lock button, and the folder can't be changed until you click it to unlock.
 - Unlocked, the bar has buttons to go up to the parent folder, choose another folder, or show the whole vault. Right-clicking a folder in that window also offers **Show only this folder in this window**.
+- The main window works the same way: right-click a folder there → **Show only this folder in this window**, or use the commands below. Its title then starts with the folder name.
 - Commands for the window you are in: **Show only one folder in this window**, **Show the whole vault in this window**, **Lock or unlock this window's folder**.
 - Only the file explorer is scoped. Search, the quick switcher, links and graph still cover the whole vault.
 
 ## Known limitations
 
 - Sidebars in extra windows are split columns inside the window, not Obsidian's own sidebar docks (those only exist in the main window). They look and behave the same, but sidebar-specific settings don't apply to them.
-- The main window can't be scoped to a folder yet.
 - If the core file explorer is turned off, the plugin falls back to its own lightweight file tree.
 - Some behavior relies on undocumented Obsidian internals. All of it lives in `src/internals.ts` and is guarded by runtime checks, so an Obsidian update should degrade a feature instead of crashing the plugin.
 

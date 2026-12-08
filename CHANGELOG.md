@@ -16,6 +16,9 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ### Added
 
+- The main window can be scoped to a folder too, with the same folder bar, lock, commands and
+  right-click item. Its title starts with the folder name, and the folder is kept after a restart.
+
 - Windows keep their folder, its lock, and which sidebars are collapsed after a restart or a plugin
   reload. Their display, size, tabs and sidebars were already restored by Obsidian.
 
