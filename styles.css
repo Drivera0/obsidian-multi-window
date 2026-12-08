@@ -51,3 +51,24 @@
 	-webkit-app-region: no-drag;
 }
 
+/* ---- "Not the main window" indicator ----------------------------------- */
+
+body.mw-secondary-window .horizontal-main-container {
+	border-top: 2px solid var(--interactive-accent);
+}
+
+.mw-window-badge {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 22px;
+	margin-bottom: var(--size-4-2);
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	cursor: default;
+}
