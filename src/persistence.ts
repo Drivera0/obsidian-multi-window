@@ -2,23 +2,8 @@ import { App, Component, debounce, Plugin, TFolder } from "obsidian";
 import { SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals";
-import type { ManagedWindow, Side, WindowManager } from "./windowManager";
-
-/** What the plugin remembers about one window (Obsidian remembers the rest). */
-interface SavedWindow {
-	/** Ids of the window's leaves when it was last saved; used to find it again after a restart. */
-	leafIds: string[];
-	scope: SavedScope;
-	collapsed: Record<Side, boolean>;
-}
-
-type SavedScope = { path: string; locked: boolean } | null;
-
-interface SavedData {
-	/** The main window's folder. */
-	main: { scope: SavedScope };
-	windows: SavedWindow[];
-}
+import { parseSavedData, SavedData, SavedScope, SavedWindow, Side } from "./savedData";
+import type { ManagedWindow, WindowManager } from "./windowManager";
 
 /** How long after startup to keep looking for saved windows that Obsidian is still restoring. */
 const RESTORE_WINDOW_MS = 15000;
@@ -104,11 +89,10 @@ export class Persistence extends Component {
 	}
 
 	private async start(): Promise<void> {
-		const data = (await this.plugin.loadData()) as Partial<SavedData> | null;
-		this.entries = Array.isArray(data?.windows) ? data.windows.filter(isSavedWindow) : [];
+		const data = parseSavedData(await this.plugin.loadData());
+		this.entries = data.windows;
 		this.pending = new Set(this.entries);
-		const main = data?.main?.scope;
-		this.mainScope = main && typeof main.path === "string" ? { path: main.path, locked: !!main.locked } : null;
+		this.mainScope = data.main.scope;
 		this.restoreScope(window, this.mainScope);
 		this.ready = true;
 		this.matchPending();
@@ -141,7 +125,7 @@ export class Persistence extends Component {
 		try {
 			this.restoreScope(m.win, scope);
 			for (const side of ["left", "right"] as Side[]) {
-				if (collapsed[side] !== this.manager.isCollapsed(m, side)) this.manager.setCollapsed(m, side, collapsed[side]);
+				if (collapsed[side] !== this.manager.isCollapsed(m, side)) this.manager.setCollapsed(m, side, collapsed[side], false);
 			}
 		} finally {
 			this.restoring = false;
@@ -184,9 +168,4 @@ export class Persistence extends Component {
 		const data: SavedData = { main: { scope: this.mainScope }, windows: this.entries };
 		await this.plugin.saveData(data);
 	}
-}
-
-function isSavedWindow(x: unknown): x is SavedWindow {
-	const w = x as SavedWindow;
-	return !!w && Array.isArray(w.leafIds) && typeof w.collapsed === "object" && w.collapsed !== null;
 }

@@ -95,7 +95,7 @@ export default class MultiWindowPlugin extends Plugin {
 	}
 
 	onunload(): void {
-		this.manager.expandAll();
+		this.manager.unload();
 	}
 
 	private addSidebarCommand(side: Side): void {

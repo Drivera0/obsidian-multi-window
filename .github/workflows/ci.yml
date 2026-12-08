@@ -16,11 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Type-check and build main.js
         run: npm run build
+      - name: Unit tests
+        run: npm test
 
   obsidian:
     # The checks the Obsidian community directory runs on each release.
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: "Obsidian: source code lint (eslint-plugin-obsidianmd)"

@@ -25,9 +25,14 @@
 
 /* ---- Sidebar columns in pop-out windows -------------------------------- */
 
-.workspace-window .workspace-split .mw-collapsed.mw-collapsed,
-.workspace-window .mw-collapsed.mw-collapsed {
+.workspace-window .workspace-split .mw-collapsed.mw-collapsed:not(.mw-animating),
+.workspace-window .mw-collapsed.mw-collapsed:not(.mw-animating) {
 	display: none;
+}
+
+/* Sliding open or shut: clip the content instead of squeezing it. */
+.workspace-window .mw-animating {
+	overflow: hidden;
 }
 
 /* Hide the resize handle that would sit against a collapsed column. */

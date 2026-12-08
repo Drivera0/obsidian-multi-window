@@ -14,6 +14,18 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Fixed
+
+- A sidebar no longer opens files into a tab that has since switched to a non-note view (such as Graph view) when that was the last tab used in the window.
+- Turning the plugin off right after opening a window no longer leaves timers that try to refresh Iconize afterwards.
+- A hand-edited or damaged `data.json` can no longer pass a bad folder or sidebar state to a window; anything that doesn't fit is ignored.
+
+### Changed
+
+- Sidebars in extra windows now slide open and shut like the main window's, instead of snapping.
+- Opening a file from a window's sidebar only looks at that window's layout instead of every window's.
+- Development: unit tests (`npm test`) for the logic that doesn't need Obsidian, run in CI. Node.js 22 or newer is needed to build; CI uses Node 24.
+
 ## [0.5.1] - 2026-12-08
 
 ### Changed

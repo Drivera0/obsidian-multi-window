@@ -2,6 +2,7 @@ import { App, Component, FuzzySuggestModal, Notice, setIcon, setTooltip, TAbstra
 import { SCOPE_CHANGE_EVENT } from "./events";
 import { FileTreeView } from "./fileTreeView";
 import { scopeFileExplorer } from "./internals";
+import { isSameOrInside } from "./paths";
 import type { WindowManager } from "./windowManager";
 
 /** A window whose file explorer can be scoped: the main window or one of ours. */
@@ -96,7 +97,7 @@ export class FolderScope extends Component {
 
 	private onDelete(file: TAbstractFile): void {
 		for (const [win, scope] of [...this.scopes]) {
-			if (scope.folder !== file && !scope.folder.path.startsWith(file.path + "/")) continue;
+			if (scope.folder !== file && !isSameOrInside(scope.folder.path, file.path)) continue;
 			this.set(win, null);
 			new Notice(`Multi Window: "${scope.folder.name}" was deleted, so its window now shows the whole vault.`);
 		}

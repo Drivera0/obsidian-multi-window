@@ -78,13 +78,14 @@ The plugin makes no network requests and collects no data. It saves each window'
 
 ## Development
 
-Needs Node.js 20 or newer.
+Needs Node.js 22 or newer.
 
 ```bash
 npm install
 npm run dev        # rebuild main.js on save
 npm run build      # type-check and build a production main.js
 npm run check      # type-check and lint (eslint-plugin-obsidianmd)
+npm test           # unit tests (no Obsidian needed)
 npm run test:e2e   # end-to-end tests in a real Obsidian (see below)
 npm run check:release  # the community directory's release checks (see below)
 ```
@@ -99,7 +100,17 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | `src/folderScope.ts` | One folder per window, the folder bar and lock |
 | `src/windowContext.ts` | Outline, backlinks and similar views follow their own window |
 | `src/persistence.ts` | Restores each window's folder and sidebars after a restart |
+| `src/savedData.ts` | The shape of `data.json`, read back safely |
+| `src/layout.ts`, `src/paths.ts` | Column width math and vault path checks |
 | `src/internals.ts` | Every use of undocumented Obsidian internals, with runtime checks |
+
+### Unit tests
+
+```bash
+npm test
+```
+
+Fast tests for the logic that doesn't need Obsidian: reading `data.json`, sidebar and editor widths, and folder paths. They live in `test/unit/*.test.ts` and run with Node's test runner. Code they cover must not import `obsidian` at runtime (type imports are fine), so keep such logic in its own module.
 
 ### End-to-end tests
 
@@ -127,7 +138,7 @@ npm run check:release
 
 Errors fail it; warnings don't. `--tag 0.4.1` also checks a tag, and `--audit` runs `npm audit`.
 
-CI runs on every push to `main` and every pull request, in two jobs: **Build** (type-check and build) and **Obsidian directory checks** (the obsidianmd lint and these release checks). The run's Summary page shows the Obsidian checks as a table, one row per directory category. The end-to-end tests need Obsidian, so they run locally (see Releasing), not in CI.
+CI runs on every push to `main` and every pull request, in two jobs: **Build** (type-check, build and unit tests) and **Obsidian directory checks** (the obsidianmd lint and these release checks). The run's Summary page shows the Obsidian checks as a table, one row per directory category. The end-to-end tests need Obsidian, so they run locally (see Releasing), not in CI.
 
 ### Releasing
 

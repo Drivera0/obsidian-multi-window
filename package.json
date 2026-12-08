@@ -6,13 +6,14 @@
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"typecheck": "tsc -noEmit -skipLibCheck",
+		"typecheck": "tsc -noEmit -skipLibCheck && tsc -noEmit -skipLibCheck -p test/unit",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"check": "npm run typecheck && npm run lint",
+		"test": "node test/unit/run.mjs",
 		"test:e2e": "npm run build && node test/e2e/run.mjs",
 		"check:release": "node scripts/check-release.mjs",
-		"preversion": "npm run check && npm run test:e2e",
+		"preversion": "npm run check && npm test && npm run test:e2e",
 		"version": "node version-bump.mjs && npm run build && npm run check:release && git add manifest.json versions.json"
 	},
 	"keywords": [
@@ -32,7 +33,7 @@
 	},
 	"homepage": "https://github.com/Drivera0/obsidian-multi-window#readme",
 	"engines": {
-		"node": ">=20"
+		"node": ">=22"
 	},
 	"devDependencies": {
 		"@types/node": "^20.0.0",
