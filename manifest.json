@@ -1,0 +1,10 @@
+{
+	"id": "obsidian-multi-window",
+	"name": "Multi Window",
+	"version": "0.1.0",
+	"minAppVersion": "1.7.2",
+	"description": "Open multiple full windows of the same vault, each with its own sidebars and folder-scoped file explorer.",
+	"author": "Daniel Rivera",
+	"authorUrl": "https://github.com/Drivera0",
+	"isDesktopOnly": true
+}
