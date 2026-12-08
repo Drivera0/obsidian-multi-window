@@ -2,7 +2,7 @@
 // source text), so it can only use the helpers defined in PRELUDE below.
 // Use check(name, actual, expected) for every assertion.
 
-/* global app, mw, ID, wait, until, check, paths, bar, click, folder, files, mainExplorer, followViews, menuTitles, setActive, closeWindows, savedData, windowState */
+/* global app, mw, ID, wait, until, check, paths, bar, click, folder, files, mainExplorer, followViews, menuTitles, setActive, closeWindows, savedData, windowState, shownNotes, badges, dragBadge, byNumber */
 
 /** Helpers available to every suite. `ID` is the plugin id, set by the runner. */
 export const PRELUDE = `
@@ -61,6 +61,29 @@ const closeWindows = async () => {
 	await wait(1000);
 };
 const savedData = async () => JSON.parse(await app.vault.adapter.read(app.vault.configDir + "/plugins/" + ID + "/data.json"));
+/** Notes visible in window w (tab shown), and the window numbers on its ribbon. */
+const shownNotes = (m) => {
+	const out = [];
+	app.workspace.iterateAllLeaves((l) => {
+		if (l.getContainer() === m.container && l.view.getViewType() === "markdown" && l.containerEl.isShown()) out.push(l.view.file?.path);
+	});
+	return out;
+};
+const badges = (m) => [...m.win.document.querySelectorAll(".mw-window-badge")].map((b) => (b.hasClass("is-active") ? "*" : "") + b.textContent);
+/** Fire a drag sequence the way the browser does: dragstart on the badge, dragover + drop on a ribbon, dragend on the badge. */
+const dragBadge = async (from, number, to, endAt) => {
+	const badge = [...from.win.document.querySelectorAll(".mw-window-badge")].find((b) => b.textContent === String(number));
+	const dt = new from.win.DataTransfer();
+	badge.dispatchEvent(new from.win.DragEvent("dragstart", { dataTransfer: dt, bubbles: true }));
+	if (to) {
+		const ribbon = to.win.document.querySelector(".mw-ribbon");
+		ribbon.dispatchEvent(new to.win.DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true }));
+		ribbon.dispatchEvent(new to.win.DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+	}
+	const [x, y] = endAt ?? [0, 0];
+	badge.dispatchEvent(new from.win.DragEvent("dragend", { dataTransfer: dt, bubbles: true, clientX: x, clientY: y, screenX: x, screenY: y }));
+};
+const byNumber = (n) => mw.manager.getManagedWindows().find((m) => mw.groups.numberOf(m.win) === n);
 const windowState = () => mw.manager.getManagedWindows().map((m) => ({
 	scope: mw.scope.get(m.win)?.folder.path ?? null,
 	locked: !!mw.scope.get(m.win)?.locked,
@@ -315,5 +338,123 @@ export async function persistenceVerifyClosed() {
 	await wait(1000);
 	check("only the remaining window came back", windowState(), [{ scope: "Alpha/Sub", locked: false, right: false }]);
 	mw.scope.set(window, null);
+	await closeWindows();
+}
+
+
+/** Window groups: combine, switch, separate. */
+export async function windowGroups() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1200);
+	await mw.manager.getEditorLeaf(a).openFile(folder("Alpha/Alpha note.md"));
+	mw.scope.set(a.win, folder("Alpha"));
+	mw.manager.setCollapsed(a, "right", false, false); // new windows copy the main window's, which may be closed
+	const b = await mw.manager.openWindow();
+	await wait(1200);
+	await mw.manager.getEditorLeaf(b).openFile(folder("Beta/Beta note.md"));
+	mw.manager.setCollapsed(b, "right", true, false);
+	await wait(500);
+	check("windows are numbered 2 and 3", [mw.groups.numberOf(a.win), mw.groups.numberOf(b.win)], [2, 3]);
+
+	// Open folders are per window, and leave the main window alone.
+	const expA = () => mw.manager.explorerLeaves(mw.manager.managedFor(a.win))[0].view;
+	const open = (view, path) => view.fileItems[path] && !view.fileItems[path].collapsed;
+	const mainBefore = open(mainExplorer().view, "Beta");
+	expA().fileItems["Alpha"].setCollapsed(false);
+	mw.manager.explorerLeaves(b)[0].view.fileItems["Alpha"].setCollapsed(true);
+	mw.manager.explorerLeaves(b)[0].view.fileItems["Beta"].setCollapsed(!mainBefore);
+	await wait(800);
+	check("a folder opened in window 2 stays closed in window 3", [open(expA(), "Alpha"), open(mw.manager.explorerLeaves(b)[0].view, "Alpha")], [true, false]);
+	check("opening folders in pop-outs leaves the main window alone", open(mainExplorer().view, "Beta"), mainBefore);
+	check("each window saves its own folders", [Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-2")), Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-3"))], [true, true]);
+	check("each window has one badge", [badges(a), badges(b)], [["*2"], ["*3"]]);
+
+	await mw.groups.combine(b.win, 3, a.win);
+	await wait(800);
+	check("combining closes the dragged window", b.win.closed, true);
+	check("one window is left", mw.manager.getManagedWindows().length, 1);
+	check("combined window shows both numbers, 3 on screen", badges(a), ["2", "*3"]);
+	check("it shows window 3's note", shownNotes(a), ["Beta/Beta note.md"]);
+	check("with window 3's folder (none)", mw.scope.get(a.win) ?? null, null);
+	check("and window 3's collapsed right sidebar", mw.manager.isCollapsed(mw.manager.managedFor(a.win), "right"), true);
+	check("title says window 3", a.win.document.title.startsWith("Window 3 · "), true);
+
+	const t0 = performance.now();
+	await mw.groups.switchTo(a.win, 2);
+	const switchMs = performance.now() - t0;
+	const leaf2 = mw.manager.currentEditorLeaf(mw.manager.managedFor(a.win));
+	await wait(500);
+	check("switching shows window 2's note", shownNotes(a), ["Alpha/Alpha note.md"]);
+	check("and its folder", mw.scope.get(a.win)?.folder.path, "Alpha");
+	check("and its open right sidebar", mw.manager.isCollapsed(mw.manager.managedFor(a.win), "right"), false);
+	check("badges follow", badges(a), ["*2", "3"]);
+	check("switching back to a window it already showed is instant (under 50 ms)", switchMs < 50, true);
+	check("window 2's folders came back with it", open(expA(), "Alpha"), true);
+
+	[...a.win.document.querySelectorAll(".mw-window-badge")].find((x) => x.textContent === "3").click();
+	await wait(800);
+	check("clicking a badge switches", [badges(a), shownNotes(a)], [["2", "*3"], ["Beta/Beta note.md"]]);
+	await mw.groups.switchTo(a.win, 2);
+	check("the hidden window was kept loaded: same tab comes back", mw.manager.currentEditorLeaf(mw.manager.managedFor(a.win)) === leaf2, true);
+	check("and the main window's folders are still untouched", open(mainExplorer().view, "Beta"), mainBefore);
+	await mw.groups.switchTo(a.win, 3);
+	await wait(300);
+
+	await mw.groups.separate(a.win, 3);
+	await wait(1500);
+	const c = byNumber(3);
+	check("separating opens window 3 again", !!c && c.win !== a.win, true);
+	check("separated window shows its note", c ? shownNotes(c) : null, ["Beta/Beta note.md"]);
+	check("and keeps its collapsed sidebar", c ? mw.manager.isCollapsed(c, "right") : null, true);
+	check("group window shows window 2 again", [badges(a), shownNotes(a), mw.scope.get(a.win)?.folder.path], [["*2"], ["Alpha/Alpha note.md"], "Alpha"]);
+
+	// Drag and drop between ribbons
+	await dragBadge(c, 3, a);
+	await wait(1500);
+	check("dropping a badge on another ribbon combines", [c.win.closed, badges(a)], [true, ["2", "*3"]]);
+	await dragBadge(a, 2, a);
+	await wait(500);
+	check("dropping on its own ribbon does nothing", [mw.manager.getManagedWindows().length, badges(a)], [1, ["2", "*3"]]);
+	await dragBadge(a, 2, null, [600, 400]);
+	await wait(1500);
+	const d = byNumber(2);
+	check("dragging a badge away gives it its own window", !!d && d.win !== a.win && !d.win.closed, true);
+	check("which shows its note and folder", d ? [shownNotes(d), mw.scope.get(d.win)?.folder.path] : null, [["Alpha/Alpha note.md"], "Alpha"]);
+	check("the other window keeps the rest", badges(a), ["*3"]);
+
+	// Commands
+	await mw.groups.combine(d.win, 2, a.win);
+	await wait(1000);
+	setActive(a.win);
+	const cmd = (id) => app.commands.findCommand(ID + ":" + id);
+	check("next-window command offered in a combined window", !!cmd("show-next-combined-window").checkCallback(true), true);
+	cmd("show-next-combined-window").checkCallback(false);
+	await wait(1000);
+	check("next-window command switches", badges(a), ["*3", "2"]);
+	cmd("show-next-combined-window").checkCallback(false);
+	await wait(1000);
+	check("and wraps around", badges(a), ["3", "*2"]);
+	setActive(window);
+	check("not offered in the main window", !!cmd("show-next-combined-window").checkCallback(true), false);
+}
+
+/** Leaves a combined window (3 hidden, 2 on screen) for the restart. */
+export async function groupsPersistSetup() {
+	const m = mw.manager.getManagedWindows()[0];
+	check("set up: one window holding 2 and 3", m ? badges(m) : null, ["3", "*2"]);
+	await wait(1500); // let it save
+	const saved = (await savedData()).windows.find((w) => w.number === 2);
+	check("saved with window 3 inside", saved?.hidden?.map((h) => h.number), [3]);
+}
+
+export async function groupsPersistVerify() {
+	const m = await until(() => mw.manager.getManagedWindows()[0]);
+	await until(() => badges(m).length === 2);
+	check("combined window came back with both numbers", badges(m), ["3", "*2"]);
+	check("showing window 2", [shownNotes(m), mw.scope.get(m.win)?.folder.path], [["Alpha/Alpha note.md"], "Alpha"]);
+	await mw.groups.switchTo(m.win, 3);
+	await wait(800);
+	check("window 3 can still be shown", [badges(m), shownNotes(m)], [["*3", "2"], ["Beta/Beta note.md"]]);
 	await closeWindows();
 }

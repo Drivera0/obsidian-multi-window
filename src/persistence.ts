@@ -1,8 +1,9 @@
-import { App, Component, debounce, Plugin, TFolder } from "obsidian";
-import { SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
+import { App, Component, Plugin, TFolder } from "obsidian";
+import { GROUP_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals";
 import { parseSavedData, SavedData, SavedScope, SavedWindow, Side } from "./savedData";
+import type { WindowGroups } from "./windowGroups";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 
 /** How long after startup to keep looking for saved windows that Obsidian is still restoring. */
@@ -32,13 +33,15 @@ export class Persistence extends Component {
 	private pruneTimer: number | null = null;
 	/** Windows closed during the session, forgotten after a delay (see onload). */
 	private closeTimers = new Set<number>();
-	private requestSave = debounce(() => void this.save(), 500, true);
+	/** Pending save, on the main window's timer (see requestSave). */
+	private saveTimer: number | null = null;
 
 	constructor(
 		private app: App,
 		private plugin: Plugin,
 		private manager: WindowManager,
 		private scope: FolderScope,
+		private groups: WindowGroups,
 	) {
 		super();
 	}
@@ -56,6 +59,7 @@ export class Persistence extends Component {
 		this.registerEvent(workspace.on("layout-change", changed));
 		this.registerEvent(workspace.on(SCOPE_CHANGE_EVENT, changed));
 		this.registerEvent(workspace.on(SIDEBAR_TOGGLE_EVENT, changed));
+		this.registerEvent(workspace.on(GROUP_CHANGE_EVENT, changed));
 
 		// A window the user closes is forgotten a little later. When Obsidian
 		// quits, its windows close too, but then the app is gone before the
@@ -83,7 +87,8 @@ export class Persistence extends Component {
 	}
 
 	onunload(): void {
-		this.requestSave.cancel();
+		if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+		this.saveTimer = null;
 		this.cancelCloseTimers();
 		if (this.pruneTimer !== null) window.clearTimeout(this.pruneTimer);
 	}
@@ -123,6 +128,7 @@ export class Persistence extends Component {
 		const { scope, collapsed } = entry;
 		this.restoring = true;
 		try {
+			this.groups.restore(m.win, entry.number, entry.hidden, entry.shownIndex);
 			this.restoreScope(m.win, scope);
 			for (const side of ["left", "right"] as Side[]) {
 				if (collapsed[side] !== this.manager.isCollapsed(m, side)) this.manager.setCollapsed(m, side, collapsed[side], false);
@@ -153,6 +159,17 @@ export class Persistence extends Component {
 			entry.leafIds = this.leafIds(m);
 			entry.scope = scope ? { path: scope.folder.path, locked: scope.locked } : null;
 			entry.collapsed = { left: this.manager.isCollapsed(m, "left"), right: this.manager.isCollapsed(m, "right") };
+			const group = this.groups.export(m.win);
+			if (group) {
+				entry.number = group.number;
+				if (group.hidden.length) {
+					entry.hidden = group.hidden;
+					entry.shownIndex = group.shownIndex;
+				} else {
+					delete entry.hidden;
+					delete entry.shownIndex;
+				}
+			}
 		}
 		this.requestSave();
 	}
@@ -162,6 +179,21 @@ export class Persistence extends Component {
 			.leavesIn(m.container)
 			.map((l) => getLeafId(l))
 			.filter((id): id is string => !!id);
+	}
+
+	/**
+	 * Save half a second after the last change. Not Obsidian's debounce(): it
+	 * runs its timer in the window active at the time, and when that window
+	 * closes first (a window just combined into another, or closed by the
+	 * user) the timer is lost and no later change is saved. The main window
+	 * lives as long as the plugin, so its timer always runs.
+	 */
+	private requestSave(): void {
+		if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+		this.saveTimer = window.setTimeout(() => {
+			this.saveTimer = null;
+			void this.save();
+		}, 500);
 	}
 
 	private async save(): Promise<void> {

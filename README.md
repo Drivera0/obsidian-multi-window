@@ -20,6 +20,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Per-window outline and backlinks that follow the note active in that window | ✅ |
 | Windows restore on restart with their display, scope, sidebars and tabs | ✅ |
 | Scope the main window too | ✅ |
+| Combine windows into one and switch between them with their numbers | ✅ |
 
 ## Install
 
@@ -50,6 +51,17 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - The ribbon shows the same plugin buttons as the main window. They act on the window you clicked them in.
 - Each extra window has a numbered badge at the bottom of its ribbon and "Window N ·" in its title.
 - Outline, backlinks, outgoing links and other sidebar views that follow the active note follow the note active in *their own* window. Working in window 2 doesn't change the main window's outline, and the other way round. Views you pin or link to a tab keep doing that.
+
+### Combining windows
+
+- Drag a window's number (the badge at the bottom of its ribbon) onto another window's ribbon. The two become one window: its ribbon shows both numbers, and the one on screen is filled in. The window you dragged closes.
+- Click a number to show that window. Each keeps its own tabs, sidebars, folder and lock.
+- Drag a number away from the ribbon to give it its own window again, where you let go. Dropping it back on its own ribbon does nothing.
+- Right-click a number for the same actions as menu items: **Show window N**, **Move to its own window**, **Combine with window N**.
+- Commands: **Show the next window combined in this window** and **Move the window on screen to its own window**.
+- Only the window on screen is loaded. Switching closes its tabs and reopens the other window's, like Obsidian does after a restart, so it takes a moment. Scroll positions come back; undo history and unsent searches in the window you leave do not.
+- Closing a combined window closes every window in it.
+- Combined windows come back after a restart, still combined.
 
 ### After a restart
 
@@ -100,6 +112,7 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | `src/folderScope.ts` | One folder per window, the folder bar and lock |
 | `src/windowContext.ts` | Outline, backlinks and similar views follow their own window |
 | `src/persistence.ts` | Restores each window's folder and sidebars after a restart |
+| `src/windowGroups.ts`, `src/groupModel.ts` | Combined windows: switching, combining, separating |
 | `src/savedData.ts` | The shape of `data.json`, read back safely |
 | `src/layout.ts`, `src/paths.ts` | Column width math and vault path checks |
 | `src/internals.ts` | Every use of undocumented Obsidian internals, with runtime checks |
@@ -110,7 +123,7 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 npm test
 ```
 
-Fast tests for the logic that doesn't need Obsidian: reading `data.json`, sidebar and editor widths, and folder paths. They live in `test/unit/*.test.ts` and run with Node's test runner. Code they cover must not import `obsidian` at runtime (type imports are fine), so keep such logic in its own module.
+Fast tests for the logic that doesn't need Obsidian: reading `data.json`, sidebar and editor widths, folder paths, and window numbering. They live in `test/unit/*.test.ts` and run with Node's test runner. Code they cover must not import `obsidian` at runtime (type imports are fine), so keep such logic in its own module.
 
 ### End-to-end tests
 
@@ -118,7 +131,7 @@ Fast tests for the logic that doesn't need Obsidian: reading `data.json`, sideba
 npm run test:e2e
 ```
 
-This builds the plugin, starts a separate Obsidian with its own profile on a throwaway vault in your temp folder, and checks every feature over Chrome's DevTools protocol: folder scoping, the folder bar and lock, commands, menus, drag and drop, the main window's folder, outline and backlinks per window, and restoring windows across three restarts. Your own Obsidian, vaults and settings are not touched, and it can run while your Obsidian is open. Obsidian windows open and close on screen while it runs (about two minutes).
+This builds the plugin, starts a separate Obsidian with its own profile on a throwaway vault in your temp folder, and checks every feature over Chrome's DevTools protocol: folder scoping, the folder bar and lock, commands, menus, drag and drop, the main window's folder, outline and backlinks per window, combining, switching and separating windows, and restoring windows across four restarts. Your own Obsidian, vaults and settings are not touched, and it can run while your Obsidian is open. Obsidian windows open and close on screen while it runs (about two minutes).
 
 It needs Obsidian installed. Set `OBSIDIAN_PATH` if it isn't in the default place, `E2E_PORT` to use another port than 9333, and `E2E_KEEP=1` to keep the test vault afterwards. Suites live in `test/e2e/suites.mjs`; each runs inside Obsidian and records checks with `check(name, actual, expected)`.
 

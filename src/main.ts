@@ -5,6 +5,7 @@ import { beforeGetLeaf } from "./internals";
 import { Persistence } from "./persistence";
 import { WindowChrome } from "./windowChrome";
 import { WindowContext } from "./windowContext";
+import { WindowGroups } from "./windowGroups";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
 import { activeLeaf, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
@@ -12,6 +13,7 @@ import { activeLeaf, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 export default class MultiWindowPlugin extends Plugin {
 	manager!: WindowManager;
 	scope!: FolderScope;
+	groups!: WindowGroups;
 
 	async onload(): Promise<void> {
 		this.manager = new WindowManager(this.app);
@@ -58,9 +60,12 @@ export default class MultiWindowPlugin extends Plugin {
 		});
 
 		this.scope = this.addChild(new FolderScope(this.app, this.manager));
-		// Remember each window's folder, lock and collapsed sidebars across restarts.
-		this.addChild(new Persistence(this.app, this, this.manager, this.scope));
+		// Windows combined into one, switched with the numbers on the ribbon.
+		this.groups = this.addChild(new WindowGroups(this.app, this.manager, this.scope));
+		// Remember each window's folder, lock, collapsed sidebars and combined windows across restarts.
+		this.addChild(new Persistence(this.app, this, this.manager, this.scope, this.groups));
 		this.addScopeCommands();
+		this.addGroupCommands();
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
 				if (!(file instanceof TFolder) || file.isRoot()) return;
@@ -90,7 +95,7 @@ export default class MultiWindowPlugin extends Plugin {
 		this.addChild(new WindowContext(this.app, this.manager));
 
 		const chrome = new WindowChrome(this.app, this.manager);
-		this.addChild(new WindowIndicator(this.app, this.manager, chrome, (win) => this.scope.label(win)));
+		this.addChild(new WindowIndicator(this.app, this.manager, this.groups, chrome, (win) => this.scope.label(win)));
 		this.addChild(chrome);
 	}
 
@@ -135,6 +140,32 @@ export default class MultiWindowPlugin extends Plugin {
 			id: "toggle-folder-lock",
 			name: "Lock or unlock this window's folder",
 			checkCallback: inWindow((win) => this.scope.setLocked(win, !this.scope.get(win)?.locked), scoped),
+		});
+	}
+
+	/** Commands for combined windows, acting on the window they are run in. */
+	private addGroupCommands(): void {
+		const combined = () => (this.groups.membersOf(activeWindow).length > 1 ? activeWindow : null);
+		this.addCommand({
+			id: "show-next-combined-window",
+			name: "Show the next window combined in this window",
+			checkCallback: (checking) => {
+				const win = combined();
+				if (!win) return false;
+				if (!checking) void this.groups.switchNext(win);
+				return true;
+			},
+		});
+		this.addCommand({
+			id: "separate-window",
+			name: "Move the window on screen to its own window",
+			checkCallback: (checking) => {
+				const win = combined();
+				const number = win ? this.groups.numberOf(win) : null;
+				if (!win || number === null) return false;
+				if (!checking) void this.groups.separate(win, number);
+				return true;
+			},
 		});
 	}
 

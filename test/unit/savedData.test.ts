@@ -46,4 +46,36 @@ describe("parseSavedData", () => {
 			assert.equal(parsed.windows[0].scope, null);
 		}
 	});
+
+	it("reads back windows combined into a window", () => {
+		const hidden = { number: 3, layout: [{ type: "tabs", children: [] }], scope: { path: "Beta", locked: true }, collapsed: { left: false, right: true } };
+		const data = { windows: [{ leafIds: ["a1"], scope: null, collapsed: {}, number: 2, hidden: [hidden], shownIndex: 1 }] };
+		const w = parseSavedData(data).windows[0];
+		assert.equal(w.number, 2);
+		assert.deepEqual(w.hidden, [hidden]);
+		assert.equal(w.shownIndex, 1);
+	});
+
+	it("drops bad window numbers and combined windows that cannot be shown", () => {
+		const data = {
+			windows: [
+				{
+					leafIds: ["a1"],
+					collapsed: {},
+					number: 1,
+					hidden: [
+						{ number: 3, layout: [], collapsed: {} },
+						{ number: "4", layout: [{}], collapsed: {} },
+						{ number: 5, layout: [{ type: "tabs" }] },
+						{ number: 6, layout: [{ type: "tabs" }, 7], collapsed: {} },
+					],
+					shownIndex: 9,
+				},
+			],
+		};
+		const w = parseSavedData(data).windows[0];
+		assert.equal(w.number, undefined);
+		assert.deepEqual(w.hidden?.map((h) => [h.number, h.layout.length]), [[6, 1]]);
+		assert.equal(w.shownIndex, 0);
+	});
 });

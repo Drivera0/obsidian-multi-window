@@ -444,6 +444,11 @@ export class WindowManager {
 		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
 
+	/** Jump a sidebar slide running in `win` to its end (before rebuilding the window). */
+	finishSlide(win: Window): void {
+		this.slides.get(win)?.finish();
+	}
+
 	/**
 	 * How wide a column being shown again should be: its width as laid out
 	 * now, unless that was lost while it was hidden (it measures 0 px then,

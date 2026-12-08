@@ -11,6 +11,21 @@ export interface SavedWindow {
 	leafIds: string[];
 	scope: SavedScope;
 	collapsed: Record<Side, boolean>;
+	/** Its window number. Missing in data from before 0.6.0: a new number is given. */
+	number?: number;
+	/** Windows combined into this one and not on screen (see windowGroups.ts). */
+	hidden?: SavedHidden[];
+	/** Where the window on screen sits among `hidden` (0 = before all of them). */
+	shownIndex?: number;
+}
+
+/** A combined window that is not on screen: everything needed to show it again. */
+export interface SavedHidden {
+	number: number;
+	/** Its columns, as Obsidian saves them in its layout. */
+	layout: Record<string, unknown>[];
+	scope: SavedScope;
+	collapsed: Record<Side, boolean>;
 }
 
 export interface SavedData {
@@ -34,11 +49,37 @@ function parseWindow(x: unknown): SavedWindow | null {
 	const w = asRecord(x);
 	const collapsed = asRecord(w?.collapsed);
 	if (!w || !Array.isArray(w.leafIds) || !collapsed) return null;
-	return {
+	const out: SavedWindow = {
 		leafIds: w.leafIds.filter((id): id is string => typeof id === "string" && id !== ""),
 		scope: parseScope(w.scope),
-		collapsed: { left: collapsed.left === true, right: collapsed.right === true },
+		collapsed: parseCollapsed(collapsed),
 	};
+	if (isWindowNumber(w.number)) out.number = w.number;
+	const hidden = Array.isArray(w.hidden) ? w.hidden.map(parseHidden).filter((h): h is SavedHidden => h !== null) : [];
+	if (hidden.length) {
+		out.hidden = hidden;
+		const at = w.shownIndex;
+		out.shownIndex = typeof at === "number" && Number.isInteger(at) && at >= 0 && at <= hidden.length ? at : 0;
+	}
+	return out;
+}
+
+function parseHidden(x: unknown): SavedHidden | null {
+	const h = asRecord(x);
+	const collapsed = asRecord(h?.collapsed);
+	if (!h || !isWindowNumber(h.number) || !Array.isArray(h.layout) || !collapsed) return null;
+	const layout = h.layout.map(asRecord).filter((c): c is Record<string, unknown> => c !== null);
+	if (!layout.length) return null;
+	return { number: h.number, layout, scope: parseScope(h.scope), collapsed: parseCollapsed(collapsed) };
+}
+
+function parseCollapsed(c: Record<string, unknown>): Record<Side, boolean> {
+	return { left: c.left === true, right: c.right === true };
+}
+
+/** Pop-outs are numbered from 2 (the main window is 1). */
+function isWindowNumber(x: unknown): x is number {
+	return typeof x === "number" && Number.isInteger(x) && x >= 2;
 }
 
 function parseScope(x: unknown): SavedScope {

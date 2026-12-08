@@ -636,3 +636,179 @@ export function beforeGetLeaf(workspace: Workspace, before: (args: unknown[]) =>
 		if (ws.getLeaf === wrapped) ws.getLeaf = original;
 	};
 }
+
+// ---- saving and rebuilding part of a layout (window groups) -----------------
+
+/**
+ * A workspace item as Obsidian saves it in the layout (`WorkspaceItem.serialize()`):
+ * plain JSON with the item's id, type, children, view states and `dimension`.
+ */
+export function serializeItem(item: WorkspaceItem): Record<string, unknown> | null {
+	try {
+		const fn = internal<{ serialize: () => unknown }>(item)?.serialize;
+		if (typeof fn !== "function") {
+			warnOnce("WorkspaceItem.serialize");
+			return null;
+		}
+		const json: unknown = fn.call(item);
+		return typeof json === "object" && json !== null ? (json as Record<string, unknown>) : null;
+	} catch (err) {
+		warnOnce("WorkspaceItem.serialize", err);
+		return null;
+	}
+}
+
+/**
+ * Build a workspace item from saved JSON, the way Obsidian restores its
+ * layout at startup (`Workspace.deserializeLayout(json, null)`). The item is
+ * not attached anywhere yet; see insertChild. Tabs other than the visible one
+ * stay unloaded (deferred) until they are shown, as after a restart.
+ */
+export async function deserializeItem(workspace: Workspace, json: unknown): Promise<WorkspaceItem | null> {
+	try {
+		const fn = internal<{ deserializeLayout: (json: unknown, parent: null) => Promise<unknown> }>(workspace)?.deserializeLayout;
+		if (typeof fn !== "function") {
+			warnOnce("Workspace.deserializeLayout");
+			return null;
+		}
+		// Obsidian edits the JSON it is given (drops children it cannot restore): pass a copy.
+		const item = await fn.call(workspace, structuredClone(json), null);
+		return internal<ItemInternals>(item)?.containerEl ? (item as WorkspaceItem) : null;
+	} catch (err) {
+		warnOnce("Workspace.deserializeLayout", err);
+		return null;
+	}
+}
+
+/** Insert `child` into a split or window at `index` (`WorkspaceParent.insertChild`). */
+export function insertChild(parent: WorkspaceParent | WorkspaceItem, index: number, child: WorkspaceItem): boolean {
+	try {
+		const fn = internal<{ insertChild: (index: number, child: WorkspaceItem) => void }>(parent)?.insertChild;
+		if (typeof fn !== "function") {
+			warnOnce("WorkspaceParent.insertChild");
+			return false;
+		}
+		fn.call(parent, index, child);
+		return true;
+	} catch (err) {
+		warnOnce("WorkspaceParent.insertChild", err);
+		return false;
+	}
+}
+
+/** Let a split re-share its space after children were added or removed. */
+export function recomputeDimensions(parent: WorkspaceParent | WorkspaceItem): void {
+	try {
+		const fn = internal<{ recomputeChildrenDimensions: () => void }>(parent)?.recomputeChildrenDimensions;
+		if (typeof fn === "function") fn.call(parent);
+	} catch (err) {
+		warnOnce("WorkspaceParent.recomputeChildrenDimensions", err);
+	}
+}
+
+/**
+ * Take `child` out of a split or window without closing it
+ * (`WorkspaceSplit.removeChild`): its views stay loaded, off screen, and it
+ * can be put back with insertChild. Leaves in it are no longer found by
+ * `iterateAllLeaves`. Used to keep combined windows ready to show.
+ */
+export function removeChild(parent: WorkspaceParent | WorkspaceItem, child: WorkspaceItem): boolean {
+	try {
+		const fn = internal<{ removeChild: (child: WorkspaceItem) => void }>(parent)?.removeChild;
+		if (typeof fn !== "function") {
+			warnOnce("WorkspaceParent.removeChild");
+			return false;
+		}
+		fn.call(parent, child);
+		return true;
+	} catch (err) {
+		warnOnce("WorkspaceParent.removeChild", err);
+		return false;
+	}
+}
+
+/** Every leaf inside `item`, also when it is not in the workspace (see removeChild). */
+export function leavesUnder(item: WorkspaceItem, isLeaf: (x: WorkspaceItem) => x is WorkspaceLeaf): WorkspaceLeaf[] {
+	if (isLeaf(item)) return [item];
+	const children = internal<ItemInternals>(item)?.children;
+	if (!Array.isArray(children)) return [];
+	return (children as WorkspaceItem[]).flatMap((c) => leavesUnder(c, isLeaf));
+}
+
+// ---- open folders per window ----------------------------------------------------
+
+interface FoldTree {
+	getFoldKey: () => string;
+	saveFolds: () => void;
+	prefersCollapsed: unknown;
+}
+
+interface FolderItem {
+	collapsed?: unknown;
+	setCollapsed?: (collapsed: boolean, animate: boolean) => unknown;
+}
+
+/** Explorers whose fold key we changed, with Obsidian's own getFoldKey. */
+const foldPatched = new WeakMap<object, () => string>();
+
+/**
+ * Make a file explorer remember its open folders under its own key.
+ *
+ * Every core file explorer saves which folders are open under one shared key
+ * (`file-explorer-unfold` in local storage) and reads it when it loads, so
+ * opening a folder in one window changed what another window (the main one
+ * too) showed after it reloaded. `suffix()` names the window ("mw-3"); while
+ * it returns null the explorer uses the shared key as before.
+ *
+ * The first time a window has its own key, the explorer's current folders are
+ * saved under it; after that, its saved folders are applied.
+ */
+export function useOwnFoldKey(app: App, view: unknown, suffix: () => string | null): void {
+	const tree = internal<FoldTree>(internal<{ tree: unknown }>(view)?.tree);
+	const explorer = asExplorer(view);
+	if (!tree || !explorer || typeof tree.getFoldKey !== "function" || typeof tree.saveFolds !== "function") {
+		warnOnce("FileExplorerView.tree.getFoldKey");
+		return;
+	}
+	if (foldPatched.has(tree) || !explorer.ready) return; // not ready: tried again on the next layout change
+	try {
+		const shared: () => string = tree.getFoldKey.bind(tree);
+		foldPatched.set(tree, shared);
+		tree.getFoldKey = () => {
+			const s = suffix();
+			return s ? `${shared()}-${s}` : shared();
+		};
+		// App.loadLocalStorage: public since 1.8.7, there (internal) before.
+		const load = internal<{ loadLocalStorage: (key: string) => unknown }>(app)?.loadLocalStorage;
+		if (typeof load !== "function") {
+			warnOnce("App.loadLocalStorage");
+			return;
+		}
+		const saved = load.call(app, tree.getFoldKey());
+		if (!Array.isArray(saved)) {
+			tree.saveFolds.call(tree);
+			return;
+		}
+		// The saved list holds the folders that differ from the default
+		// (open folders, for the explorer, which prefers them closed).
+		const differ = new Set(saved);
+		const prefersCollapsed = tree.prefersCollapsed !== false;
+		for (const [path, item] of Object.entries(explorer.fileItems)) {
+			const folder = internal<FolderItem>(item);
+			if (typeof folder?.setCollapsed !== "function" || typeof folder.collapsed !== "boolean") continue;
+			const collapsed = differ.has(path) ? !prefersCollapsed : prefersCollapsed;
+			if (folder.collapsed !== collapsed) folder.setCollapsed(collapsed, false);
+		}
+	} catch (err) {
+		warnOnce("FileExplorerView.tree.getFoldKey", err);
+	}
+}
+
+/** Give an explorer back the shared fold key (on unload). */
+export function restoreFoldKey(view: unknown): void {
+	const tree = internal<FoldTree>(internal<{ tree: unknown }>(view)?.tree);
+	const shared = tree ? foldPatched.get(tree) : undefined;
+	if (!tree || !shared) return;
+	tree.getFoldKey = shared;
+	foldPatched.delete(tree);
+}

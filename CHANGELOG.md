@@ -14,8 +14,14 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Combine windows: drag a window's number onto another window's ribbon. The combined window shows one at a time; click a number to switch, or drag it away to give it its own window again. Right-click a number for the same actions. Combined windows are remembered across restarts.
+- Commands: **Show the next window combined in this window** and **Move the window on screen to its own window**.
+
 ### Fixed
 
+- Changes stopped being saved for the rest of the session after a window closed right after a change (its folder, lock or sidebars), because the save timer ran in that window.
 - A sidebar no longer opens files into a tab that has since switched to a non-note view (such as Graph view) when that was the last tab used in the window.
 - Turning the plugin off right after opening a window no longer leaves timers that try to refresh Iconize afterwards.
 - A hand-edited or damaged `data.json` can no longer pass a bad folder or sidebar state to a window; anything that doesn't fit is ignored.
@@ -24,6 +30,7 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 - Sidebars in extra windows now slide open and shut like the main window's, instead of snapping.
 - Opening a file from a window's sidebar only looks at that window's layout instead of every window's.
+- Window numbers stay with their window: a new window gets the lowest free number, and closing window 2 no longer renumbers window 3.
 - Development: unit tests (`npm test`) for the logic that doesn't need Obsidian, run in CI. Node.js 22 or newer is needed to build; CI uses Node 24.
 
 ## [0.5.1] - 2026-12-08
