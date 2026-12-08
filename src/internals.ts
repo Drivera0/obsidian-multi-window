@@ -15,7 +15,7 @@
  * ============================================================================
  */
 
-import type { App, TAbstractFile, TFolder, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
+import type { App, TAbstractFile, TFile, TFolder, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -382,6 +382,73 @@ function patchExplorer(v: any): ScopePatch {
 	patch.undo = () => undos.forEach((u) => u());
 	scopePatches.set(v, patch);
 	return patch;
+}
+
+// ---- sidebar views that follow the active note -------------------------------------
+
+const followPatches = new WeakMap<object, { originalBound: (view: any) => boolean; undo: () => void }>();
+
+/** The `isLeafBoundToFile` getter of a view's class, if it has one. */
+function boundGetter(view: any): ((this: unknown) => boolean) | null {
+	for (let proto = Object.getPrototypeOf(view); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+		const desc = Object.getOwnPropertyDescriptor(proto, "isLeafBoundToFile");
+		if (desc) return typeof desc.get === "function" ? desc.get : null;
+	}
+	return null;
+}
+
+/**
+ * Outline, backlinks, outgoing links, local graph and similar views load
+ * whatever note is opened anywhere in the app, unless their leaf is pinned
+ * or linked (`isLeafBoundToFile`). Make one such view also ignore notes
+ * opened while `isForeign()` is true (another window is active), so it
+ * follows only its own window. Returns false if `view` is not that kind of
+ * view. Pinned and linked views keep working as before.
+ */
+export function followOwnWindow(view: unknown, isForeign: () => boolean): boolean {
+	const v = view as any;
+	if (!v || followPatches.has(v)) return !!v;
+	try {
+		const getter = boundGetter(v);
+		if (!getter || typeof v.loadFile !== "function") return false;
+		Object.defineProperty(v, "isLeafBoundToFile", {
+			configurable: true,
+			get(this: unknown) {
+				return getter.call(this) || isForeign();
+			},
+		});
+		followPatches.set(v, {
+			originalBound: (x) => !!getter.call(x),
+			undo: () => delete v.isLeafBoundToFile,
+		});
+		return true;
+	} catch (err) {
+		warnOnce("View.isLeafBoundToFile", err);
+		return false;
+	}
+}
+
+/** Undo `followOwnWindow` for a view. */
+export function unfollowOwnWindow(view: unknown): void {
+	const patch = followPatches.get(view as object);
+	if (!patch) return;
+	patch.undo();
+	followPatches.delete(view as object);
+}
+
+/**
+ * Show `file` (or nothing) in a view patched by `followOwnWindow`, the way it
+ * would have loaded it on `file-open`. Skips pinned or linked views.
+ */
+export function showFileInView(view: unknown, file: TFile | null): void {
+	const v = view as any;
+	const patch = followPatches.get(v);
+	if (!patch || patch.originalBound(v) || v.file === file) return;
+	try {
+		void v.loadFile(file);
+	} catch (err) {
+		warnOnce("View.loadFile", err);
+	}
 }
 
 // ---- other plugins ------------------------------------------------------------

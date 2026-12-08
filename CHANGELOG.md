@@ -18,10 +18,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 - The main window can be scoped to a folder too, with the same folder bar, lock, commands and
   right-click item. Its title starts with the folder name, and the folder is kept after a restart.
-
 - Windows keep their folder, its lock, and which sidebars are collapsed after a restart or a plugin
   reload. Their display, size, tabs and sidebars were already restored by Obsidian.
-
 - Folder scoping: a window's file explorer can show just one folder, as if it were the vault root.
   The folder's name shows in a bar at the top of the explorer and in the window title.
 - "Open folder in new window" command (with a folder picker) and "Open in new window" when you
@@ -31,6 +29,9 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 - Commands "Show only one folder in this window", "Show the whole vault in this window" and "Lock or
   unlock this window's folder", and "Show only this folder in this window" when you right-click a
   folder in a window that isn't locked.
+- Outline, backlinks, outgoing links and other sidebar views that follow the active note now follow
+  the note active in their own window, in the main window and in new windows. Pinned and linked
+  views are unchanged.
 
 ## [0.2.1] - 2026-12-08
 
