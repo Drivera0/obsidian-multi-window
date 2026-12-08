@@ -10,6 +10,7 @@
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"check": "npm run typecheck && npm run lint",
+		"test:e2e": "npm run build && node test/e2e/run.mjs",
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
 	},
 	"keywords": [
