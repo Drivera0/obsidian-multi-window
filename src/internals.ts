@@ -15,7 +15,7 @@
  * ============================================================================
  */
 
-import type { Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
+import type { App, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -136,6 +136,34 @@ export function getRibbonItems(workspace: Workspace): RibbonItem[] | null {
 export function getRibbonItemsEl(workspace: Workspace): HTMLElement | null {
 	const el = (workspace as any).leftRibbon?.ribbonItemsEl;
 	return el && "classList" in el ? (el as HTMLElement) : null;
+}
+
+// ---- other plugins ------------------------------------------------------------
+
+/**
+ * Iconize (id "obsidian-icon-folder") decorates each file explorer once, the
+ * first time it sees it on a layout change, and caches it in
+ * `registeredFileExplorers`. A pop-out explorer can be seen before it has
+ * settled, so its nested icons never appear. Drop our explorers from that
+ * cache and ask Iconize to run its layout pass again. Returns false if
+ * Iconize is not installed or its internals changed.
+ */
+export function reapplyIconize(app: App, explorerLeaves: WorkspaceLeaf[]): boolean {
+	try {
+		const iconize = (app as any).plugins?.getPlugin?.("obsidian-icon-folder");
+		if (!iconize) return false;
+		const registered = iconize.registeredFileExplorers;
+		if (!(registered instanceof WeakSet) || typeof iconize.handleChangeLayout !== "function") {
+			warnOnce("Iconize.registeredFileExplorers / handleChangeLayout");
+			return false;
+		}
+		for (const leaf of explorerLeaves) registered.delete(leaf.view);
+		iconize.handleChangeLayout();
+		return true;
+	} catch (err) {
+		warnOnce("Iconize refresh", err);
+		return false;
+	}
 }
 
 // ---- method wrapping ----------------------------------------------------------

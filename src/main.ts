@@ -38,7 +38,11 @@ export default class MultiWindowPlugin extends Plugin {
 			}),
 		);
 
-		this.app.workspace.onLayoutReady(() => void this.manager.upgradeLegacyTrees());
+		this.app.workspace.onLayoutReady(async () => {
+			await this.manager.upgradeLegacyTrees();
+			// Windows restored on startup: let Iconize redo their explorers too.
+			this.manager.scheduleDecorationRefresh();
+		});
 
 		const chrome = new WindowChrome(this.app, this.manager);
 		this.addChild(new WindowIndicator(this.app, this.manager, chrome));
