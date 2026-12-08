@@ -1,18 +1,45 @@
-import { App, Component, setIcon, setTooltip } from "obsidian";
+import { App, Component, setIcon, setTooltip, WorkspaceItem } from "obsidian";
 import { getItemEl, getRibbonItems, getRibbonItemsEl } from "./internals";
+import { StatusBarMirror } from "./statusBarMirror";
+import { createVaultProfile } from "./vaultProfile";
 import type { ManagedWindow, Side, WindowManager } from "./windowManager";
 
 interface Chrome {
+	workspaceEl: HTMLElement;
 	ribbonEl: HTMLElement;
 	actionsEl: HTMLElement;
 	footerEl: HTMLElement;
 	toggles: Record<Side, HTMLElement>;
+	vaultProfileEl: HTMLElement;
+	statusBar: StatusBarMirror;
 }
 
 /**
- * Window "chrome" for managed pop-outs, so they look like the main window:
- * a left ribbon that mirrors the main ribbon's buttons, and sidebar
- * collapse/expand buttons in the top-left / top-right tab headers.
+ * Classes Obsidian puts on the main window's sidebars. Adding them to a
+ * pop-out's sidebar columns makes Obsidian (and themes, and other plugins)
+ * style them exactly like the main window's sidebars.
+ */
+const SIDEDOCK_CLASSES: Record<Side, string[]> = {
+	left: ["mod-sidedock", "mod-left-split", "mod-primary-split", "mw-sidedock"],
+	right: ["mod-sidedock", "mod-right-split", "mod-secondary-split", "mw-sidedock"],
+};
+
+/** Classes the main window's `.workspace` element gets while a sidebar is open. */
+const OPEN_CLASSES: Record<Side, string[]> = {
+	left: ["is-left-sidedock-open", "is-primary-sidedock-open"],
+	right: ["is-right-sidedock-open", "is-secondary-sidedock-open"],
+};
+
+const SIDES: Side[] = ["left", "right"];
+
+/**
+ * Window "chrome" for managed pop-outs, built from the same elements and
+ * classes as the main window so the two look and behave the same:
+ * - the ribbon, with the left sidebar toggle at its top;
+ * - the right sidebar toggle at the end of the top-right tab bar;
+ * - sidebar columns styled as sidebars (icon tabs, no close buttons);
+ * - the vault bar at the bottom of the left sidebar;
+ * - the status bar.
  */
 export class WindowChrome extends Component {
 	private chrome = new Map<Window, Chrome>();
@@ -65,37 +92,38 @@ export class WindowChrome extends Component {
 		managed.forEach((m) => {
 			const chrome = this.ensure(m);
 			if (!chrome) return;
+			this.decorate(m, chrome);
 			// Wait a frame so positions are measured after Obsidian's own layout pass.
-			m.win.requestAnimationFrame(() => this.placeToggles(m, chrome));
+			m.win.requestAnimationFrame(() => this.placeRightToggle(m, chrome));
 		});
 	}
 
 	private ensure(m: ManagedWindow): Chrome | null {
 		let chrome = this.chrome.get(m.win);
 		const rootEl = getItemEl(m.container);
-		if (!rootEl?.parentElement) return null;
+		const workspaceEl = rootEl?.parentElement;
+		if (!rootEl || !workspaceEl) return null;
 		if (chrome && chrome.ribbonEl.isConnected) return chrome;
+		if (chrome) this.remove(m.win);
 
 		const doc = rootEl.doc;
+		// Same element and classes as the main window's ribbon (`mod-primary`).
 		const ribbonEl = doc.createElement("div");
-		ribbonEl.className = "workspace-ribbon side-dock-ribbon mod-left mw-ribbon";
-		rootEl.parentElement.insertBefore(ribbonEl, rootEl);
+		ribbonEl.className = "workspace-ribbon side-dock-ribbon mod-primary mw-ribbon";
+		workspaceEl.insertBefore(ribbonEl, rootEl);
+		const left = this.makeToggle(m.win, "left");
+		ribbonEl.appendChild(left);
 		const actionsEl = ribbonEl.createDiv({ cls: "side-dock-actions" });
 		const footerEl = ribbonEl.createDiv({ cls: "side-dock-settings" });
 
-		const settingsEl = footerEl.createDiv({ cls: "clickable-icon side-dock-ribbon-action" });
-		setIcon(settingsEl, "settings");
-		setTooltip(settingsEl, "Settings", { placement: "right" });
-		settingsEl.addEventListener("click", () => {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			(this.app as any).commands?.executeCommandById?.("app:open-settings");
-		});
-
 		chrome = {
+			workspaceEl,
 			ribbonEl,
 			actionsEl,
 			footerEl,
-			toggles: { left: this.makeToggle(m.win, "left"), right: this.makeToggle(m.win, "right") },
+			toggles: { left, right: this.makeToggle(m.win, "right") },
+			vaultProfileEl: createVaultProfile(this.app, doc),
+			statusBar: new StatusBarMirror(this.app, m.win),
 		};
 		this.chrome.set(m.win, chrome);
 		this.renderRibbon(m, chrome);
@@ -109,12 +137,37 @@ export class WindowChrome extends Component {
 		chrome.ribbonEl.remove();
 		chrome.toggles.left.remove();
 		chrome.toggles.right.remove();
+		chrome.vaultProfileEl.remove();
+		chrome.statusBar.destroy();
+		chrome.workspaceEl.removeClasses([...OPEN_CLASSES.left, ...OPEN_CLASSES.right]);
+		const m = this.manager.managedFor(win);
+		if (m) for (const side of SIDES) this.undecorateColumn(side === "left" ? m.left : m.right, side);
 		this.chrome.delete(win);
 	}
 
 	/** Element where extra window UI (like the window badge) can be added. */
 	getFooter(win: Window): HTMLElement | null {
 		return this.chrome.get(win)?.footerEl ?? null;
+	}
+
+	// ---- sidebars --------------------------------------------------------------------
+
+	private decorate(m: ManagedWindow, chrome: Chrome): void {
+		for (const side of SIDES) {
+			getItemEl(side === "left" ? m.left : m.right)?.addClasses(SIDEDOCK_CLASSES[side]);
+			const open = !this.manager.isCollapsed(m, side);
+			for (const cls of OPEN_CLASSES[side]) chrome.workspaceEl.toggleClass(cls, open);
+			setTooltip(chrome.toggles[side], open ? "Collapse" : "Expand");
+		}
+		chrome.ribbonEl.toggleClass("is-collapsed", this.manager.isCollapsed(m, "left"));
+
+		// Vault bar at the bottom of the left sidebar, as in the main window.
+		const leftEl = getItemEl(m.left);
+		if (leftEl && chrome.vaultProfileEl.parentElement !== leftEl) leftEl.appendChild(chrome.vaultProfileEl);
+	}
+
+	private undecorateColumn(col: WorkspaceItem | null, side: Side): void {
+		getItemEl(col)?.removeClasses(SIDEDOCK_CLASSES[side]);
 	}
 
 	// ---- ribbon ---------------------------------------------------------------------
@@ -145,10 +198,11 @@ export class WindowChrome extends Component {
 
 	// ---- sidebar toggles ---------------------------------------------------------------
 
+	/** Same markup as the main window's toggles: `.sidebar-toggle-button.mod-left|right`. */
 	private makeToggle(win: Window, side: Side): HTMLElement {
 		const el = win.document.createElement("div");
-		el.className = `clickable-icon mw-sidebar-toggle mod-${side}`;
-		setIcon(el, side === "left" ? "sidebar-left" : "sidebar-right");
+		el.className = `sidebar-toggle-button ${side === "left" ? "mod-primary mod-left" : "mod-secondary mod-right"} mw-sidebar-toggle`;
+		setIcon(el.createDiv({ cls: "clickable-icon" }), "sidebar-toggle-button-icon");
 		el.addEventListener("click", () => {
 			const m = this.manager.managedFor(win);
 			if (m) void this.manager.toggle(m, side);
@@ -157,11 +211,14 @@ export class WindowChrome extends Component {
 	}
 
 	/**
-	 * Put the left toggle in the top-left tab header and the right toggle in
-	 * the top-right one, like the main window. Positions are measured, so
-	 * this works for any arrangement of splits.
+	 * Like the main window on Windows and Linux: the right toggle sits at the
+	 * end of the top-right editor tab bar (also while the right sidebar is
+	 * open), and the top-right tab bar keeps clear of the window's minimize/
+	 * maximize/close buttons. Obsidian reserves that space on the window's
+	 * last column even when it is our collapsed right sidebar, so give it to
+	 * the column that is actually showing there.
 	 */
-	private placeToggles(m: ManagedWindow, chrome: Chrome): void {
+	private placeRightToggle(m: ManagedWindow, chrome: Chrome): void {
 		const rootEl = getItemEl(m.container);
 		if (!rootEl) return;
 		const groups = Array.from(rootEl.querySelectorAll<HTMLElement>(".workspace-tabs"))
@@ -172,18 +229,13 @@ export class WindowChrome extends Component {
 		const topRow = groups.filter((g) => g.rect.top - top < 4);
 		const leftmost = topRow.reduce((a, b) => (b.rect.left < a.rect.left ? b : a));
 		const rightmost = topRow.reduce((a, b) => (b.rect.right > a.rect.right ? b : a));
-
-		const header = (g: { el: HTMLElement }) => g.el.querySelector<HTMLElement>(":scope > .workspace-tab-header-container");
-		const leftHeader = header(leftmost);
-		const rightHeader = header(rightmost);
-		if (leftHeader && leftHeader.firstElementChild !== chrome.toggles.left) leftHeader.prepend(chrome.toggles.left);
-		if (rightHeader && rightHeader.lastElementChild !== chrome.toggles.right) rightHeader.append(chrome.toggles.right);
-
-		for (const side of ["left", "right"] as Side[]) {
-			const collapsed = this.manager.isCollapsed(m, side);
-			const label = `${collapsed ? "Expand" : "Collapse"} ${side} sidebar`;
-			chrome.toggles[side].toggleClass("is-collapsed", collapsed);
-			setTooltip(chrome.toggles[side], label);
+		for (const g of topRow) {
+			g.el.toggleClass("mod-top-left-space", g === leftmost);
+			g.el.toggleClass("mod-top-right-space", g === rightmost);
 		}
+		const editors = topRow.filter((g) => !g.el.closest(".mw-sidedock"));
+		const target = editors.length ? editors.reduce((a, b) => (b.rect.right > a.rect.right ? b : a)) : rightmost;
+		const header = target.el.querySelector<HTMLElement>(":scope > .workspace-tab-header-container");
+		if (header && header.lastElementChild !== chrome.toggles.right) header.append(chrome.toggles.right);
 	}
 }
