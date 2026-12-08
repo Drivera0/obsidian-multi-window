@@ -16,6 +16,9 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ### Added
 
+- Windows keep their folder, its lock, and which sidebars are collapsed after a restart or a plugin
+  reload. Their display, size, tabs and sidebars were already restored by Obsidian.
+
 - Folder scoping: a window's file explorer can show just one folder, as if it were the vault root.
   The folder's name shows in a bar at the top of the explorer and in the window title.
 - "Open folder in new window" command (with a folder picker) and "Open in new window" when you

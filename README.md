@@ -18,7 +18,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | "Window N" badge and title so you know it's not the main window | ✅ |
 | Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | ✅ |
 | Per-window outline and backlinks that follow the note active in that window | planned |
-| Windows restore on restart with their display, scope, sidebars and tabs | planned |
+| Windows restore on restart with their display, scope, sidebars and tabs | ✅ |
 | Scope the main window too | planned |
 
 ## Install
@@ -46,6 +46,10 @@ npm run build
 - The ribbon shows the same plugin buttons as the main window. They act on the window you clicked them in.
 - Each extra window has a numbered badge at the bottom of its ribbon and "Window N ·" in its title.
 
+### After a restart
+
+- When you quit and reopen Obsidian, each window comes back on the same display, at the same size, with the same tabs and sidebars (Obsidian saves this), and with the same folder, lock and collapsed sidebars (the plugin saves these in its `data.json`).
+
 ### One folder per window
 
 - Command palette → **Multi Window: Open folder in new window**, then pick a folder. Or right-click a folder in any file explorer → **Open in new window**.
@@ -59,7 +63,6 @@ npm run build
 ## Known limitations
 
 - Sidebars in extra windows are split columns inside the window, not Obsidian's own sidebar docks (those only exist in the main window). They look and behave the same, but sidebar-specific settings don't apply to them.
-- Whether a sidebar is collapsed, and which folder a window shows, are not yet remembered after a restart.
 - The main window can't be scoped to a folder yet.
 - If the core file explorer is turned off, the plugin falls back to its own lightweight file tree.
 - Some behavior relies on undocumented Obsidian internals. All of it lives in `src/internals.ts` and is guarded by runtime checks, so an Obsidian update should degrade a feature instead of crashing the plugin.
