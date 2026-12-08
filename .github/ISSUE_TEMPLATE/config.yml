@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Ideas and questions
+    url: https://github.com/Drivera0/obsidian-multi-window/discussions
+    about: Share an idea or ask how something works. Use the forms above for bugs and concrete feature requests.
