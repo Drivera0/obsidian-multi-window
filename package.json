@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-multi-window",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Open multiple full windows of the same Obsidian vault, each with its own sidebars and folder-scoped file explorer.",
 	"main": "main.js",
 	"scripts": {
@@ -8,7 +8,12 @@
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
 	},
-	"keywords": ["obsidian", "obsidian-plugin", "windows", "multi-window"],
+	"keywords": [
+		"obsidian",
+		"obsidian-plugin",
+		"windows",
+		"multi-window"
+	],
 	"author": "Drivera0",
 	"license": "MPL-2.0",
 	"devDependencies": {
