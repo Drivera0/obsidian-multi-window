@@ -1,4 +1,4 @@
-import { App, Modal, Setting } from "obsidian";
+import { App, Modal, Setting, requireApiVersion } from "obsidian";
 
 /** Single-line text prompt. Resolves with the entered text, or null if cancelled. */
 export function promptText(app: App, title: string, initial: string, cta = "Save"): Promise<string | null> {
@@ -88,7 +88,7 @@ class ConfirmModal extends Modal {
 					.setButtonText(this.cta)
 					.then((btn) => {
 						// setDestructive() is Obsidian 1.13+; older versions use the same class as setWarning().
-						if (typeof btn.setDestructive === "function") btn.setDestructive();
+						if (requireApiVersion("1.13.0")) btn.setDestructive();
 						else btn.buttonEl.addClass("mod-warning");
 					})
 					.onClick(() => {

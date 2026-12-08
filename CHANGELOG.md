@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-08
+
+### Fixed
+
+- The destructive button in confirmation dialogs checks the Obsidian version with `requireApiVersion` before using `setDestructive()` (Obsidian 1.13+), which the community directory's review requires.
+
 ## [0.4.1] - 2026-12-08
 
 ### Changed
@@ -120,7 +126,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.2...HEAD
+[0.4.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.1...0.3.0
