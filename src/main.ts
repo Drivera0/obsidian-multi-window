@@ -7,7 +7,7 @@ import { WindowChrome } from "./windowChrome";
 import { WindowContext } from "./windowContext";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
-import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
+import { activeLeaf, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
 export default class MultiWindowPlugin extends Plugin {
 	manager!: WindowManager;
@@ -43,7 +43,7 @@ export default class MultiWindowPlugin extends Plugin {
 		// window's editor first so the file opens in the SAME window.
 		this.register(
 			beforeGetLeaf(this.app.workspace, () => {
-				const active = this.app.workspace.activeLeaf;
+				const active = activeLeaf(this.app);
 				if (!active) return;
 				const m = this.manager.managedFor(active);
 				if (!m || !this.manager.isInSidebar(active, m)) return;
