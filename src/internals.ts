@@ -774,6 +774,7 @@ export function useOwnFoldKey(app: App, view: unknown, suffix: () => string | nu
 	try {
 		const shared: () => string = tree.getFoldKey.bind(tree);
 		foldPatched.set(tree, shared);
+		sharedFoldKey = shared();
 		tree.getFoldKey = () => {
 			const s = suffix();
 			return s ? `${shared()}-${s}` : shared();
@@ -801,6 +802,21 @@ export function useOwnFoldKey(app: App, view: unknown, suffix: () => string | nu
 		}
 	} catch (err) {
 		warnOnce("FileExplorerView.tree.getFoldKey", err);
+	}
+}
+
+/** The shared fold key, as the explorer named it (it has been "file-explorer-unfold"). */
+let sharedFoldKey = "file-explorer-unfold";
+
+/** Forget the open folders saved under `suffix` (a window that was closed). */
+export function forgetFoldKey(app: App, suffix: string): void {
+	try {
+		// App.saveLocalStorage: public since 1.8.7, there (internal) before. null removes the key.
+		const save = internal<{ saveLocalStorage: (key: string, data: unknown) => void }>(app)?.saveLocalStorage;
+		if (typeof save === "function") save.call(app, `${sharedFoldKey}-${suffix}`, null);
+		else warnOnce("App.saveLocalStorage");
+	} catch (err) {
+		warnOnce("App.saveLocalStorage", err);
 	}
 }
 

@@ -21,7 +21,7 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ### Fixed
 
-- Opening or closing a folder in one window's file explorer no longer changes the other windows' (or the main window's) after they reload: each pop-out keeps its own open folders.
+- Opening or closing a folder in one window's file explorer no longer changes the other windows' (or the main window's) after they reload: each pop-out keeps its own open folders. Closing a window forgets them, so a new window with the same number starts fresh; quitting Obsidian keeps them for the restart.
 - Changes stopped being saved for the rest of the session after a window closed right after a change (its folder, lock or sidebars), because the save timer ran in that window.
 - A sidebar no longer opens files into a tab that has since switched to a non-note view (such as Graph view) when that was the last tab used in the window.
 - Turning the plugin off right after opening a window no longer leaves timers that try to refresh Iconize afterwards.

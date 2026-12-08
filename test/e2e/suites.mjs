@@ -453,8 +453,32 @@ export async function groupsPersistVerify() {
 	await until(() => badges(m).length === 2);
 	check("combined window came back with both numbers", badges(m), ["3", "*2"]);
 	check("showing window 2", [shownNotes(m), mw.scope.get(m.win)?.folder.path], [["Alpha/Alpha note.md"], "Alpha"]);
+	const exp = mw.manager.explorerLeaves(m)[0]?.view;
+	check("with the folders it had open", !!exp?.fileItems["Alpha/Sub"] || !exp?.fileItems["Alpha"]?.collapsed, true);
 	await mw.groups.switchTo(m.win, 3);
 	await wait(800);
 	check("window 3 can still be shown", [badges(m), shownNotes(m)], [["*3", "2"], ["Beta/Beta note.md"]]);
+	await closeWindows();
+}
+
+/** Closing a window forgets its open folders, so a new window with its number starts fresh. */
+export async function foldsForgotten() {
+	await closeWindows();
+	await wait(3500);
+	const mainOpen = !mainExplorer().view.fileItems["Beta"]?.collapsed;
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	check("new window is number 2", mw.groups.numberOf(a.win), 2);
+	const view = () => mw.manager.explorerLeaves(mw.manager.getManagedWindows()[0])[0].view;
+	view().fileItems["Beta"].setCollapsed(mainOpen); // the opposite of the main window
+	await wait(800);
+	check("its folders are saved under its number", Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-2")), true);
+	a.win.close();
+	await wait(3500);
+	check("closing it forgets them", app.loadLocalStorage("file-explorer-unfold-mw-2"), null);
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	check("the next window gets number 2 again", mw.groups.numberOf(b.win), 2);
+	check("and starts with the main window's folders, not the closed one's", !view().fileItems["Beta"]?.collapsed, mainOpen);
 	await closeWindows();
 }

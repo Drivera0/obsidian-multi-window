@@ -4,6 +4,7 @@ import type { FolderScope } from "./folderScope";
 import { lowestFree, Member, neighborIndex, resolveNumbers, shownIndex } from "./groupModel";
 import {
 	deserializeItem,
+	forgetFoldKey,
 	getChildren,
 	getCurrentTabIndex,
 	getItemEl,
@@ -47,6 +48,12 @@ export interface MemberInfo {
 type GroupMember = Member<Snapshot>;
 
 const SIDES: Side[] = ["left", "right"];
+/** How long after a window closes to forget its open folders, unless Obsidian is quitting. Same as persistence.ts. */
+const FORGET_CLOSED_MS = 3000;
+/** After startup, windows still not back by now are gone: drop their open folders. Longer than persistence.ts's wait. */
+const CLEANUP_AFTER_MS = 20000;
+/** Window numbers checked for leftover open folders at startup. */
+const MAX_NUMBER_CLEANED = 64;
 const isLeaf = (x: WorkspaceItem): x is WorkspaceLeaf => x instanceof WorkspaceLeaf;
 
 /**
@@ -69,6 +76,8 @@ export class WindowGroups extends Component {
 	private groups = new Map<Window, GroupMember[]>();
 	/** Windows being switched; clicks and drops on them wait until it is done. */
 	private busy = new Set<Window>();
+	/** Pending "forget the open folders of a closed window" timers (see onload). */
+	private forgetTimers = new Set<number>();
 
 	constructor(
 		private app: App,
@@ -89,11 +98,49 @@ export class WindowGroups extends Component {
 				for (const m of members) if (m.snapshot) this.dispose(m.snapshot);
 				this.groups.delete(win);
 				this.changed(win);
+				this.forgetFoldsLater(members.map((m) => m.number));
 			}),
 		);
+		// Quitting closes every window too, but those come back after the
+		// restart with their folders: keep them.
+		this.registerDomEvent(window, "beforeunload", () => this.cancelForget());
+		// Windows closed while the plugin was off, or that did not come back.
+		workspace.onLayoutReady(() => {
+			const timer = window.setTimeout(() => {
+				this.forgetTimers.delete(timer);
+				this.forgetFolds([...Array(MAX_NUMBER_CLEANED - 1).keys()].map((i) => i + 2));
+			}, CLEANUP_AFTER_MS);
+			this.forgetTimers.add(timer);
+		});
+	}
+
+	/**
+	 * A window the user closed: forget the open folders of its numbers, so a
+	 * new window that gets the same number starts fresh. Not right away:
+	 * when Obsidian quits, its windows close just before it does, and their
+	 * folders must stay for the next start.
+	 */
+	private forgetFoldsLater(numbers: number[]): void {
+		const timer = window.setTimeout(() => {
+			this.forgetTimers.delete(timer);
+			this.forgetFolds(numbers);
+		}, FORGET_CLOSED_MS);
+		this.forgetTimers.add(timer);
+	}
+
+	/** Forget the open folders of these numbers, except ones a window has now. */
+	private forgetFolds(numbers: number[]): void {
+		const used = new Set(this.allNumbers());
+		for (const n of numbers) if (!used.has(n)) forgetFoldKey(this.app, `mw-${n}`);
+	}
+
+	private cancelForget(): void {
+		for (const timer of this.forgetTimers) window.clearTimeout(timer);
+		this.forgetTimers.clear();
 	}
 
 	onunload(): void {
+		this.cancelForget();
 		for (const m of this.manager.getManagedWindows()) {
 			for (const leaf of this.manager.explorerLeaves(m)) restoreFoldKey(leaf.view);
 		}
