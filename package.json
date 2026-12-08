@@ -9,7 +9,7 @@
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
 	},
 	"keywords": ["obsidian", "obsidian-plugin", "windows", "multi-window"],
-	"author": "Daniel Rivera",
+	"author": "Drivera0",
 	"license": "MPL-2.0",
 	"devDependencies": {
 		"@types/node": "^20.0.0",
