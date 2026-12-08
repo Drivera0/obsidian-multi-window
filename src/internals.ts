@@ -143,7 +143,7 @@ export function getRibbonItemsEl(workspace: Workspace): HTMLElement | null {
 /**
  * Iconize (id "obsidian-icon-folder") decorates each file explorer once, the
  * first time it sees it on a layout change, and caches it in
- * `registeredFileExplorers`. A pop-out explorer can be seen before it has
+ * `registeredFileExplorers` (a Set). A pop-out explorer can be seen before it has
  * settled, so its nested icons never appear. Drop our explorers from that
  * cache and ask Iconize to run its layout pass again. Returns false if
  * Iconize is not installed or its internals changed.
@@ -152,8 +152,9 @@ export function reapplyIconize(app: App, explorerLeaves: WorkspaceLeaf[]): boole
 	try {
 		const iconize = (app as any).plugins?.getPlugin?.("obsidian-icon-folder");
 		if (!iconize) return false;
+		// Iconize 2.14.x uses a Set; accept any Set-like cache with delete().
 		const registered = iconize.registeredFileExplorers;
-		if (!(registered instanceof WeakSet) || typeof iconize.handleChangeLayout !== "function") {
+		if (typeof registered?.delete !== "function" || typeof iconize.handleChangeLayout !== "function") {
 			warnOnce("Iconize.registeredFileExplorers / handleChangeLayout");
 			return false;
 		}
