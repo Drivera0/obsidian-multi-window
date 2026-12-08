@@ -1,6 +1,6 @@
 /* Multi Window plugin styles */
 
-/* ---- Per-window file tree ---------------------------------------------- */
+/* ---- Fallback file tree (used only if the core file explorer is off) ---- */
 
 .mw-file-tree {
 	padding: var(--size-4-2) var(--size-4-2) var(--size-4-8);
@@ -22,3 +22,15 @@
 .mw-prompt-input {
 	width: 100%;
 }
+
+/* ---- Sidebar columns in pop-out windows -------------------------------- */
+
+.workspace-window .mw-collapsed {
+	display: none !important;
+}
+
+/* Hide the resize handle that would sit against a collapsed column. */
+.workspace-window > :has(+ .mw-collapsed) > .workspace-leaf-resize-handle {
+	display: none;
+}
+
