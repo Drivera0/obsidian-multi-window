@@ -1,0 +1,3 @@
+# Store and check out text files with LF endings (matches .editorconfig),
+# whatever core.autocrlf is set to.
+* text=auto eol=lf
