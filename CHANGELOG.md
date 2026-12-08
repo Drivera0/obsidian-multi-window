@@ -14,6 +14,18 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Folder scoping: a window's file explorer can show just one folder, as if it were the vault root.
+  The folder's name shows in a bar at the top of the explorer and in the window title.
+- "Open folder in new window" command (with a folder picker) and "Open in new window" when you
+  right-click a folder.
+- A lock for a window's folder so it can't be changed by accident. Windows opened on a folder start
+  locked.
+- Commands "Show only one folder in this window", "Show the whole vault in this window" and "Lock or
+  unlock this window's folder", and "Show only this folder in this window" when you right-click a
+  folder in a window that isn't locked.
+
 ## [0.2.1] - 2026-12-08
 
 New windows now look and behave like the main window.
