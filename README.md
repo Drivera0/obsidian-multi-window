@@ -86,6 +86,7 @@ npm run dev        # rebuild main.js on save
 npm run build      # type-check and build a production main.js
 npm run check      # type-check and lint (eslint-plugin-obsidianmd)
 npm run test:e2e   # end-to-end tests in a real Obsidian (see below)
+npm run check:release  # the community directory's release checks (see below)
 ```
 
 To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/multi-window/` and reload the plugin.
@@ -110,15 +111,31 @@ This builds the plugin, starts a separate Obsidian with its own profile on a thr
 
 It needs Obsidian installed. Set `OBSIDIAN_PATH` if it isn't in the default place, `E2E_PORT` to use another port than 9333, and `E2E_KEEP=1` to keep the test vault afterwards. Suites live in `test/e2e/suites.mjs`; each runs inside Obsidian and records checks with `check(name, actual, expected)`.
 
-CI runs lint and build on every push to `main` and every pull request. The end-to-end tests are not run in CI.
+### Release checks
+
+```bash
+npm run check:release
+```
+
+`scripts/check-release.mjs` runs the same kinds of checks the Obsidian community directory runs on each new version, on the built files:
+
+- **Manifest:** required fields, the id (lowercase, no "obsidian"), the description (at most 250 characters, ends with a period), `x.y.z` versions, and that `package.json` and `versions.json` agree with it.
+- **Release files and changelog:** `main.js`, `manifest.json` and `styles.css` exist, and `CHANGELOG.md` has a section for the version.
+- **CSS:** no `!important` and no `:has()`.
+- **main.js:** no network use (`fetch`, `requestUrl`, URLs...), no `eval` or `new Function`, no `innerHTML`, no Node `fs` or `child_process`, no raw adapter writes, not obfuscated, not a dev build.
+- **Behavior the review flags:** Electron IPC, clipboard, listing vault files and writing to the vault are allowed only with the reason written in the script. A new one that isn't listed fails the check.
+
+Errors fail it; warnings don't. `--tag 0.4.1` also checks a tag, and `--audit` runs `npm audit`.
+
+CI runs lint, build and the release checks on every push to `main` and every pull request. The end-to-end tests need Obsidian, so they run locally (see Releasing), not in CI.
 
 ### Releasing
 
-1. Move the changes under a new version heading in `CHANGELOG.md`.
-2. Run `npm version 0.3.0 --no-git-tag-version`. This also updates `manifest.json` and `versions.json`. Commit.
-3. Run `git tag 0.3.0 && git push origin 0.3.0` (no `v` prefix).
+1. Move the changes under a new version heading in `CHANGELOG.md`, e.g. `## [0.4.1] - 2026-12-08`.
+2. Run `npm version 0.4.1 --no-git-tag-version`. Before it changes anything, it runs type-check, lint and the end-to-end tests. Then it updates `manifest.json` and `versions.json`, builds, and runs the release checks. If any of these fail, fix it and run it again. Commit.
+3. Run `git tag 0.4.1 && git push origin main 0.4.1` (no `v` prefix).
 
-The release workflow checks that the tag matches `manifest.json`, builds, and publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and that version's changelog notes.
+The release workflow builds, runs the release checks against the tag, attests `main.js`, `manifest.json` and `styles.css` (GitHub artifact attestations, which the directory checks), and publishes a GitHub release with them and that version's changelog notes.
 
 ## License
 

@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -22,15 +24,16 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
-      - name: Check the tag matches manifest.json and package.json
-        run: |
-          tag="${GITHUB_REF_NAME}"
-          manifest=$(node -p "require('./manifest.json').version")
-          pkg=$(node -p "require('./package.json').version")
-          if [ "$tag" != "$manifest" ] || [ "$tag" != "$pkg" ]; then
-            echo "Tag $tag does not match manifest.json ($manifest) or package.json ($pkg)."
-            exit 1
-          fi
+      - name: Release checks (manifest, tag, CSS, network, behavior)
+        run: npm run check:release -- --tag "$GITHUB_REF_NAME" --audit
+
+      - name: Attest the release files
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
 
       - name: Release notes from CHANGELOG.md
         run: |

@@ -162,6 +162,36 @@ export async function folderScope() {
 	await closeWindows();
 }
 
+/** Phase 3: pop-out sidebars look like the main window's and really hide when collapsed. */
+export async function sidebarStyles() {
+	await closeWindows();
+	const m = await mw.manager.openWindow();
+	await wait(1500);
+	const W = m.win;
+	const display = (el) => (el ? W.getComputedStyle(el).display : "missing");
+	if (mw.manager.isCollapsed(m, "right")) mw.manager.setCollapsed(m, "right", false);
+	await wait(300);
+	const col = m.right.containerEl;
+	const before = col.previousElementSibling;
+	const handle = () => [...(before?.children ?? [])].find((c) => c.classList.contains("workspace-leaf-resize-handle"));
+	check("right sidebar is shown", display(col) !== "none", true);
+	check("resize handle next to a shown sidebar is visible", display(handle()) !== "none", true);
+	mw.manager.setCollapsed(m, "right", true);
+	await wait(300);
+	check("collapsed sidebar is hidden", display(col), "none");
+	check("resize handle next to a collapsed sidebar is hidden", display(handle()), "none");
+	mw.manager.setCollapsed(m, "right", false);
+	await wait(300);
+	check("expanded sidebar is shown again", display(col) !== "none", true);
+	check("resize handle is visible again", display(handle()) !== "none", true);
+	const side = m.left.containerEl;
+	const shownButtons = [".workspace-tab-header-new-tab", ".workspace-tab-header-tab-list", ".workspace-tab-header-inner-close-button"]
+		.flatMap((sel) => [...side.querySelectorAll(sel)])
+		.filter((el) => display(el) !== "none").length;
+	check("sidebar tab headers hide new-tab, tab-list and close buttons", shownButtons, 0);
+	await closeWindows();
+}
+
 /** Phase 6: the main window can be scoped too. */
 export async function mainWindowScope() {
 	const VAULT = ["Alpha", "Beta", "Root note.md"];

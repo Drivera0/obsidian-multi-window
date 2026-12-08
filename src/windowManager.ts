@@ -37,6 +37,8 @@ interface GroupSpec {
 
 const EXPLORER_TYPES = new Set(["file-explorer", VIEW_TYPE_FILE_TREE]);
 const COLLAPSED_CLASS = "mw-collapsed";
+/** On the column just before a collapsed one, to hide its resize handle. */
+const BEFORE_COLLAPSED_CLASS = "mw-before-collapsed";
 /** A sidebar narrower than this when shown again has lost its width. */
 const MIN_SIDEBAR_PX = 60;
 
@@ -396,6 +398,7 @@ export class WindowManager {
 		if (!col || !el) return;
 		if (collapsed && el.offsetWidth >= MIN_SIDEBAR_PX) this.lastWidth.set(col, el.offsetWidth);
 		el.toggleClass(COLLAPSED_CLASS, collapsed);
+		el.previousElementSibling?.toggleClass(BEFORE_COLLAPSED_CLASS, collapsed);
 		if (!collapsed) this.restoreWidth(m, col, side);
 		for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
 		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
@@ -435,7 +438,11 @@ export class WindowManager {
 	/** Show every collapsed column again (used on unload). */
 	expandAll(): void {
 		for (const m of this.getManagedWindows()) {
-			for (const col of [m.left, m.right]) getItemEl(col)?.removeClass(COLLAPSED_CLASS);
+			for (const col of [m.left, m.right]) {
+				const el = getItemEl(col);
+				el?.removeClass(COLLAPSED_CLASS);
+				el?.previousElementSibling?.removeClass(BEFORE_COLLAPSED_CLASS);
+			}
 		}
 	}
 }

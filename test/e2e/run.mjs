@@ -27,6 +27,7 @@ const PORT = Number(process.env.E2E_PORT ?? 9333);
 /** Suites to run, in order. "restart" quits Obsidian and starts it again. */
 const PLAN = [
 	"folderScope",
+	"sidebarStyles",
 	"mainWindowScope",
 	"windowContext",
 	"persistenceSetup",

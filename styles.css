@@ -25,12 +25,13 @@
 
 /* ---- Sidebar columns in pop-out windows -------------------------------- */
 
-.workspace-window .mw-collapsed {
-	display: none !important;
+.workspace-window .workspace-split .mw-collapsed.mw-collapsed,
+.workspace-window .mw-collapsed.mw-collapsed {
+	display: none;
 }
 
 /* Hide the resize handle that would sit against a collapsed column. */
-.workspace-window > :has(+ .mw-collapsed) > .workspace-leaf-resize-handle {
+.workspace-window .mw-before-collapsed > .workspace-leaf-resize-handle {
 	display: none;
 }
 
@@ -74,10 +75,10 @@
 	--icon-stroke: unset;
 }
 
-.workspace .mod-root .mw-sidedock .workspace-tab-header .workspace-tab-header-inner-close-button,
-.workspace .mod-root .mw-sidedock .workspace-tab-header-new-tab,
-.workspace .mod-root .mw-sidedock .workspace-tab-header-tab-list {
-	display: none !important;
+.workspace .mod-root .mw-sidedock.mw-sidedock .workspace-tab-header .workspace-tab-header-inner-close-button,
+.workspace .mod-root .mw-sidedock.mw-sidedock .workspace-tab-header-container .workspace-tab-header-new-tab,
+.workspace .mod-root .mw-sidedock.mw-sidedock .workspace-tab-header-container .workspace-tab-header-tab-list {
+	display: none;
 }
 
 /* Sidebar views have no view header, as in the main window. */

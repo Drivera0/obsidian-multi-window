@@ -14,6 +14,17 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
+### Changed
+
+- Styles no longer use `!important` or `:has()`, which the community directory's review flags. Collapsed sidebar columns and their dividers are hidden with plain classes instead.
+
+### Added
+
+- `npm run check:release`: the directory's automated release checks (manifest, CSS, network use, behavior, obfuscation), run by `npm version`, CI and the release workflow. `npm version` also runs the end-to-end tests first.
+- Releases are signed with GitHub artifact attestations.
+
 ## [0.4.0] - 2026-12-08
 
 Ready for the Obsidian community plugin directory.
@@ -109,7 +120,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.1...HEAD
+[0.4.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.2.0...0.2.1
