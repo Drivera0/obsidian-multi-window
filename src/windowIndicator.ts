@@ -7,7 +7,7 @@ const BODY_CLASS = "mw-secondary-window";
 
 /**
  * Makes it obvious a window is NOT the main window: a numbered badge at the
- * bottom of its ribbon, an accent line along the top, and "Window N ·" at the
+ * bottom of its ribbon and "Window N ·" at the
  * start of its title (shown in the taskbar and Alt+Tab). The main window is
  * window 1; pop-outs are numbered 2, 3, ... in the order they were opened.
  */

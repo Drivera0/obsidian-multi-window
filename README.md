@@ -15,7 +15,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | **Open new window** command: pop-out with its own file explorer; files open in that window | ✅ |
 | Left and right sidebars that mirror the main window's tabs, collapsible and resizable | ✅ |
 | Ribbon with your plugin buttons, plus sidebar toggle buttons, in each window | ✅ |
-| "Window N" badge, accent line and title so you know it's not the main window | ✅ |
+| "Window N" badge and title so you know it's not the main window | ✅ |
 | Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | planned |
 | Per-window outline and backlinks that follow the note active in that window | planned |
 | Windows restore on restart with their display, scope, sidebars and tabs | planned |
@@ -44,7 +44,7 @@ npm run build
 - Click a file in that window's explorer (or search, bookmarks...) to open it in that window. Ctrl/Cmd-click opens it in a new tab in that window.
 - Collapse or expand each sidebar with the buttons in the top-left and top-right tab headers, or the commands **Toggle left/right sidebar in this window**. Drag the dividers to resize.
 - The ribbon shows the same plugin buttons as the main window. They act on the window you clicked them in.
-- Each extra window has a numbered badge at the bottom of its ribbon, an accent line along the top, and "Window N ·" in its title.
+- Each extra window has a numbered badge at the bottom of its ribbon and "Window N ·" in its title.
 
 ## Known limitations
 
