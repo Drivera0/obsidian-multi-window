@@ -12,9 +12,11 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 
 | Feature | Status |
 | --- | --- |
-| **Open new window** command: pop-out with its own left file explorer; files open in that window | ✅ |
+| **Open new window** command: pop-out with its own file explorer; files open in that window | ✅ |
+| Left and right sidebars that mirror the main window's tabs, collapsible and resizable | ✅ |
+| Ribbon with your plugin buttons, plus sidebar toggle buttons, in each window | ✅ |
+| "Window N" badge and title so you know it's not the main window | ✅ |
 | Folder scoping per window (e.g. one window on `School`, another on `Coop`), lockable | planned |
-| Collapsible, resizable sidebars with file explorer, search and outline tabs | planned |
 | Per-window outline and backlinks that follow the note active in that window | planned |
 | Windows restore on restart with their display, scope, sidebars and tabs | planned |
 | Scope the main window too | planned |
@@ -38,14 +40,17 @@ npm run build
 
 ## Usage
 
-- Command palette → **Multi Window: Open new window**. A new window opens with a file explorer on the left and an empty tab on the right.
-- Click a file in that window's explorer to open it in that window. Ctrl/Cmd-click opens it in a new tab in that window.
-- Right-click a file or folder in the explorer to create a new note or folder, rename, or delete.
-- Drag the divider between the explorer and the editor to resize it.
+- Command palette → **Multi Window: Open new window**. A new window opens laid out like your main window: a ribbon, a left sidebar with the file explorer and your other left-sidebar tabs, the editor, and a right sidebar with your right-sidebar tabs.
+- Click a file in that window's explorer (or search, bookmarks...) to open it in that window. Ctrl/Cmd-click opens it in a new tab in that window.
+- Collapse or expand each sidebar with the buttons in the top-left and top-right tab headers, or the commands **Toggle left/right sidebar in this window**. Drag the dividers to resize.
+- The ribbon shows the same plugin buttons as the main window. They act on the window you clicked them in.
+- Each extra window has a numbered badge at the bottom of its ribbon and "Window N ·" in its title.
 
 ## Known limitations
 
-- The window's explorer is the plugin's own lightweight file tree, not Obsidian's core file explorer (the core one can only exist once). It does not support drag-and-drop yet.
+- Sidebars in extra windows are split columns inside the window, not Obsidian's own sidebar docks (those only exist in the main window). They look and behave the same, but sidebar-specific settings don't apply to them.
+- Whether a sidebar is collapsed is not yet remembered after a restart.
+- If the core file explorer is turned off, the plugin falls back to its own lightweight file tree.
 - Some behavior relies on undocumented Obsidian internals. All of it lives in `src/internals.ts` and is guarded by runtime checks, so an Obsidian update should degrade a feature instead of crashing the plugin.
 
 ## License
