@@ -1,7 +1,7 @@
 import { App, Component, FileView, TFile, View, WorkspaceLeaf } from "obsidian";
 import { followOwnWindow, showFileInView, unfollowOwnWindow } from "./internals";
 import type { WindowManager } from "./windowManager";
-import { leafWindow } from "./windows";
+import { activeLeaf, leafWindow } from "./windows";
 
 interface WindowSidebars {
 	leaves: WorkspaceLeaf[];
@@ -78,7 +78,7 @@ export class WindowContext extends Component {
 
 	/** Is the active leaf in another window than `view`? */
 	private isForeign(view: View): boolean {
-		const active = this.app.workspace.activeLeaf;
+		const active = activeLeaf(this.app);
 		if (!active) return false;
 		return leafWindow(active) !== view.containerEl.win;
 	}

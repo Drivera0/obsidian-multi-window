@@ -1,4 +1,4 @@
-import type { App, WorkspaceLeaf } from "obsidian";
+import { App, View, WorkspaceLeaf } from "obsidian";
 
 /** View type id of our per-window file tree. */
 export const VIEW_TYPE_FILE_TREE = "multi-window-file-tree";
@@ -17,6 +17,14 @@ export function isEditorLeaf(leaf: WorkspaceLeaf): boolean {
 	if (!view) return false;
 	if (view.getViewType() === VIEW_TYPE_FILE_TREE) return false;
 	return view.navigation !== false;
+}
+
+/**
+ * The leaf that has focus, in any window, sidebars included (what the
+ * deprecated `workspace.activeLeaf` holds).
+ */
+export function activeLeaf(app: App): WorkspaceLeaf | null {
+	return app.workspace.getActiveViewOfType(View)?.leaf ?? null;
 }
 
 export function isLeafAttached(app: App, leaf: WorkspaceLeaf): boolean {

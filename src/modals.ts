@@ -86,7 +86,11 @@ class ConfirmModal extends Modal {
 			.addButton((b) =>
 				b
 					.setButtonText(this.cta)
-					.setWarning()
+					.then((btn) => {
+						// setDestructive() is Obsidian 1.13+; older versions use the same class as setWarning().
+						if (typeof btn.setDestructive === "function") btn.setDestructive();
+						else btn.buttonEl.addClass("mod-warning");
+					})
 					.onClick(() => {
 						this.done = true;
 						this.resolve(true);
