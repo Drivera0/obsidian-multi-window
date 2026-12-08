@@ -127,7 +127,7 @@ npm run check:release
 
 Errors fail it; warnings don't. `--tag 0.4.1` also checks a tag, and `--audit` runs `npm audit`.
 
-CI runs lint, build and the release checks on every push to `main` and every pull request. The end-to-end tests need Obsidian, so they run locally (see Releasing), not in CI.
+CI runs on every push to `main` and every pull request, in two jobs: **Build** (type-check and build) and **Obsidian directory checks** (the obsidianmd lint and these release checks). The run's Summary page shows the Obsidian checks as a table, one row per directory category. The end-to-end tests need Obsidian, so they run locally (see Releasing), not in CI.
 
 ### Releasing
 

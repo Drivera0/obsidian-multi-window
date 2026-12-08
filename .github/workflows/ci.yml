@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +19,24 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm run check:release -- --audit
+      - name: Type-check and build main.js
+        run: npm run build
+
+  obsidian:
+    # The checks the Obsidian community directory runs on each release.
+    # The run's Summary page shows them as a table.
+    name: Obsidian directory checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: "Obsidian: source code lint (eslint-plugin-obsidianmd)"
+        run: npm run lint
+      - name: Build main.js to check
+        run: npm run build
+      - name: "Obsidian: releases, network, behavior, CSS, obfuscation, dependencies"
+        run: npm run check:release -- --audit

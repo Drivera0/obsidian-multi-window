@@ -9,7 +9,7 @@
 // Errors make the script exit with 1. Warnings are printed and do not fail it.
 
 import { execSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,9 +19,21 @@ const tag = args.includes("--tag") ? args[args.indexOf("--tag") + 1] : null;
 
 const errors = [];
 const warnings = [];
-const notes = [];
-const error = (msg) => errors.push(msg);
-const warn = (msg) => warnings.push(msg);
+// Results grouped the way the directory's review groups them.
+const SECTIONS = {
+	releases: { title: "Releases", what: "manifest.json, versions.json, package.json, tag, release files, changelog" },
+	network: { title: "Network requests", what: "fetch, requestUrl, XMLHttpRequest, WebSocket, URLs, Node network modules" },
+	behavior: { title: "Behavior", what: "Electron IPC, clipboard, vault enumeration and writes, eval, innerHTML, Node fs / child_process" },
+	css: { title: "CSS lint", what: "!important, :has()" },
+	obfuscation: { title: "Code obfuscation", what: "obfuscated names, runtime string decoding, dev build" },
+	dependencies: { title: "Dependencies", what: "runtime dependencies, npm audit" },
+};
+for (const s of Object.values(SECTIONS)) Object.assign(s, { errors: [], warnings: [], notes: [] });
+let current = SECTIONS.releases;
+const section = (key) => (current = SECTIONS[key]);
+const error = (msg) => (errors.push(msg), current.errors.push(msg));
+const warn = (msg) => (warnings.push(msg), current.warnings.push(msg));
+const note = (msg) => current.notes.push(msg);
 
 const read = (file) => readFileSync(join(repo, file), "utf8");
 const readJson = (file) => {
@@ -84,12 +96,13 @@ if (tag !== null && tag !== version) error(`tag "${tag}" does not match manifest
 // ---------------------------------------------------------------- changelog
 
 const changelog = read("CHANGELOG.md");
-const section = changelog.split(/^## /m).find((s) => s.startsWith(`[${version}]`) || s.startsWith(`${version} `) || s.startsWith(`${version}\n`));
-if (!section) error(`CHANGELOG.md has no "## [${version}]" section`);
-else if (!section.split("\n").slice(1).join("\n").trim()) error(`CHANGELOG.md section for ${version} is empty`);
+const changelogSection = changelog.split(/^## /m).find((s) => s.startsWith(`[${version}]`) || s.startsWith(`${version} `) || s.startsWith(`${version}\n`));
+if (!changelogSection) error(`CHANGELOG.md has no "## [${version}]" section`);
+else if (!changelogSection.split("\n").slice(1).join("\n").trim()) error(`CHANGELOG.md section for ${version} is empty`);
 
 // ---------------------------------------------------------------- styles.css
 
+section("css");
 const css = read("styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const cssLines = (re) => css.split("\n").flatMap((line, i) => (re.test(line) ? [i + 1] : []));
 const important = cssLines(/!important/);
@@ -102,6 +115,7 @@ if (has.length) error(`styles.css uses :has() (lines ${has.join(", ")}): it slow
 const js = read("main.js");
 const count = (re) => (js.match(new RegExp(re, "g")) ?? []).length;
 
+section("obfuscation");
 if (/sourceMappingURL=data:/.test(js)) error("main.js has an inline source map: release a production build (npm run build)");
 if (count(String.raw`\b_0x[0-9a-f]{4,}`) > 5) error("main.js looks obfuscated (_0x… names)");
 if (/\batob\(|String\.fromCharCode\(\s*\d+\s*,\s*\d+\s*,/.test(js)) warn("main.js decodes strings at runtime (atob / fromCharCode): reviewers read that as obfuscation");
@@ -123,6 +137,7 @@ const FORBIDDEN = {
 	"raw file writes: vault.adapter": String.raw`adapter\.(?:write|writeBinary|append|remove|rmdir|mkdir|rename|copy|trashSystem|trashLocal)\(`,
 };
 for (const [what, re] of Object.entries(FORBIDDEN)) {
+	section(/^(network|Node: http)/.test(what) ? "network" : "behavior");
 	const n = count(re);
 	if (n) error(`main.js: ${what} (${n}×)`);
 }
@@ -156,15 +171,17 @@ const BEHAVIORS = {
 		allowed: null,
 	},
 };
+section("behavior");
 for (const [what, { re, allowed }] of Object.entries(BEHAVIORS)) {
 	const n = count(re);
 	if (!n) continue;
 	if (allowed === null) error(`main.js: ${what} (${n}×) is not allowed`);
-	else notes.push(`${what} (${n}×): ${allowed}`);
+	else note(`${what} (${n}×): allowed, ${allowed}`);
 }
 
 // ---------------------------------------------------------------- dependencies
 
+section("dependencies");
 const runtimeDeps = Object.keys(pkg.dependencies ?? {});
 if (runtimeDeps.length) warn(`package.json has runtime dependencies (${runtimeDeps.join(", ")}): they are bundled into main.js and reviewed with it`);
 if (args.includes("--audit")) {
@@ -180,10 +197,34 @@ finish();
 
 function finish() {
 	const label = `${manifest.id ?? "plugin"} ${manifest.version ?? ""}`.trim();
-	console.log(`Release checks for ${label}${tag ? ` (tag ${tag})` : ""}`);
-	if (notes.length) console.log(`\nFlagged by the directory review, allowed here:\n${notes.map((n) => `  · ${n}`).join("\n")}`);
-	if (warnings.length) console.log(`\nWarnings:\n${warnings.map((w) => `  ! ${w}`).join("\n")}`);
-	if (errors.length) console.log(`\nErrors:\n${errors.map((e) => `  ✗ ${e}`).join("\n")}`);
+	const status = (s) => (s.errors.length ? "✗ fail" : s.warnings.length ? "! warning" : "✓ pass");
+	console.log(`Obsidian directory checks for ${label}${tag ? ` (tag ${tag})` : ""}`);
+	for (const s of Object.values(SECTIONS)) {
+		console.log(`\n${status(s)}  ${s.title}  (${s.what})`);
+		for (const e of s.errors) console.log(`    ✗ ${e}`);
+		for (const w of s.warnings) console.log(`    ! ${w}`);
+		for (const n of s.notes) console.log(`    · ${n}`);
+	}
 	console.log(`\n${errors.length} errors, ${warnings.length} warnings`);
+
+	// On GitHub Actions, also write a table to the run's summary page.
+	if (process.env.GITHUB_STEP_SUMMARY) {
+		const cell = (t) => t.replace(/\|/g, "\\|").replace(/\n/g, "<br>");
+		const rows = Object.values(SECTIONS).map((s) => {
+			const details = [...s.errors.map((e) => `✗ ${e}`), ...s.warnings.map((w) => `! ${w}`), ...s.notes.map((n) => `· ${n}`)];
+			return `| ${status(s)} | **${s.title}** | ${cell(details.join("\n") || s.what)} |`;
+		});
+		const md = [
+			`## Obsidian directory checks: ${label}${tag ? ` (tag ${tag})` : ""}`,
+			"",
+			errors.length ? `**${errors.length} error(s): this version would fail the directory review.**` : "**All checks pass.** Warnings don't block a release.",
+			"",
+			"| Result | Check | Details |",
+			"| --- | --- | --- |",
+			...rows,
+			"",
+		].join("\n");
+		writeFileSync(process.env.GITHUB_STEP_SUMMARY, md, { flag: "a" });
+	}
 	process.exit(errors.length ? 1 : 0);
 }

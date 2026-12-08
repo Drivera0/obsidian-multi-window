@@ -21,10 +21,11 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run lint
+      - name: "Obsidian: source code lint (eslint-plugin-obsidianmd)"
+        run: npm run lint
       - run: npm run build
 
-      - name: Release checks (manifest, tag, CSS, network, behavior)
+      - name: "Obsidian: releases, network, behavior, CSS, obfuscation, dependencies"
         run: npm run check:release -- --tag "$GITHUB_REF_NAME" --audit
 
       - name: Attest the release files
