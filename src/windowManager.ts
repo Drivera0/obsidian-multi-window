@@ -13,6 +13,7 @@ import {
 	getChildren,
 	getCurrentTabIndex,
 	getItemEl,
+	getSidedockWidth,
 	reapplyIconize,
 	selectTab,
 	setItemSize,
@@ -36,6 +37,8 @@ interface GroupSpec {
 
 const EXPLORER_TYPES = new Set(["file-explorer", VIEW_TYPE_FILE_TREE]);
 const COLLAPSED_CLASS = "mw-collapsed";
+/** A sidebar narrower than this when shown again has lost its width. */
+const MIN_SIDEBAR_PX = 60;
 
 /** Share of the window width for each part when a window opens. */
 const SIZE = { side: 18, editor: 64 };
@@ -51,6 +54,12 @@ function isWithin(item: WorkspaceItem | null, ancestor: WorkspaceItem): boolean 
 export class WindowManager {
 	/** Last editor leaf the user focused in each window. */
 	private lastEditorLeaf = new WeakMap<Window, WorkspaceLeaf>();
+	/** Width of each sidebar column just before it was collapsed. */
+	private lastWidth = new WeakMap<WorkspaceItem, number>();
+	/** Pixel width each sidebar column should keep when the window is resized. */
+	private sidebarPx = new WeakMap<WorkspaceItem, number>();
+	/** Last measured width of each window's layout, to tell window resizes from divider drags. */
+	private winWidth = new WeakMap<Window, number>();
 
 	constructor(private app: App) {}
 
@@ -139,7 +148,7 @@ export class WindowManager {
 		const children = getChildren(m.container as unknown as WorkspaceParent);
 		const index = m.left ? children.indexOf(m.left) + 1 : 0;
 		const leaf = this.app.workspace.createLeafInParent(m.container as unknown as WorkspaceSplit, Math.max(index, 0));
-		setItemSize(leaf.parent, SIZE.editor);
+		setItemSize(this.columnOf(leaf), SIZE.editor);
 		return leaf;
 	}
 
@@ -230,17 +239,100 @@ export class WindowManager {
 		const left = await this.buildColumn("left", editor);
 		const right = await this.buildColumn("right", editor);
 
-		if (left) setItemSize(left, SIZE.side);
-		if (right) setItemSize(right, SIZE.side);
-		setItemSize(editor.parent, SIZE.editor);
-
 		const m = this.managedFor(editor);
-		if (m && right && workspace.rightSplit instanceof WorkspaceSidedock && workspace.rightSplit.collapsed) {
-			this.setCollapsed(m, "right", true);
-		}
+		const rightCollapsed = workspace.rightSplit instanceof WorkspaceSidedock && workspace.rightSplit.collapsed;
+		this.matchSidebarWidths(m, left, right, editor);
+		if (m && right && rightCollapsed) this.setCollapsed(m, "right", true);
 		workspace.setActiveLeaf(editor, { focus: true });
 		this.scheduleDecorationRefresh();
 		return m;
+	}
+
+	/**
+	 * Give the new window's sidebars the same pixel width as the main
+	 * window's; the editor gets the rest.
+	 */
+	private matchSidebarWidths(m: ManagedWindow | null, left: WorkspaceItem | null, right: WorkspaceItem | null, editor: WorkspaceLeaf): void {
+		const { workspace } = this.app;
+		const leftPx = getSidedockWidth(workspace.leftSplit);
+		const rightPx = getSidedockWidth(workspace.rightSplit);
+		if (!m || !leftPx || !rightPx) {
+			// Could not measure: fall back to fixed shares.
+			if (left) setItemSize(left, SIZE.side);
+			if (right) setItemSize(right, SIZE.side);
+			setItemSize(this.columnOf(editor), SIZE.editor);
+			return;
+		}
+		if (left) this.sidebarPx.set(left, leftPx);
+		if (right) this.sidebarPx.set(right, rightPx);
+		this.applyWidths(m, this.layoutWidth(m));
+	}
+
+	// ---- fixed-width sidebars -------------------------------------------------------
+
+	/** Width of a window's layout area (the window minus our ribbon). */
+	private layoutWidth(m: ManagedWindow): number {
+		return getItemEl(m.container)?.offsetWidth || Math.max(m.win.innerWidth - 44, 0);
+	}
+
+	/**
+	 * The main window's sidebars keep their pixel width when the window is
+	 * resized; only the editor grows or shrinks. Do the same in our windows:
+	 * remember each sidebar's width (updated when the user drags a divider),
+	 * and when the window itself changes size, give the change to the editor.
+	 * Call on every layout change and window resize.
+	 */
+	syncWidths(): void {
+		for (const m of this.getManagedWindows()) {
+			const width = getItemEl(m.container)?.offsetWidth ?? 0;
+			if (!width) continue;
+			if (this.winWidth.get(m.win) === width) this.recordWidths(m);
+			else this.applyWidths(m, width);
+			this.winWidth.set(m.win, width);
+		}
+	}
+
+	private sidebarsOf(m: ManagedWindow): WorkspaceItem[] {
+		return [m.left, m.right].filter((c): c is WorkspaceItem => !!c);
+	}
+
+	private recordWidths(m: ManagedWindow): void {
+		for (const col of this.sidebarsOf(m)) {
+			const w = getItemEl(col)?.offsetWidth ?? 0;
+			if (w >= MIN_SIDEBAR_PX) this.sidebarPx.set(col, w);
+		}
+	}
+
+	/** Sidebars get their remembered pixel width; other columns share the rest as they do now. */
+	private applyWidths(m: ManagedWindow, total: number): void {
+		if (!total) return;
+		const sidebars = this.sidebarsOf(m);
+		const children = getChildren(m.container as unknown as WorkspaceParent);
+		const shown = (c: WorkspaceItem) => !getItemEl(c)?.hasClass(COLLAPSED_CLASS);
+		const sidebarWidth = (c: WorkspaceItem) => this.sidebarPx.get(c) ?? getItemEl(c)?.offsetWidth ?? 0;
+		const fixed = sidebars.filter(shown).reduce((sum, c) => sum + sidebarWidth(c), 0);
+		const others = children.filter((c) => !sidebars.includes(c));
+		const now = others.map((c) => (shown(c) ? getItemEl(c)?.offsetWidth ?? 0 : 0));
+		const nowSum = now.reduce((a, b) => a + b, 0);
+		const room = Math.max(total - fixed, MIN_SIDEBAR_PX);
+		const widths = children.map((c) => {
+			if (sidebars.includes(c)) return sidebarWidth(c);
+			const i = others.indexOf(c);
+			return nowSum > 0 ? (now[i] / nowSum) * room : room / others.length;
+		});
+		this.setPixelWidths(children, widths);
+	}
+
+	/**
+	 * Obsidian stores each column's size as a percentage (0-100, exclusive)
+	 * and drops anything else, so turn pixel widths into percentages.
+	 */
+	private setPixelWidths(children: WorkspaceItem[], widths: number[]): void {
+		const sum = widths.reduce((a, b) => a + Math.max(b, 0), 0);
+		if (!sum) return;
+		children.forEach((c, i) => {
+			if (widths[i] > 0) setItemSize(c, Math.min(Math.max((100 * widths[i]) / sum, 0.5), 99.5));
+		});
 	}
 
 	/** Phase 1 windows used the plugin's own tree; switch them to the core explorer. */
@@ -282,10 +374,31 @@ export class WindowManager {
 	setCollapsed(m: ManagedWindow, side: Side, collapsed: boolean): void {
 		const col = side === "left" ? m.left : m.right;
 		const el = getItemEl(col);
-		if (!el) return;
+		if (!col || !el) return;
+		if (collapsed && el.offsetWidth >= MIN_SIDEBAR_PX) this.lastWidth.set(col, el.offsetWidth);
 		el.toggleClass(COLLAPSED_CLASS, collapsed);
+		if (!collapsed) this.restoreWidth(m, col, side);
 		for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
 		this.app.workspace.trigger("multi-window:sidebar-toggle", m.win);
+	}
+
+	/**
+	 * While a column is hidden it measures 0 px, and dragging any divider in
+	 * the window makes Obsidian save that 0 as its size. When it is shown
+	 * again, give it back its old width (or the main window's sidebar width),
+	 * taken from the widest other column.
+	 */
+	private restoreWidth(m: ManagedWindow, col: WorkspaceItem, side: Side): void {
+		const colEl = getItemEl(col);
+		if (!colEl || colEl.offsetWidth >= MIN_SIDEBAR_PX) return;
+		const { workspace } = this.app;
+		const want =
+			this.lastWidth.get(col) ??
+			this.sidebarPx.get(col) ??
+			getSidedockWidth(side === "left" ? workspace.leftSplit : workspace.rightSplit) ??
+			300;
+		this.sidebarPx.set(col, want);
+		this.applyWidths(m, this.layoutWidth(m));
 	}
 
 	async toggle(m: ManagedWindow, side: Side): Promise<void> {
