@@ -1,7 +1,13 @@
-import { App, Component, FuzzySuggestModal, Notice, setIcon, setTooltip, TAbstractFile, TFolder, View } from "obsidian";
+import { App, Component, FuzzySuggestModal, Notice, setIcon, setTooltip, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
 import { scopeFileExplorer } from "./internals";
-import type { ManagedWindow, WindowManager } from "./windowManager";
+import type { WindowManager } from "./windowManager";
+
+/** A window whose file explorer can be scoped: the main window or one of ours. */
+interface ScopableWindow {
+	win: Window;
+	explorers: WorkspaceLeaf[];
+}
 
 export interface Scope {
 	folder: TFolder;
@@ -12,7 +18,8 @@ export interface Scope {
 export const SCOPE_CHANGE_EVENT = "multi-window:scope-change";
 
 /**
- * Folder scoping: a managed window's file explorer can show just one folder
+ * Folder scoping: the file explorer of the main window, or of one of our
+ * windows, can show just one folder
  * (as if it were the vault root). The folder's name shows in a bar at the top
  * of the explorer and in the window title. A scope can be locked so it can't
  * be changed by accident; while locked, only the lock button is shown.
@@ -39,7 +46,7 @@ export class FolderScope extends Component {
 	}
 
 	onunload(): void {
-		for (const m of this.manager.getManagedWindows()) this.apply(m, null);
+		for (const w of this.windows()) this.apply(w, null);
 		for (const bar of this.bars.values()) bar.remove();
 		this.bars.clear();
 		this.scopes.clear();
@@ -101,21 +108,42 @@ export class FolderScope extends Component {
 
 	/** Apply each window's scope to its explorers. `force` redraws the bars (after a rename). */
 	refresh(force = false): void {
-		for (const m of this.manager.getManagedWindows()) this.apply(m, this.scopes.get(m.win) ?? null, force);
+		for (const w of this.windows()) this.apply(w, this.scopes.get(w.win) ?? null, force);
 		if (force) for (const win of this.scopes.keys()) this.app.workspace.trigger(SCOPE_CHANGE_EVENT, win);
 	}
 
-	private apply(m: ManagedWindow, scope: Scope | null, force = false): void {
-		for (const leaf of this.manager.explorerLeaves(m)) {
+	/** Does `win` have a file explorer we can scope (the main window, or one of ours)? */
+	canScope(win: Window): boolean {
+		return this.windows().some((w) => w.win === win && w.explorers.length > 0);
+	}
+
+	/** The main window (core file explorer in its sidebars) and each of our windows. */
+	private windows(): ScopableWindow[] {
+		const { workspace } = this.app;
+		const main: WorkspaceLeaf[] = [];
+		workspace.iterateAllLeaves((leaf) => {
+			const root = leaf.getRoot();
+			if ((root === workspace.leftSplit || root === workspace.rightSplit) && leaf.view?.getViewType() === "file-explorer") {
+				main.push(leaf);
+			}
+		});
+		return [
+			{ win: window, explorers: main },
+			...this.manager.getManagedWindows().map((m) => ({ win: m.win, explorers: this.manager.explorerLeaves(m) })),
+		];
+	}
+
+	private apply(w: ScopableWindow, scope: Scope | null, force = false): void {
+		for (const leaf of w.explorers) {
 			if (leaf.isDeferred) continue; // not loaded yet: done on the next layout change
 			const view = leaf.view;
 			if (view instanceof FileTreeView) view.setScope(scope?.folder ?? null);
 			else scopeFileExplorer(view, scope?.folder ?? null);
-			this.renderBar(m, view, scope, force);
+			this.renderBar(w.win, view, scope, force);
 		}
 	}
 
-	private renderBar(m: ManagedWindow, view: View, scope: Scope | null, force: boolean): void {
+	private renderBar(win: Window, view: View, scope: Scope | null, force: boolean): void {
 		let bar = this.bars.get(view);
 		if (!scope) {
 			bar?.remove();
@@ -137,7 +165,6 @@ export class FolderScope extends Component {
 		bar.empty();
 		bar.toggleClass("is-locked", scope.locked);
 
-		const win = m.win;
 		setIcon(bar.createDiv({ cls: "mw-scope-bar-icon" }), scope.locked ? "folder-lock" : "folder-open");
 		const nameEl = bar.createDiv({ cls: "mw-scope-bar-name", text: scope.folder.name });
 		setTooltip(nameEl, `This window shows only "${scope.folder.path}"`, { placement: "bottom" });
