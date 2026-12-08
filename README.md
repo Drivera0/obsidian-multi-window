@@ -68,6 +68,39 @@ npm run build
 - If the core file explorer is turned off, the plugin falls back to its own lightweight file tree.
 - Some behavior relies on undocumented Obsidian internals. All of it lives in `src/internals.ts` and is guarded by runtime checks, so an Obsidian update should degrade a feature instead of crashing the plugin.
 
+## Development
+
+Needs Node.js 20 or newer.
+
+```bash
+npm install
+npm run dev        # rebuild main.js on save
+npm run build      # type-check and build a production main.js
+npm run check      # type-check and lint (eslint-plugin-obsidianmd)
+```
+
+To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/obsidian-multi-window/` and reload the plugin.
+
+| File | What it does |
+| --- | --- |
+| `src/main.ts` | Plugin entry: commands, menus, wiring |
+| `src/windowManager.ts` | Opens pop-outs and builds their sidebar columns |
+| `src/windowChrome.ts`, `src/windowIndicator.ts` | Ribbon, status bar, sidebar toggles, window number |
+| `src/folderScope.ts` | One folder per window, the folder bar and lock |
+| `src/windowContext.ts` | Outline, backlinks and similar views follow their own window |
+| `src/persistence.ts` | Restores each window's folder and sidebars after a restart |
+| `src/internals.ts` | Every use of undocumented Obsidian internals, with runtime checks |
+
+CI runs lint and build on every push to `main` and every pull request.
+
+### Releasing
+
+1. Move the changes under a new version heading in `CHANGELOG.md`.
+2. Run `npm version 0.3.0 --no-git-tag-version`. This also updates `manifest.json` and `versions.json`. Commit.
+3. Run `git tag 0.3.0 && git push origin 0.3.0` (no `v` prefix).
+
+The release workflow checks that the tag matches `manifest.json`, builds, and publishes a GitHub release with `main.js`, `manifest.json`, `styles.css` and that version's changelog notes.
+
 ## License
 
 [MPL-2.0](LICENSE). You can use, study, change and share this plugin. If you distribute a modified version of its files, those files must stay open source under the same license.
