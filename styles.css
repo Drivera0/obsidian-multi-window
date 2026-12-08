@@ -182,3 +182,49 @@ body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-actions {
 	font-weight: var(--font-semibold);
 	cursor: default;
 }
+
+/* Folder bar: the window's folder, at the top of its file explorer. */
+.mw-scope-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin: 0 var(--size-4-2) var(--size-4-1);
+	padding: var(--size-2-2) var(--size-2-2) var(--size-2-2) var(--size-4-2);
+	border-radius: var(--radius-s);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	flex: 0 0 auto;
+}
+
+.mw-scope-bar-icon {
+	display: flex;
+	color: var(--text-muted);
+	--icon-size: var(--icon-s);
+	--icon-stroke: var(--icon-s-stroke-width);
+}
+
+.mw-scope-bar.is-locked .mw-scope-bar-icon {
+	color: var(--text-accent);
+}
+
+.mw-scope-bar-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-weight: var(--font-semibold);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mw-scope-bar-actions {
+	display: flex;
+	flex: 0 0 auto;
+	gap: 1px;
+}
+
+.mw-scope-bar-actions .clickable-icon {
+	padding: var(--size-2-1);
+	--icon-size: var(--icon-xs);
+	--icon-stroke: var(--icon-xs-stroke-width);
+}
