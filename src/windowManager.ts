@@ -359,9 +359,14 @@ export class WindowManager {
 
 	private refreshDecorations(): void {
 		const explorers = this.getManagedWindows()
-			.flatMap((m) => (m.left ? this.leavesIn(m.left) : []))
+			.flatMap((m) => this.explorerLeaves(m))
 			.filter((l) => l.view?.getViewType() === "file-explorer");
 		if (explorers.length) reapplyIconize(this.app, explorers);
+	}
+
+	/** File explorer leaves (core or fallback) in a window's left sidebar. */
+	explorerLeaves(m: ManagedWindow): WorkspaceLeaf[] {
+		return m.left ? this.leavesIn(m.left).filter((l) => EXPLORER_TYPES.has(l.view?.getViewType())) : [];
 	}
 
 	// ---- collapse / expand ----------------------------------------------------------

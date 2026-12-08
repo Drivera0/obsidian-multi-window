@@ -15,7 +15,7 @@
  * ============================================================================
  */
 
-import type { App, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
+import type { App, TAbstractFile, TFolder, Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -246,6 +246,131 @@ export function setMenuParent(menu: unknown, el: HTMLElement): void {
 	const m = menu as any;
 	if (typeof m?.setParentElement === "function") m.setParentElement(el);
 	else warnOnce("Menu.setParentElement");
+}
+
+// ---- file explorer scoping ------------------------------------------------------
+
+interface ScopePatch {
+	folder: TFolder | null;
+	undo: () => void;
+}
+
+const scopePatches = new WeakMap<object, ScopePatch>();
+
+/** Is `file` the folder `scope` or inside it? */
+function isInside(file: TAbstractFile | null | undefined, scope: TFolder): boolean {
+	for (let f: TAbstractFile | null | undefined = file; f; f = f.parent) if (f === scope) return true;
+	return false;
+}
+
+/**
+ * Show only `folder` in a core file explorer view, as if it were the vault
+ * root, or the whole vault again when `folder` is null. Returns false if the
+ * explorer's internals are not what we expect (then nothing is changed).
+ *
+ * The core explorer fills its top level from `getSortedFolderItems(root)`;
+ * we hand it the scoped folder instead, so Obsidian's own tree code keeps
+ * doing everything else (expand, rename, drag, search, sort). Three more
+ * places use the vault root directly and are pointed at the folder too:
+ * - New note / New folder (header buttons and the empty-space menu) create
+ *   inside the folder (`createAbstractFile`).
+ * - Dropping files on the empty space under the tree moves them into the
+ *   folder instead of the vault root.
+ */
+export function scopeFileExplorer(view: unknown, folder: TFolder | null): boolean {
+	const v = view as any;
+	try {
+		if (
+			typeof v?.getSortedFolderItems !== "function" ||
+			typeof v.createAbstractFile !== "function" ||
+			typeof v.sort !== "function" ||
+			!v.navFileContainerEl ||
+			!v.fileItems
+		) {
+			warnOnce("FileExplorerView.getSortedFolderItems / createAbstractFile / sort");
+			return false;
+		}
+		let patch = scopePatches.get(v);
+		if ((patch?.folder ?? null) === folder) return true; // unchanged: skip the re-sort
+		if (!patch) patch = patchExplorer(v);
+		patch.folder = folder;
+		if (!folder) {
+			patch.undo();
+			scopePatches.delete(v);
+		}
+		(v.navFileContainerEl as HTMLElement).toggleClass("mw-scoped", !!folder);
+		if (v.ready) v.sort();
+		return true;
+	} catch (err) {
+		warnOnce("file explorer scope", err);
+		return false;
+	}
+}
+
+function patchExplorer(v: any): ScopePatch {
+	const patch: ScopePatch = { folder: null, undo: () => undefined };
+	const undos: (() => void)[] = [];
+
+	const wrap = (name: string, make: (original: any) => any) => {
+		const hadOwn = Object.prototype.hasOwnProperty.call(v, name);
+		const original = v[name];
+		const wrapped = make(original);
+		v[name] = wrapped;
+		undos.push(() => {
+			if (v[name] !== wrapped) return; // someone wrapped us: leave theirs alone
+			if (hadOwn) v[name] = original;
+			else delete v[name];
+		});
+	};
+
+	wrap("getSortedFolderItems", (original) =>
+		function (this: unknown, folder: TFolder) {
+			return original.call(this, patch.folder && folder?.isRoot?.() ? patch.folder : folder);
+		},
+	);
+	wrap("createAbstractFile", (original) =>
+		function (this: unknown, type: string, parent: TFolder | null, ...rest: unknown[]) {
+			const scope = patch.folder;
+			const target = scope && !isInside(parent, scope) ? scope : parent;
+			return original.call(this, type, target, ...rest);
+		},
+	);
+
+	// Drops on the empty space under the tree are handled by a listener on the
+	// container that moves files to the vault root. Run first (capture), and
+	// hand those drops to the scoped folder's own drop handler instead.
+	const containerEl = v.navFileContainerEl as HTMLElement;
+	const forward = (evt: DragEvent) => {
+		const scope = patch.folder;
+		if (!scope) return;
+		const target = evt.target as HTMLElement | null;
+		if (target && target !== containerEl && target.closest(".tree-item.nav-folder")) return; // a folder takes it
+		const folderEl: HTMLElement | undefined = v.fileItems[scope.path]?.el;
+		if (!folderEl) return;
+		const Ctor = (containerEl.win as any).DragEvent as typeof DragEvent;
+		const copy = new Ctor(evt.type, {
+			dataTransfer: evt.dataTransfer,
+			bubbles: false,
+			cancelable: true,
+			clientX: evt.clientX,
+			clientY: evt.clientY,
+			ctrlKey: evt.ctrlKey,
+			shiftKey: evt.shiftKey,
+			altKey: evt.altKey,
+			metaKey: evt.metaKey,
+		});
+		folderEl.dispatchEvent(copy);
+		if (copy.defaultPrevented) evt.preventDefault();
+		evt.stopImmediatePropagation();
+	};
+	for (const type of ["dragenter", "dragover", "drop"] as const) {
+		containerEl.addEventListener(type, forward, true);
+		undos.push(() => containerEl.removeEventListener(type, forward, true));
+	}
+
+	patch.undo = () => undos.forEach((u) => u());
+	scopePatches.set(v, patch);
+	return patch;
 }
 
 // ---- other plugins ------------------------------------------------------------

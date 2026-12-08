@@ -1,5 +1,6 @@
-import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
+import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { beforeGetLeaf } from "./internals";
 import { WindowChrome } from "./windowChrome";
 import { WindowIndicator } from "./windowIndicator";
@@ -8,6 +9,7 @@ import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
 export default class MultiWindowPlugin extends Plugin {
 	manager!: WindowManager;
+	scope!: FolderScope;
 
 	async onload(): Promise<void> {
 		this.manager = new WindowManager(this.app);
@@ -19,6 +21,11 @@ export default class MultiWindowPlugin extends Plugin {
 			id: "open-new-window",
 			name: "Open new window",
 			callback: () => void this.openNewWindow(),
+		});
+		this.addCommand({
+			id: "open-folder-in-new-window",
+			name: "Open folder in new window",
+			callback: () => new FolderSuggestModal(this.app, (folder) => void this.openFolderWindow(folder)).open(),
 		});
 		this.addSidebarCommand("left");
 		this.addSidebarCommand("right");
@@ -48,8 +55,34 @@ export default class MultiWindowPlugin extends Plugin {
 			this.manager.scheduleDecorationRefresh();
 		});
 
+		this.scope = this.addChild(new FolderScope(this.app, this.manager));
+		this.addScopeCommands();
+		this.registerEvent(
+			this.app.workspace.on("file-menu", (menu, file) => {
+				if (!(file instanceof TFolder) || file.isRoot()) return;
+				menu.addItem((item) =>
+					item
+						.setSection("open")
+						.setTitle("Open in new window")
+						.setIcon("app-window")
+						.onClick(() => void this.openFolderWindow(file)),
+				);
+				// In one of our windows, unless its folder is locked: show only this folder here.
+				const m = this.manager.managedFor(activeWindow);
+				const current = m ? this.scope.get(m.win) : null;
+				if (!m || current?.locked || current?.folder === file) return;
+				menu.addItem((item) =>
+					item
+						.setSection("open")
+						.setTitle("Show only this folder in this window")
+						.setIcon("folder-search")
+						.onClick(() => this.scope.set(m.win, file)),
+				);
+			}),
+		);
+
 		const chrome = new WindowChrome(this.app, this.manager);
-		this.addChild(new WindowIndicator(this.app, this.manager, chrome));
+		this.addChild(new WindowIndicator(this.app, this.manager, chrome, (win) => this.scope.label(win)));
 		this.addChild(chrome);
 	}
 
@@ -68,6 +101,44 @@ export default class MultiWindowPlugin extends Plugin {
 				return true;
 			},
 		});
+	}
+
+	/** Commands that act on the folder of the window they are run in. */
+	private addScopeCommands(): void {
+		const inWindow = (run: (win: Window) => void, when: (win: Window) => boolean) => (checking: boolean) => {
+			const m = this.manager.managedFor(activeWindow);
+			if (!m || !when(m.win)) return false;
+			if (!checking) run(m.win);
+			return true;
+		};
+		const unlocked = (win: Window) => !this.scope.get(win)?.locked;
+		const scoped = (win: Window) => !!this.scope.get(win);
+		this.addCommand({
+			id: "choose-window-folder",
+			name: "Show only one folder in this window",
+			checkCallback: inWindow((win) => this.scope.pick(win), unlocked),
+		});
+		this.addCommand({
+			id: "show-whole-vault",
+			name: "Show the whole vault in this window",
+			checkCallback: inWindow((win) => this.scope.set(win, null), (win) => scoped(win) && unlocked(win)),
+		});
+		this.addCommand({
+			id: "toggle-folder-lock",
+			name: "Lock or unlock this window's folder",
+			checkCallback: inWindow((win) => this.scope.setLocked(win, !this.scope.get(win)?.locked), scoped),
+		});
+	}
+
+	/** Open a new window that shows only `folder`, locked so it can't change by accident. */
+	async openFolderWindow(folder: TFolder): Promise<void> {
+		try {
+			const m = await this.manager.openWindow();
+			if (m) this.scope.set(m.win, folder, true);
+		} catch (err) {
+			console.error("[multi-window] could not open window", err);
+			new Notice("Multi Window: could not open a new window. See the developer console for details.");
+		}
 	}
 
 	async openNewWindow(): Promise<void> {
