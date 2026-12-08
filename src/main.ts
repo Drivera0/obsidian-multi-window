@@ -1,6 +1,7 @@
 import { Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
 import { beforeGetLeaf } from "./internals";
+import { WindowChrome } from "./windowChrome";
 import { Side, WindowManager } from "./windowManager";
 import { leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
@@ -38,6 +39,8 @@ export default class MultiWindowPlugin extends Plugin {
 
 		this.app.workspace.onLayoutReady(() => void this.manager.upgradeLegacyTrees());
 
+		const chrome = new WindowChrome(this.app, this.manager);
+		this.addChild(chrome);
 	}
 
 	onunload(): void {
