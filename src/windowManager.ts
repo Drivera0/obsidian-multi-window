@@ -6,7 +6,6 @@ import {
 	WorkspaceLeaf,
 	WorkspaceParent,
 	WorkspaceSidedock,
-	WorkspaceSplit,
 } from "obsidian";
 import {
 	createTabNextTo,
@@ -18,6 +17,7 @@ import {
 	selectTab,
 	setItemSize,
 } from "./internals";
+import { SIDEBAR_TOGGLE_EVENT } from "./events";
 import { isEditorLeaf, isLeafAttached, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
 
 export type Side = "left" | "right";
@@ -45,7 +45,7 @@ const SIZE = { side: 18, editor: 64 };
 
 /** Is `item` the same as, or nested inside, `ancestor`? Public `parent` links only. */
 function isWithin(item: WorkspaceItem | null, ancestor: WorkspaceItem): boolean {
-	for (let p: WorkspaceItem | null = item; p; p = (p.parent as WorkspaceItem | null) ?? null) {
+	for (let p: WorkspaceItem | null = item; p; p = p.parent ?? null) {
 		if (p === ancestor) return true;
 	}
 	return false;
@@ -87,7 +87,7 @@ export class WindowManager {
 	}
 
 	private describe(container: WorkspaceContainer): ManagedWindow | null {
-		const children = getChildren(container as unknown as WorkspaceParent);
+		const children = getChildren(container);
 		const first = children[0];
 		if (!this.isSidebarColumn(first)) return null;
 		if (!this.leavesIn(first).some((l) => EXPLORER_TYPES.has(l.view.getViewType()))) return null;
@@ -159,9 +159,9 @@ export class WindowManager {
 		const candidates = this.leavesIn(m.container).filter((l) => isEditorLeaf(l) && !this.isInSidebar(l, m));
 		if (candidates.length) return candidates[0];
 
-		const children = getChildren(m.container as unknown as WorkspaceParent);
+		const children = getChildren(m.container);
 		const index = m.left ? children.indexOf(m.left) + 1 : 0;
-		const leaf = this.app.workspace.createLeafInParent(m.container as unknown as WorkspaceSplit, Math.max(index, 0));
+		const leaf = this.app.workspace.createLeafInParent(m.container, Math.max(index, 0));
 		setItemSize(this.columnOf(leaf), SIZE.editor);
 		return leaf;
 	}
@@ -234,8 +234,8 @@ export class WindowManager {
 	private columnOf(leaf: WorkspaceLeaf): WorkspaceItem {
 		const container = leaf.getContainer() as unknown as WorkspaceItem;
 		let item: WorkspaceItem = leaf.parent;
-		while (item.parent && (item.parent as unknown as WorkspaceItem) !== container) {
-			item = item.parent as unknown as WorkspaceItem;
+		while (item.parent && item.parent !== container) {
+			item = item.parent;
 		}
 		return item;
 	}
@@ -321,7 +321,7 @@ export class WindowManager {
 	private applyWidths(m: ManagedWindow, total: number): void {
 		if (!total) return;
 		const sidebars = this.sidebarsOf(m);
-		const children = getChildren(m.container as unknown as WorkspaceParent);
+		const children = getChildren(m.container);
 		const shown = (c: WorkspaceItem) => !getItemEl(c)?.hasClass(COLLAPSED_CLASS);
 		const sidebarWidth = (c: WorkspaceItem) => this.sidebarPx.get(c) ?? getItemEl(c)?.offsetWidth ?? 0;
 		const fixed = sidebars.filter(shown).reduce((sum, c) => sum + sidebarWidth(c), 0);
@@ -398,7 +398,7 @@ export class WindowManager {
 		el.toggleClass(COLLAPSED_CLASS, collapsed);
 		if (!collapsed) this.restoreWidth(m, col, side);
 		for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
-		this.app.workspace.trigger("multi-window:sidebar-toggle", m.win);
+		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
 
 	/**
@@ -429,7 +429,7 @@ export class WindowManager {
 		// No column on this side yet (e.g. a phase 1 window): build one.
 		const built = await this.buildColumn(side, this.getEditorLeaf(m));
 		if (built) setItemSize(built, SIZE.side);
-		this.app.workspace.trigger("multi-window:sidebar-toggle", m.win);
+		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
 	}
 
 	/** Show every collapsed column again (used on unload). */

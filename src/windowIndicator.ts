@@ -1,5 +1,5 @@
 import { App, Component, setTooltip } from "obsidian";
-import { SCOPE_CHANGE_EVENT } from "./folderScope";
+import { SCOPE_CHANGE_EVENT } from "./events";
 import type { WindowChrome } from "./windowChrome";
 import type { WindowManager } from "./windowManager";
 
@@ -40,8 +40,7 @@ export class WindowIndicator extends Component {
 		workspace.onLayoutReady(() => this.update());
 		this.registerEvent(workspace.on("layout-change", () => this.update()));
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.forget(win)));
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		this.registerEvent((workspace as any).on(SCOPE_CHANGE_EVENT, (win: Window) => this.applyTitle(win)));
+		this.registerEvent(workspace.on(SCOPE_CHANGE_EVENT, (win) => this.applyTitle(win)));
 	}
 
 	onunload(): void {

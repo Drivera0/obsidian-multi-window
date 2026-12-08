@@ -1,5 +1,6 @@
 import { App, Component, debounce, Plugin, TFolder } from "obsidian";
-import { SCOPE_CHANGE_EVENT, FolderScope } from "./folderScope";
+import { SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
+import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals";
 import type { ManagedWindow, Side, WindowManager } from "./windowManager";
 
@@ -61,10 +62,8 @@ export class Persistence extends Component {
 			this.snapshot();
 		};
 		this.registerEvent(workspace.on("layout-change", changed));
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const ws = workspace as any;
-		this.registerEvent(ws.on(SCOPE_CHANGE_EVENT, changed));
-		this.registerEvent(ws.on("multi-window:sidebar-toggle", changed));
+		this.registerEvent(workspace.on(SCOPE_CHANGE_EVENT, changed));
+		this.registerEvent(workspace.on(SIDEBAR_TOGGLE_EVENT, changed));
 	}
 
 	onunload(): void {
