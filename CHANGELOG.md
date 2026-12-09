@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-09
+
 ### Fixed
 
 - 0.6.1 was taken off the community directory because the sidebar slide cleared its styles in code in a way Obsidian's review does not allow. It now clears them the allowed way; nothing changes for you.
@@ -200,7 +202,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.2...HEAD
+[0.6.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.1...0.6.2
 [0.6.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.0...0.5.1
