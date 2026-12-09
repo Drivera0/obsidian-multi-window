@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-multi-window",
-	"version": "0.6.2",
+	"version": "0.6.3",
 	"description": "Open multiple full windows of the same Obsidian vault, each with its own sidebars and folder-scoped file explorer.",
 	"main": "main.js",
 	"scripts": {
