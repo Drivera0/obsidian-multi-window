@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Works with the Folder Focus Mode plugin: each window now has its own focused folder. Focusing a folder in one window no longer changes the main window's file explorer, and new windows get the focus button too.
+
 ## [0.6.2] - 2026-12-09
 
 ### Fixed

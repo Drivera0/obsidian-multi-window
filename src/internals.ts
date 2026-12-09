@@ -627,6 +627,130 @@ function applyIconizeRules(iconize: Partial<IconizeInternals>, explorerLeaves: W
 	}
 }
 
+// ---- Folder Focus Mode ------------------------------------------------------------
+
+/** Id of the Folder Focus Mode plugin (by Grochowski). */
+export const FOLDER_FOCUS_ID = "obsidian-folder-focus-mode";
+
+/**
+ * What Folder Focus Mode 0.9.x keeps on its plugin instance. It has one focus
+ * for the whole app and applies it to every file explorer in every window.
+ */
+const FOLDER_FOCUS_METHODS = [
+	"hideTreeElements",
+	"showAllTreeElements",
+	"resetClasses",
+	"getFileExplorers",
+	"initialiseFocusButton",
+	"initialiseUpButton",
+	"addFocusFolderButton",
+] as const;
+
+export type FolderFocusMethod = (typeof FOLDER_FOCUS_METHODS)[number];
+
+/** The loaded Folder Focus Mode plugin instance, or null if it is not enabled. */
+export function getFolderFocusPlugin(app: App): object | null {
+	try {
+		return internal<object>(internal<AppInternals>(app)?.plugins?.getPlugin?.(FOLDER_FOCUS_ID));
+	} catch (err) {
+		warnOnce("app.plugins.getPlugin", err);
+		return null;
+	}
+}
+
+/** How Folder Focus Mode's state and methods are redirected per window. */
+export interface FolderFocusHooks {
+	/** Its focus state ("focusModeEnabled" / "focusModePath") now reads and writes these. */
+	getEnabled: () => boolean;
+	setEnabled: (v: boolean) => void;
+	getPath: () => string | null;
+	setPath: (v: string | null) => void;
+	/** Wraps each of its methods: `call` runs the original. */
+	around: (name: FolderFocusMethod, call: (...args: unknown[]) => unknown, args: unknown[]) => unknown;
+}
+
+export interface FocusState {
+	enabled: boolean;
+	path: string | null;
+}
+
+/**
+ * Point Folder Focus Mode's focus state at `hooks` and wrap its methods, so
+ * each window can have its own focus. Returns an uninstaller, or null if the
+ * plugin is not the shape we expect (then it is left untouched). The
+ * uninstaller gives the plugin back plain fields holding `final`.
+ */
+export function patchFolderFocus(plugin: object, hooks: FolderFocusHooks): ((final: FocusState) => void) | null {
+	try {
+		const p = plugin as Record<string, unknown>;
+		if (typeof p.app !== "object" || p.app === null) return warnFocus();
+		for (const name of FOLDER_FOCUS_METHODS) if (typeof p[name] !== "function") return warnFocus();
+		for (const key of ["focusModeEnabled", "focusModePath", "app"]) {
+			const d = Object.getOwnPropertyDescriptor(p, key);
+			if (d && (!d.configurable || !("value" in d))) return warnFocus();
+		}
+
+		Object.defineProperty(p, "focusModeEnabled", {
+			configurable: true,
+			enumerable: true,
+			get: hooks.getEnabled,
+			set: (v: unknown) => hooks.setEnabled(!!v),
+		});
+		Object.defineProperty(p, "focusModePath", {
+			configurable: true,
+			enumerable: true,
+			get: hooks.getPath,
+			set: (v: unknown) => hooks.setPath(typeof v === "string" ? v : null),
+		});
+		const wrapped = new Map<FolderFocusMethod, unknown>();
+		for (const name of FOLDER_FOCUS_METHODS) {
+			const original = p[name] as (...args: unknown[]) => unknown;
+			const fn = (...args: unknown[]) => hooks.around(name, (...a: unknown[]) => original.apply(p, a), args);
+			wrapped.set(name, fn);
+			p[name] = fn;
+		}
+		return (final) => {
+			// Our wrappers are own properties over its prototype's methods: deleting them restores those.
+			for (const [name, fn] of wrapped) if (p[name] === fn) delete p[name];
+			Object.defineProperty(p, "focusModeEnabled", { configurable: true, enumerable: true, writable: true, value: final.enabled });
+			Object.defineProperty(p, "focusModePath", { configurable: true, enumerable: true, writable: true, value: final.path });
+		};
+	} catch (err) {
+		warnOnce("Folder Focus Mode", err);
+		return null;
+	}
+}
+
+function warnFocus(): null {
+	warnOnce("Folder Focus Mode (unexpected version)");
+	return null;
+}
+
+/**
+ * Run `fn` while the plugin's `app.workspace.getLeavesOfType("file-explorer")`
+ * returns only the explorers `keep` accepts. Folder Focus Mode looks up
+ * explorers that way in its show and hide passes; the swap lasts only for
+ * this synchronous call.
+ */
+export function withExplorersOf<T>(plugin: object, keep: (leaf: WorkspaceLeaf) => boolean, fn: () => T): T {
+	const p = plugin as { app?: App };
+	const real = p.app;
+	if (!real?.workspace) return fn();
+	const workspace = Object.create(real.workspace) as Workspace;
+	workspace.getLeavesOfType = (type: string) => {
+		const leaves = real.workspace.getLeavesOfType(type);
+		return type === "file-explorer" ? leaves.filter(keep) : leaves;
+	};
+	const app = Object.create(real) as App;
+	app.workspace = workspace;
+	p.app = app;
+	try {
+		return fn();
+	} finally {
+		p.app = real;
+	}
+}
+
 // ---- method wrapping ----------------------------------------------------------
 
 type GetLeaf = (this: unknown, ...args: unknown[]) => WorkspaceLeaf;

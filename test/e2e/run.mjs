@@ -45,6 +45,7 @@ const PLAN = [
 	"groupsPersistVerify",
 	"foldsForgotten",
 	"bugFixes",
+	"folderFocus",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */
@@ -80,6 +81,9 @@ function makeVault(root) {
 	mkdirSync(pluginDir, { recursive: true });
 	for (const f of ["main.js", "manifest.json", "styles.css"]) cpSync(join(repo, f), join(pluginDir, f));
 	writeFileSync(join(vault, ".obsidian/community-plugins.json"), JSON.stringify([ID]));
+	// A stand-in for Folder Focus Mode, left off: the folderFocus suite turns it on.
+	const stubDir = join(vault, ".obsidian/plugins/obsidian-folder-focus-mode");
+	cpSync(join(repo, "test/e2e/fixtures/folder-focus-stub"), stubDir, { recursive: true });
 
 	// Register the vault in the test profile and open it on start.
 	const userData = join(root, "userdata");
