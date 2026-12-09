@@ -9,7 +9,7 @@
 // Errors make the script exit with 1. Warnings are printed and do not fail it.
 
 import { execSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +25,7 @@ const SECTIONS = {
 	network: { title: "Network requests", what: "fetch, requestUrl, XMLHttpRequest, WebSocket, URLs, Node network modules" },
 	behavior: { title: "Behavior", what: "Electron IPC, clipboard, vault enumeration and writes, eval, innerHTML, Node fs / child_process" },
 	css: { title: "CSS lint", what: "!important, :has()" },
+	source: { title: "Source code", what: "styles written out in code" },
 	obfuscation: { title: "Code obfuscation", what: "obfuscated names, runtime string decoding, dev build" },
 	dependencies: { title: "Dependencies", what: "runtime dependencies, npm audit" },
 };
@@ -109,6 +110,23 @@ const important = cssLines(/!important/);
 if (important.length) error(`styles.css uses !important (lines ${important.join(", ")}): use a more specific selector`);
 const has = cssLines(/:has\(/);
 if (has.length) error(`styles.css uses :has() (lines ${has.join(", ")}): it slows down the whole app`);
+
+// ---------------------------------------------------------------- source
+
+// obsidianmd/no-static-styles-assignment as the directory's review runs it. It is
+// stricter than the published rule: writing a literal to a style, even "" to
+// clear it, is an error (0.6.1 failed on that). Use CSS classes, setCssStyles /
+// setCssProps with computed values, or style.removeProperty() to clear.
+section("source");
+const sourceFiles = readdirSync(join(repo, "src"), { recursive: true }).filter((f) => String(f).endsWith(".ts")).map((f) => join("src", String(f)));
+const STATIC_STYLE = /\.style\.[A-Za-z]+\s*=\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)|\.style\.setProperty\(\s*["'`](?!--)[^"'`]+["'`]\s*,\s*["'`]|\.style\.cssText\s*=|setAttribute\(\s*["']style["']/;
+for (const file of sourceFiles) {
+	read(file)
+		.split("\n")
+		.forEach((line, i) => {
+			if (STATIC_STYLE.test(line)) error(`${file.replaceAll("\\", "/")}:${i + 1} sets a style to a fixed value: use a CSS class, setCssStyles with a computed value, or style.removeProperty()`);
+		});
+}
 
 // ---------------------------------------------------------------- main.js
 

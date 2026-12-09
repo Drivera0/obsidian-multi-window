@@ -521,14 +521,12 @@ export class WindowManager {
 			el.removeEventListener("transitionend", onEnd);
 			this.slides.delete(m.win);
 			el.removeClass(ANIMATING_CLASS);
-			el.style.transition = "";
-			for (const child of content) child.style.minWidth = "";
+			el.style.removeProperty("transition");
+			for (const child of content) child.style.removeProperty("min-width");
 			// Pinned flex was inline-only; put back what was there (Obsidian's size).
 			for (const p of pinned) {
-				p.el.style.flex = "";
-				p.el.style.flexGrow = p.grow;
-				p.el.style.flexShrink = p.shrink;
-				p.el.style.flexBasis = p.basis;
+				p.el.style.removeProperty("flex");
+				p.el.setCssStyles({ flexGrow: p.grow, flexShrink: p.shrink, flexBasis: p.basis });
 			}
 			this.applyWidths(m, this.layoutWidth(m));
 			for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();

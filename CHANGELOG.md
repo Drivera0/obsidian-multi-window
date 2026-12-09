@@ -14,6 +14,14 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Fixed
+
+- 0.6.1 was taken off the community directory because the sidebar slide cleared its styles in code in a way Obsidian's review does not allow. It now clears them the allowed way; nothing changes for you.
+
+### Changed
+
+- Development: `npm run check:release` now also flags styles written out in code, the way the directory's review does.
+
 ## [0.6.1] - 2026-12-08
 
 ### Fixed
