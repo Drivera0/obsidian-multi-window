@@ -1,5 +1,6 @@
 import { Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
+import { FolderFocusCompat } from "./folderFocus";
 import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { beforeGetLeaf } from "./internals";
 import { Persistence } from "./persistence";
@@ -90,6 +91,9 @@ export default class MultiWindowPlugin extends Plugin {
 				);
 			}),
 		);
+
+		// The Folder Focus Mode plugin: a separate focused folder in each window.
+		this.addChild(new FolderFocusCompat(this.app));
 
 		// Outline, backlinks... follow the note active in their own window.
 		this.addChild(new WindowContext(this.app, this.manager));

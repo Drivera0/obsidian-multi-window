@@ -563,3 +563,64 @@ export async function bugFixes() {
 	check("with its note", c ? shownNotes(c) : null, ["Alpha/Alpha note.md"]);
 	await closeWindows();
 }
+
+/** With Folder Focus Mode on, each window has its own focused folder. */
+export async function folderFocus() {
+	await closeWindows();
+	const FOCUS = "obsidian-folder-focus-mode";
+	await app.plugins.enablePlugin(FOCUS);
+	const focus = await until(() => app.plugins.plugins[FOCUS]);
+	await wait(500);
+	/** Top-level items of an explorer that the focus plugin hid. */
+	const hidden = (leaf) => Object.entries(leaf.view.fileItems).filter(([k, i]) => !k.includes("/") && i.el.classList.contains("hidden-tree-element")).map(([k]) => k).sort();
+	const button = (leaf) => leaf.view.containerEl.querySelector(".focus-folder-button")?.getAttribute("aria-label") ?? null;
+
+	const m = await mw.manager.openWindow();
+	await wait(1500);
+	const exp = () => mw.manager.explorerLeaves(mw.manager.managedFor(m.win))[0];
+	check("a new window's explorer gets the focus button", button(exp()), "Focus on this file folder");
+
+	setActive(m.win);
+	focus.hideTreeElements("Alpha");
+	check("focusing in a window hides other folders there", hidden(exp()), ["Beta", "Root note.md"]);
+	check("and leaves the main window alone", hidden(mainExplorer()), []);
+	check("the window shows as focused", [focus.focusModeEnabled, focus.focusModePath], [true, "Alpha"]);
+	check("its button says unfocus", button(exp()), "Unfocus folder");
+	check("the main window's button does not", button(mainExplorer()), "Focus on this file folder");
+	setActive(window);
+	check("the main window is not focused", [focus.focusModeEnabled, focus.focusModePath], [false, null]);
+
+	focus.hideTreeElements("Beta");
+	check("the main window can focus another folder", hidden(mainExplorer()), ["Alpha", "Root note.md"]);
+	check("and the window keeps its own", hidden(exp()), ["Beta", "Root note.md"]);
+
+	setActive(m.win);
+	focus.showAllTreeElements();
+	check("unfocusing a window shows everything there", hidden(exp()), []);
+	check("and the main window stays focused", hidden(mainExplorer()), ["Alpha", "Root note.md"]);
+
+	// Opening a note outside the focus moves only that window's focus.
+	setActive(window);
+	app.workspace.trigger("file-open", folder("Alpha/Alpha note.md"));
+	check("a note opened in the main window moves its focus", hidden(mainExplorer()), ["Beta", "Root note.md"]);
+	check("and not the other window's", hidden(exp()), []);
+
+	// A window opened while the main window is focused starts unfocused.
+	const n = await mw.manager.openWindow();
+	await wait(1500);
+	const exp2 = mw.manager.explorerLeaves(mw.manager.managedFor(n.win))[0];
+	check("a second window starts unfocused", hidden(exp2), []);
+	check("with one up-link handler per explorer", (() => {
+		const before = focus.upClicks;
+		exp2.view.containerEl.click();
+		return focus.upClicks - before;
+	})(), 1);
+
+	setActive(window);
+	focus.showAllTreeElements();
+	await app.plugins.disablePlugin(FOCUS);
+	app.workspace.trigger("layout-change");
+	await wait(300);
+	check("turning it off gives it plain fields back", typeof Object.getOwnPropertyDescriptor(focus, "focusModeEnabled")?.value, "boolean");
+	await closeWindows();
+}
