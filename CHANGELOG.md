@@ -14,7 +14,9 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
-### Added
+## [0.6.3] - 2026-12-09
+
+### Fixed
 
 - Works with the Folder Focus Mode plugin: each window now has its own focused folder. Focusing a folder in one window no longer changes the main window's file explorer, and new windows get the focus button too.
 
@@ -206,7 +208,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.2...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.3...HEAD
+[0.6.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.2...0.6.3
 [0.6.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.1...0.6.2
 [0.6.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.5.1...0.6.0
