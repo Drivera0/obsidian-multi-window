@@ -46,6 +46,7 @@ const PLAN = [
 	"foldsForgotten",
 	"bugFixes",
 	"folderFocus",
+	"smartPlugins",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */
@@ -84,6 +85,7 @@ function makeVault(root) {
 	// A stand-in for Folder Focus Mode, left off: the folderFocus suite turns it on.
 	const stubDir = join(vault, ".obsidian/plugins/obsidian-folder-focus-mode");
 	cpSync(join(repo, "test/e2e/fixtures/folder-focus-stub"), stubDir, { recursive: true });
+	cpSync(join(repo, "test/e2e/fixtures/smart-connections-stub"), join(vault, ".obsidian/plugins/smart-connections"), { recursive: true });
 
 	// Register the vault in the test profile and open it on start.
 	const userData = join(root, "userdata");

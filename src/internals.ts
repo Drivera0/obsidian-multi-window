@@ -648,14 +648,19 @@ const FOLDER_FOCUS_METHODS = [
 
 export type FolderFocusMethod = (typeof FOLDER_FOCUS_METHODS)[number];
 
-/** The loaded Folder Focus Mode plugin instance, or null if it is not enabled. */
-export function getFolderFocusPlugin(app: App): object | null {
+/** The loaded instance of community plugin `id`, or null if it is not enabled. */
+export function getCommunityPlugin(app: App, id: string): object | null {
 	try {
-		return internal<object>(internal<AppInternals>(app)?.plugins?.getPlugin?.(FOLDER_FOCUS_ID));
+		return internal<object>(internal<AppInternals>(app)?.plugins?.getPlugin?.(id));
 	} catch (err) {
 		warnOnce("app.plugins.getPlugin", err);
 		return null;
 	}
+}
+
+/** The loaded Folder Focus Mode plugin instance, or null if it is not enabled. */
+export function getFolderFocusPlugin(app: App): object | null {
+	return getCommunityPlugin(app, FOLDER_FOCUS_ID);
 }
 
 /** How Folder Focus Mode's state and methods are redirected per window. */
@@ -751,33 +756,196 @@ export function withExplorersOf<T>(plugin: object, keep: (leaf: WorkspaceLeaf) =
 	}
 }
 
-// ---- method wrapping ----------------------------------------------------------
+// ---- Smart Connections / Smart Lookup ---------------------------------------------
 
-type GetLeaf = (this: unknown, ...args: unknown[]) => WorkspaceLeaf;
+/** Plugins by Brian Petro built on the same "Smart" view classes. */
+export const SMART_PLUGIN_IDS = ["smart-connections", "smart-lookup"] as const;
 
 /**
- * Run `before(args)` every time `workspace.getLeaf(...)` is called. Returns an
- * uninstaller. `getLeaf` itself is public; replacing it on the instance is the
- * internal part. If another plugin wraps it later, we only unwrap our layer.
+ * A view class of the Smart plugins (their SmartItemView). Its static
+ * `get_leaf` returns the first leaf of its type in ANY window, and its static
+ * `open` reuses that leaf or makes one with `workspace.getRightLeaf`, which is
+ * always the main window's sidebar.
  */
-export function beforeGetLeaf(workspace: Workspace, before: (args: unknown[]) => void): () => void {
-	const ws = workspace as unknown as { getLeaf: GetLeaf };
-	const original = ws.getLeaf;
+export interface SmartViewClass {
+	view_type: string;
+	get_leaf: (workspace: Workspace) => WorkspaceLeaf | undefined;
+	open: (workspace: Workspace, ...args: unknown[]) => unknown;
+	prototype: object;
+}
+
+export interface SmartViewHooks {
+	/** Which of this view type's leaves to use, or undefined to open a new one. */
+	pick: (leaves: WorkspaceLeaf[]) => WorkspaceLeaf | undefined;
+	/** Is the focused window one with its own sidebars (so new views go there)? */
+	ownSidebars: () => boolean;
+	/** A new leaf in the focused window's sidebar on `side` (null: use the main window's). */
+	newLeaf: (side: "left" | "right") => WorkspaceLeaf | null;
+	/** Called with a leaf `open` is about to show again. */
+	reuse: (leaf: WorkspaceLeaf) => void;
+}
+
+function isSmartViewClass(x: unknown): x is SmartViewClass {
+	const c = internal<SmartViewClass>(x);
+	return typeof x === "function" && typeof c?.view_type === "string" && typeof c.get_leaf === "function" && typeof c.open === "function";
+}
+
+/** The view classes a Smart plugin registers (its `item_views` getter). */
+export function smartViewClasses(plugin: object): SmartViewClass[] {
+	try {
+		const views = internal<{ item_views: unknown }>(plugin)?.item_views;
+		if (!views || typeof views !== "object") {
+			warnOnce("Smart plugin item_views");
+			return [];
+		}
+		return Object.values(views).filter(isSmartViewClass);
+	} catch (err) {
+		warnOnce("Smart plugin item_views", err);
+		return [];
+	}
+}
+
+/**
+ * Make a Smart view class find and open its view in the focused window.
+ * Returns an uninstaller, or null if the class is not the shape we expect.
+ */
+export function patchSmartView(cls: SmartViewClass, hooks: SmartViewHooks): (() => void) | null {
+	try {
+		const c = cls as unknown as Record<string, unknown>;
+		const openOriginal = cls.open;
+		const undo: Array<() => void> = [];
+		const getLeaf = function (this: SmartViewClass, workspace: Workspace) {
+			return hooks.pick(workspace.getLeavesOfType(this.view_type));
+		};
+		const open = function (this: SmartViewClass, workspace: Workspace, ...args: unknown[]) {
+			if (!hooks.ownSidebars()) return openOriginal.call(this, workspace, ...args);
+			const existing = this.get_leaf(workspace);
+			if (existing) hooks.reuse(existing);
+			// The same workspace, except that new sidebar leaves go to this
+			// window's sidebars and the main window's sidebars stay as they are.
+			const ws = workspace as unknown as Record<string, unknown>;
+			const view = Object.create(workspace) as Record<string, unknown>;
+			for (const name of ["getLeaf", "revealLeaf", "getLeavesOfType", "setActiveLeaf", "getActiveViewOfType"]) {
+				const fn = ws[name];
+				if (typeof fn === "function") view[name] = (...a: unknown[]) => (fn as (...x: unknown[]) => unknown).apply(workspace, a);
+			}
+			view.getRightLeaf = (split: boolean) => hooks.newLeaf("right") ?? workspace.getRightLeaf(split);
+			view.getLeftLeaf = (split: boolean) => hooks.newLeaf("left") ?? workspace.getLeftLeaf(split);
+			view.rightSplit = { collapsed: false, toggle: () => undefined };
+			view.leftSplit = { collapsed: false, toggle: () => undefined };
+			return openOriginal.call(this, view as unknown as Workspace, ...args);
+		};
+		for (const [name, fn] of [
+			["get_leaf", getLeaf],
+			["open", open],
+		] as const) {
+			undo.push(setOwn(c, name, fn));
+		}
+		return () => undo.forEach((u) => u());
+	} catch (err) {
+		warnOnce("Smart view class", err);
+		return null;
+	}
+}
+
+/** Set `target[name] = value` as an own property; the uninstaller puts back what was there. */
+function setOwn(target: Record<string, unknown>, name: string, value: unknown): () => void {
+	const had = Object.prototype.hasOwnProperty.call(target, name);
+	const before = target[name];
+	target[name] = value;
+	return () => {
+		if (target[name] !== value) return;
+		if (had) target[name] = before;
+		else delete target[name];
+	};
+}
+
+/**
+ * Wrap `target[name]` (a method on an instance or a class prototype):
+ * `wrap(call, self, args)` runs instead, and `call()` runs the original with
+ * the same arguments. Returns an uninstaller, or null if it is not a method.
+ */
+export function wrapMethod(
+	target: object,
+	name: string,
+	wrap: (call: (...args: unknown[]) => unknown, self: unknown, args: unknown[]) => unknown,
+): (() => void) | null {
+	const t = target as Record<string, unknown>;
+	const original = t[name];
 	if (typeof original !== "function") {
-		warnOnce("Workspace.getLeaf");
+		warnOnce(`method ${name}`);
+		return null;
+	}
+	const fn = original as (...args: unknown[]) => unknown;
+	const wrapped = function (this: unknown, ...args: unknown[]) {
+		return wrap((...a: unknown[]) => fn.apply(this, a.length ? a : args), this, args);
+	};
+	return setOwn(t, name, wrapped);
+}
+
+// ---- method wrapping ----------------------------------------------------------
+
+type WorkspaceMethod = (this: unknown, ...args: unknown[]) => unknown;
+
+/**
+ * Run `before(args)` every time `workspace[name](...)` is called. Returns an
+ * uninstaller. The methods are public; replacing them on the instance is the
+ * internal part. If another plugin wraps one later, we only unwrap our layer.
+ */
+export function beforeWorkspaceCall(workspace: Workspace, name: "getLeaf" | "splitActiveLeaf", before: (args: unknown[]) => void): () => void {
+	const ws = workspace as unknown as Record<string, WorkspaceMethod>;
+	const original = ws[name];
+	if (typeof original !== "function") {
+		warnOnce(`Workspace.${name}`);
 		return () => undefined;
 	}
-	const wrapped: GetLeaf = function (this: unknown, ...args: unknown[]) {
+	const wrapped: WorkspaceMethod = function (this: unknown, ...args: unknown[]) {
 		try {
 			before(args);
 		} catch (err) {
-			warnOnce("getLeaf hook", err);
+			warnOnce(`${name} hook`, err);
 		}
 		return original.apply(this, args);
 	};
-	ws.getLeaf = wrapped;
+	ws[name] = wrapped;
 	return () => {
-		if (ws.getLeaf === wrapped) ws.getLeaf = original;
+		if (ws[name] === wrapped) ws[name] = original;
+	};
+}
+
+/** `beforeWorkspaceCall` for `workspace.getLeaf`. */
+export function beforeGetLeaf(workspace: Workspace, before: (args: unknown[]) => void): () => void {
+	return beforeWorkspaceCall(workspace, "getLeaf", before);
+}
+
+/**
+ * Let `instead(args)` answer calls to `workspace[name](...)`: when it returns
+ * a leaf, that is the result; when it returns null, Obsidian's method runs.
+ * Returns an uninstaller.
+ */
+export function insteadOfWorkspaceCall(
+	workspace: Workspace,
+	name: "getMostRecentLeaf" | "splitActiveLeaf",
+	instead: (args: unknown[]) => WorkspaceLeaf | null,
+): () => void {
+	const ws = workspace as unknown as Record<string, WorkspaceMethod>;
+	const original = ws[name];
+	if (typeof original !== "function") {
+		warnOnce(`Workspace.${name}`);
+		return () => undefined;
+	}
+	const wrapped: WorkspaceMethod = function (this: unknown, ...args: unknown[]) {
+		try {
+			const leaf = instead(args);
+			if (leaf) return leaf;
+		} catch (err) {
+			warnOnce(`${name} hook`, err);
+		}
+		return original.apply(this, args);
+	};
+	ws[name] = wrapped;
+	return () => {
+		if (ws[name] === wrapped) ws[name] = original;
 	};
 }
 

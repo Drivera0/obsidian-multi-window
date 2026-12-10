@@ -1,0 +1,9 @@
+{
+	"id": "smart-connections",
+	"name": "Smart Connections (test stand-in)",
+	"version": "4.7.2",
+	"minAppVersion": "1.8.7",
+	"description": "Written for the multi-window tests. Has the same view-class shape as the Smart plugins: one panel found and opened app-wide, every panel following the note focused anywhere.",
+	"author": "multi-window tests",
+	"isDesktopOnly": false
+}

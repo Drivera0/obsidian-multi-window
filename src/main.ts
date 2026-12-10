@@ -2,8 +2,9 @@ import { Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
 import { FolderFocusCompat } from "./folderFocus";
 import { FolderScope, FolderSuggestModal } from "./folderScope";
-import { beforeGetLeaf } from "./internals";
+import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
 import { Persistence } from "./persistence";
+import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
 import { WindowContext } from "./windowContext";
 import { WindowGroups } from "./windowGroups";
@@ -44,13 +45,29 @@ export default class MultiWindowPlugin extends Plugin {
 		// When a sidebar view in one of our windows opens something (the core
 		// file explorer, search results, bookmarks...), point Obsidian at that
 		// window's editor first so the file opens in the SAME window.
+		const useWindowEditor = () => {
+			const active = activeLeaf(this.app);
+			if (!active) return;
+			const m = this.manager.managedFor(active);
+			if (!m || !this.manager.isInSidebar(active, m)) return;
+			this.app.workspace.setActiveLeaf(this.manager.getEditorLeaf(m), { focus: false });
+		};
+		this.register(beforeGetLeaf(this.app.workspace, useWindowEditor));
+		// `getMostRecentLeaf()` and `splitActiveLeaf()` only look in the main
+		// window. Asked from one of our sidebars (a search result, a related
+		// note...), use that window's editor instead.
+		const windowEditor = (): WorkspaceLeaf | null => {
+			const active = activeLeaf(this.app);
+			const m = active ? this.manager.managedFor(active) : null;
+			return active && m && this.manager.isInSidebar(active, m) ? this.manager.getEditorLeaf(m) : null;
+		};
+		this.register(insteadOfWorkspaceCall(this.app.workspace, "getMostRecentLeaf", (args) => (args[0] === undefined ? windowEditor() : null)));
 		this.register(
-			beforeGetLeaf(this.app.workspace, () => {
-				const active = activeLeaf(this.app);
-				if (!active) return;
-				const m = this.manager.managedFor(active);
-				if (!m || !this.manager.isInSidebar(active, m)) return;
-				this.app.workspace.setActiveLeaf(this.manager.getEditorLeaf(m), { focus: false });
+			insteadOfWorkspaceCall(this.app.workspace, "splitActiveLeaf", (args) => {
+				const editor = windowEditor();
+				if (!editor) return null;
+				const direction = args[0] === "horizontal" ? "horizontal" : "vertical";
+				return this.app.workspace.createLeafBySplit(editor, direction);
 			}),
 		);
 
@@ -94,6 +111,9 @@ export default class MultiWindowPlugin extends Plugin {
 
 		// The Folder Focus Mode plugin: a separate focused folder in each window.
 		this.addChild(new FolderFocusCompat(this.app));
+
+		// Smart Connections and Smart Lookup: their panels open and follow notes in their own window.
+		this.addChild(new SmartPluginsCompat(this.app, this.manager));
 
 		// Outline, backlinks... follow the note active in their own window.
 		this.addChild(new WindowContext(this.app, this.manager));
