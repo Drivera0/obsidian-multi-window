@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
 ### Added
 
 - Works with Smart Connections and Smart Lookup: opening either one shows its panel in the window you are in, in that window's sidebar, instead of in the main window. A Smart Connections panel shows the notes related to its own window's note, and Smart Connections no longer closes a panel you put in another window's sidebar.
@@ -216,7 +218,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.3...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.3...0.7.0
 [0.6.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.2...0.6.3
 [0.6.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.1...0.6.2
 [0.6.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.0...0.6.1
