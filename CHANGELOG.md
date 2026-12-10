@@ -14,6 +14,14 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Works with Smart Connections and Smart Lookup: opening either one shows its panel in the window you are in, in that window's sidebar, instead of in the main window. A Smart Connections panel shows the notes related to its own window's note, and Smart Connections no longer closes a panel you put in another window's sidebar.
+
+### Fixed
+
+- A note opened from a panel in another window's sidebar (a search result, a related note, "open to the right") now opens in that window instead of the main window. This helps any plugin that opens notes this way.
+
 ## [0.6.3] - 2026-12-09
 
 ### Fixed

@@ -624,3 +624,79 @@ export async function folderFocus() {
 	check("turning it off gives it plain fields back", typeof Object.getOwnPropertyDescriptor(focus, "focusModeEnabled")?.value, "boolean");
 	await closeWindows();
 }
+
+/** Smart Connections (a stand-in with the same view classes): one panel per window, following its own note. */
+export async function smartPlugins() {
+	await closeWindows();
+	const SC = "smart-connections";
+	const TYPE = "smart-connections-view";
+	await app.plugins.enablePlugin(SC);
+	const sc = await until(() => app.plugins.plugins[SC]);
+	app.workspace.trigger("layout-change");
+	await wait(300);
+	const panels = () => app.workspace.getLeavesOfType(TYPE);
+	const inWin = (w) => panels().filter((l) => l.view.containerEl.win === w);
+
+	// The main window: open a note, then the panel.
+	setActive(window);
+	const mainEditor = app.workspace.getLeaf(false);
+	await mainEditor.openFile(folder("Alpha/Alpha note.md"));
+	app.workspace.setActiveLeaf(mainEditor, { focus: true });
+	await sc.open_connections_view();
+	await wait(500);
+	check("main window: panel in its right sidebar", inWin(window).map((l) => l.getRoot() === app.workspace.rightSplit), [true]);
+
+	// A new window: the panel opens in ITS sidebar.
+	const m = await mw.manager.openWindow();
+	await wait(1500);
+	for (const leaf of inWin(m.win)) leaf.detach();
+	await wait(300);
+	const editor = mw.manager.getEditorLeaf(mw.manager.managedFor(m.win));
+	await editor.openFile(folder("Beta/Beta note.md"));
+	app.workspace.setActiveLeaf(editor, { focus: true });
+	setActive(m.win);
+	await sc.open_connections_view();
+	await wait(800);
+	const fresh = () => mw.manager.managedFor(m.win);
+	check("window: panel opens in this window", inWin(m.win).length, 1);
+	check("in its sidebar", inWin(m.win).every((l) => mw.manager.isInSidebar(l, fresh())), true);
+	check("and the main window keeps its own", inWin(window).length, 1);
+	await sc.open_connections_view();
+	await wait(500);
+	check("opening it again reuses it", inWin(m.win).length, 1);
+	sc.ensure_connections_view_leaf_location();
+	await wait(300);
+	check("it is not closed for being outside the main sidebars", inWin(m.win).length, 1);
+
+	// Each panel follows its own window's note.
+	const mainPanel = inWin(window)[0].view;
+	const winPanel = inWin(m.win)[0].view;
+	await mainPanel.render_target({ key: "Alpha/Alpha note.md" }, { force: true });
+	await editor.openFile(folder("Alpha/Sub/Sub note.md"));
+	app.workspace.setActiveLeaf(editor, { focus: true });
+	app.workspace.trigger("file-open", folder("Alpha/Sub/Sub note.md"));
+	await wait(300);
+	check("a note opened in the window shows in its panel", winPanel.current?.key, "Alpha/Sub/Sub note.md");
+	check("and not in the main window's", mainPanel.current?.key, "Alpha/Alpha note.md");
+	app.workspace.setActiveLeaf(mainEditor, { focus: true });
+	setActive(window);
+	await winPanel.render_view({});
+	check("a panel redrawn with no note shows its own window's note", winPanel.current?.key, "Alpha/Sub/Sub note.md");
+
+	// Results clicked in the window's panel open in that window.
+	setActive(m.win);
+	app.workspace.setActiveLeaf(inWin(m.win)[0], { focus: false });
+	const recent = app.workspace.getMostRecentLeaf();
+	check("most recent leaf, asked from the panel, is this window's editor", [recent?.view.containerEl.win === m.win, mw.manager.isInSidebar(recent, fresh())], [true, false]);
+	check("asked for the main window, still the main window", app.workspace.getMostRecentLeaf(app.workspace.rootSplit)?.view.containerEl.win === window, true);
+	const split = app.workspace.splitActiveLeaf("vertical");
+	check("splitting from the panel splits this window's editor", [split.getContainer().win === m.win, mw.manager.isInSidebar(split, fresh())], [true, false]);
+	split.detach();
+
+	setActive(window);
+	await app.plugins.disablePlugin(SC);
+	app.workspace.trigger("layout-change");
+	await wait(300);
+	check("turning it off gives it its own methods back", Object.prototype.hasOwnProperty.call(sc, "ensure_connections_view_leaf_location"), false);
+	await closeWindows();
+}

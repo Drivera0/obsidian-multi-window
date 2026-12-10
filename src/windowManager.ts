@@ -197,6 +197,34 @@ export class WindowManager {
 		return leaf;
 	}
 
+	/**
+	 * A new blank tab in the window's sidebar on `side`, shown if the sidebar
+	 * was collapsed, or a new column at the window's edge if it has none: what
+	 * `workspace.getRightLeaf(false)` gives for the main window.
+	 */
+	newSidebarLeaf(m: ManagedWindow, side: Side): WorkspaceLeaf {
+		const col = side === "left" ? m.left : m.right;
+		const last = col ? this.leavesIn(col).pop() : undefined;
+		if (col && last) {
+			const leaf = createTabNextTo(this.app.workspace, last);
+			if (this.isCollapsed(m, side)) this.setCollapsed(m, side, false);
+			return leaf;
+		}
+		const leaf = this.app.workspace.createLeafInParent(m.container, side === "left" ? 0 : getChildren(m.container).length);
+		setItemSize(this.columnOf(leaf), SIZE.side);
+		return leaf;
+	}
+
+	/** Expand the collapsed sidebar a leaf is in, so revealing it shows it. */
+	showSidebarOf(leaf: WorkspaceLeaf): void {
+		const m = this.managedFor(leaf);
+		if (!m) return;
+		for (const side of ["left", "right"] as const) {
+			const col = side === "left" ? m.left : m.right;
+			if (col && isWithin(leaf, col) && this.isCollapsed(m, side)) this.setCollapsed(m, side, false);
+		}
+	}
+
 	// ---- building a window --------------------------------------------------------
 
 	/** Tab groups of the main window's sidebar on `side`, as view states. */
