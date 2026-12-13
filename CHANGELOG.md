@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-12
+
 ### Changed
 
 - Lighter on your computer: the copy of the status bar in other windows is redrawn at most four times a second, only when something in it actually changed, and not while the window is minimized. Plugins that update the status bar constantly (progress counters, timers) no longer make every window redraw it many times a second. Ribbon buttons are redrawn once per burst of changes.
@@ -222,7 +224,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.1...HEAD
+[0.7.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.3...0.7.0
 [0.6.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.2...0.6.3
 [0.6.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.1...0.6.2
