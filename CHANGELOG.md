@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Changed
+
+- Lighter on your computer: the copy of the status bar in other windows is redrawn at most four times a second, only when something in it actually changed, and not while the window is minimized. Plugins that update the status bar constantly (progress counters, timers) no longer make every window redraw it many times a second. Ribbon buttons are redrawn once per burst of changes.
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

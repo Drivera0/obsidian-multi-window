@@ -700,3 +700,49 @@ export async function smartPlugins() {
 	check("turning it off gives it its own methods back", Object.prototype.hasOwnProperty.call(sc, "ensure_connections_view_leaf_location"), false);
 	await closeWindows();
 }
+
+/** The status bar and ribbon copies in our windows: still live, but not redrawn on every tiny change. */
+export async function lighterMirrors() {
+	await closeWindows();
+	const m = await mw.manager.openWindow();
+	await wait(1500);
+	const copy = () => m.win.document.querySelector(".mw-status-bar");
+	const item = mw.addStatusBarItem();
+	item.setText("mirror test 0");
+	await wait(500);
+	check("a status bar item shows in the window", copy()?.textContent.includes("mirror test 0"), true);
+
+	// 100 updates in a burst (the observer sees each one): the copy is redrawn once, not 100 times.
+	let redraws = 0;
+	const observer = new m.win.MutationObserver((records) => {
+		if (records.some((r) => r.type === "childList")) redraws++;
+	});
+	observer.observe(copy(), { childList: true });
+	for (let i = 1; i <= 100; i++) {
+		item.setText("mirror test " + i);
+		await Promise.resolve();
+	}
+	await wait(800);
+	check("a burst of 100 updates redraws the copy once", redraws, 1);
+	check("and it ends on the latest text", copy()?.textContent.includes("mirror test 100"), true);
+	// Changes that leave the status bar looking the same do not redraw it.
+	redraws = 0;
+	for (let i = 0; i < 5; i++) {
+		item.setAttribute("data-mirror-test", "same");
+		item.setText("mirror test 100");
+		await wait(300);
+	}
+	observer.disconnect();
+	check("updates that change nothing do not redraw it", redraws <= 1, true);
+	item.remove();
+	await wait(500);
+	check("a removed item goes from the window too", copy()?.textContent.includes("mirror test"), false);
+
+	// Ribbon buttons added or removed in the main window follow in ours.
+	const ribbonLabels = () => [...m.win.document.querySelectorAll(".mw-ribbon [aria-label]")].map((b) => b.getAttribute("aria-label"));
+	const icon = mw.addRibbonIcon("dice", "Mirror test button", () => undefined);
+	await wait(400);
+	check("a new ribbon button shows in the window", ribbonLabels().includes("Mirror test button"), true);
+	icon.remove();
+	await closeWindows();
+}

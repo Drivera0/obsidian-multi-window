@@ -8,10 +8,19 @@ const FORWARDED = ["click", "contextmenu", "auxclick", "dblclick"] as const;
  * only one status bar, and plugins write their items into it, so this mirrors
  * it live and passes clicks on to the real items.
  */
+/** Redraw the copy at most this often: plugins can update their items many times a second. */
+const MIN_INTERVAL_MS = 250;
+
 export class StatusBarMirror {
 	readonly el: HTMLElement;
 	private observer: MutationObserver | null = null;
-	private frame: number | null = null;
+	private timer: number | null = null;
+	private lastRender = 0;
+	/** What the copy was made from, to skip redrawing an unchanged status bar. */
+	private lastSource = "";
+	private readonly onVisible = () => {
+		if (!this.win.document.hidden) this.schedule();
+	};
 
 	constructor(
 		private app: App,
@@ -25,20 +34,27 @@ export class StatusBarMirror {
 		}
 		this.observer = new MutationObserver(() => this.schedule());
 		this.observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
+		// A minimized or hidden window is not redrawn; catch up when it shows again.
+		win.document.addEventListener("visibilitychange", this.onVisible);
 		this.render();
 	}
 
 	private schedule(): void {
-		if (this.frame !== null) return;
-		this.frame = this.win.requestAnimationFrame(() => {
-			this.frame = null;
+		if (this.timer !== null || this.win.document.hidden) return;
+		const wait = Math.max(0, this.lastRender + MIN_INTERVAL_MS - Date.now());
+		this.timer = this.win.setTimeout(() => {
+			this.timer = null;
 			this.render();
-		});
+		}, wait);
 	}
 
 	private render(): void {
+		this.lastRender = Date.now();
 		const source = getStatusBarEl(this.app);
 		if (!source) return;
+		const snapshot = source.className + "\n" + source.innerHTML;
+		if (snapshot === this.lastSource) return;
+		this.lastSource = snapshot;
 		this.el.className = source.className + " mw-status-bar";
 		this.el.empty();
 		for (const item of Array.from(source.children) as HTMLElement[]) {
@@ -85,7 +101,8 @@ export class StatusBarMirror {
 
 	destroy(): void {
 		this.observer?.disconnect();
-		if (this.frame !== null) this.win.cancelAnimationFrame(this.frame);
+		this.win.document.removeEventListener("visibilitychange", this.onVisible);
+		if (this.timer !== null) this.win.clearTimeout(this.timer);
 		this.el.remove();
 	}
 }
