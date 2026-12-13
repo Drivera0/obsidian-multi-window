@@ -47,6 +47,8 @@ const SIDES: Side[] = ["left", "right"];
 export class WindowChrome extends Component {
 	private chrome = new Map<Window, Chrome>();
 	private ribbonObserver: MutationObserver | null = null;
+	/** A pending ribbon redraw: one for a burst of changes. A timer, so it runs even while the main window is minimized. */
+	private ribbonFrame: number | null = null;
 	private createdCallbacks: ((m: ManagedWindow, footerEl: HTMLElement) => void)[] = [];
 
 	/** Run cb whenever chrome is added to a window (gets the ribbon footer element). */
@@ -77,13 +79,15 @@ export class WindowChrome extends Component {
 		workspace.onLayoutReady(() => {
 			const itemsEl = getRibbonItemsEl(workspace);
 			if (!itemsEl) return;
-			this.ribbonObserver = new MutationObserver(() => this.renderAllRibbons());
+			this.ribbonObserver = new MutationObserver(() => this.scheduleRibbons());
 			this.ribbonObserver.observe(itemsEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
 		});
 	}
 
 	onunload(): void {
 		this.ribbonObserver?.disconnect();
+		if (this.ribbonFrame !== null) window.clearTimeout(this.ribbonFrame);
+		this.ribbonFrame = null;
 		for (const win of [...this.chrome.keys()]) this.remove(win);
 	}
 
@@ -184,6 +188,14 @@ export class WindowChrome extends Component {
 	}
 
 	// ---- ribbon ---------------------------------------------------------------------
+
+	private scheduleRibbons(): void {
+		if (this.ribbonFrame !== null) return;
+		this.ribbonFrame = window.setTimeout(() => {
+			this.ribbonFrame = null;
+			this.renderAllRibbons();
+		}, 50);
+	}
 
 	private renderAllRibbons(): void {
 		for (const m of this.manager.getManagedWindows()) {
