@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Arrange windows.** **Arrange windows side by side** puts the main window and every Multi Window window next to each other in equal columns, and **Arrange windows in a grid** puts them in a grid as square as possible, on the screen of the window you're in, above the taskbar. The main window comes first, then the others by number. Maximized and full-screen windows are restored first.
+
 ## [0.13.0] - 2026-12-17
 
 ### Added

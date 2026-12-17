@@ -30,6 +30,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Tags and Bookmarks per window: only the window folder's tags and bookmarks | ✅ |
 | Quick switcher per window: suggests the window folder's notes only | ✅ |
 | Zoom per window, kept per window number | ✅ |
+| Arrange windows side by side or in a grid | ✅ |
 
 ## Install
 
@@ -79,6 +80,11 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - **Choose the color of this window's folder** (in a window showing one folder) gives that folder a color, or no color. Every window showing the folder uses it, the main window too, and so do its subfolders unless they have their own.
 - **Turn automatic window colors on or off** switches the colors by number. Folders with a color of their own keep it.
 - The colors are your theme's own red, orange, yellow, green, cyan, blue, purple and pink.
+
+### Arranging windows
+
+- **Arrange windows side by side** puts the main window and every Multi Window window next to each other in equal columns; **Arrange windows in a grid** puts them in a grid as square as possible.
+- They fill the screen the window you're in is on, above the taskbar or dock. The main window comes first (top left), then the others by number.
 
 ### Zoom per window
 

@@ -14,6 +14,7 @@ import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
 import { addColorCommands, colorCss, WindowColors } from "./windowColors";
 import { addZoomCommands, WindowZoom } from "./windowZoom";
+import { addArrangeCommands } from "./windowArrange";
 import { WindowContext } from "./windowContext";
 import { WindowGroups } from "./windowGroups";
 import { addWindowCommands } from "./windowHotkeys";
@@ -96,6 +97,7 @@ export default class MultiWindowPlugin extends Plugin {
 		this.addGroupCommands();
 		// Go to window N, move this tab to window N.
 		addWindowCommands(this, this.manager, this.groups);
+		addArrangeCommands(this, this.manager, this.groups);
 		// Save a window's layout by name; open it again in a new window.
 		addLayoutCommands(this, this.groups, this.scope, this.persistence);
 		// New notes go into the folder of the window they are made in, with that folder's template.
