@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Zoom per window.** **Zoom in this window**, **Zoom out this window** and **Reset this window's zoom** zoom only the window you're in (Obsidian's own zoom changes every window at once), in steps from 50% to 300%. Each window number keeps its zoom, after a restart too; the main window is number 1. A combined window takes the zoom of the number on screen. Give the commands hotkeys in Settings → Hotkeys.
+
 ## [0.12.0] - 2026-12-17
 
 ### Added

@@ -1,7 +1,7 @@
 // The shape of the plugin's data.json, and reading it back safely.
 // No Obsidian imports, so it can be unit tested.
 
-import { FolderColor, isFolderColor } from "./colors";
+import { FolderColor, isFolderColor, isZoom } from "./colors";
 
 export type Side = "left" | "right";
 
@@ -57,10 +57,12 @@ export interface SavedPrefs {
 	autoColors: boolean;
 	/** Color for the windows of a folder: folder path → color, or "none". */
 	folderColors: Record<string, FolderColor>;
+	/** Zoom of a window number (1: the main window) other than 100%: number → zoom factor. */
+	windowZoom: Record<string, number>;
 }
 
 export function defaultPrefs(): SavedPrefs {
-	return { autoColors: true, folderColors: {} };
+	return { autoColors: true, folderColors: {}, windowZoom: {} };
 }
 
 function parsePrefs(x: unknown): SavedPrefs {
@@ -69,6 +71,9 @@ function parsePrefs(x: unknown): SavedPrefs {
 	if (p?.autoColors === false) prefs.autoColors = false;
 	for (const [folder, color] of Object.entries(asRecord(p?.folderColors) ?? {})) {
 		if (folder && isFolderColor(color)) prefs.folderColors[folder] = color;
+	}
+	for (const [n, zoom] of Object.entries(asRecord(p?.windowZoom) ?? {})) {
+		if (/^[1-9]\d*$/.test(n) && isZoom(zoom) && zoom !== 1) prefs.windowZoom[n] = zoom;
 	}
 	return prefs;
 }

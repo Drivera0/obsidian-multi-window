@@ -32,3 +32,18 @@ export function windowColor(
 	if (chosen) return chosen;
 	return auto && number !== null ? autoColor(number) : null;
 }
+
+// ---- Zoom per window (windowZoom.ts) ------------------------------------------------
+
+/** The zoom steps of "Zoom in/out this window", like a browser's. */
+export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+/** The next zoom step in `direction` (1: in, -1: out) from `zoom`, which needn't be a step itself. */
+export function nextZoom(zoom: number, direction: 1 | -1): number {
+	if (direction > 0) return ZOOM_STEPS.find((z) => z > zoom + 0.001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+	return [...ZOOM_STEPS].reverse().find((z) => z < zoom - 0.001) ?? ZOOM_STEPS[0];
+}
+
+export function isZoom(x: unknown): x is number {
+	return typeof x === "number" && Number.isFinite(x) && x >= ZOOM_STEPS[0] && x <= ZOOM_STEPS[ZOOM_STEPS.length - 1];
+}

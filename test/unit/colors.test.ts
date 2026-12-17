@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { autoColor, COLORS, windowColor } from "../../src/colors";
+import { autoColor, COLORS, nextZoom, windowColor } from "../../src/colors";
 
 describe("autoColor", () => {
 	it("gives the main window none and pop-outs a color from 2 up, wrapping around", () => {
@@ -26,5 +26,18 @@ describe("windowColor", () => {
 		assert.equal(windowColor(3, "Biology", colors, true), autoColor(3));
 		assert.equal(windowColor(3, null, colors, false), null);
 		assert.equal(windowColor(1, "Physics", colors, false), "blue");
+	});
+});
+
+describe("nextZoom", () => {
+	it("steps in and out like a browser, stopping at the ends", () => {
+		assert.equal(nextZoom(1, 1), 1.1);
+		assert.equal(nextZoom(1, -1), 0.9);
+		assert.equal(nextZoom(3, 1), 3);
+		assert.equal(nextZoom(0.5, -1), 0.5);
+	});
+	it("goes to the nearest step from a zoom between steps", () => {
+		assert.equal(nextZoom(1.2, 1), 1.25);
+		assert.equal(nextZoom(1.2, -1), 1.1);
 	});
 });
