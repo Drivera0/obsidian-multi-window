@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-17
+
 ### Added
 
 - **Linked scrolling.** **Link or unlink this window's scrolling** links the window you're in with the other linked windows: scrolling the note in one of them scrolls the note in each of the others to the same place, as a share of its length, so your notes and the lecture slides or PDF stay side by side. It works in editing and reading view and in PDFs, between different notes. A link mark above the number badge shows linked windows. Kept by window number, after a restart too.
@@ -283,7 +285,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.15.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.16.0...HEAD
+[0.16.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.15.0...0.16.0
 [0.15.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.14.0...0.15.0
 [0.14.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.13.0...0.14.0
 [0.13.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.12.0...0.13.0
