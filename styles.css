@@ -302,3 +302,8 @@ body.mw-colored-window::after {
 	border-radius: var(--radius-s);
 	background-color: var(--background-primary);
 }
+
+/* Quick switcher per window (scopedSwitcher.ts): the folder bar under its search box. */
+.mw-scope-bar.mw-switcher-scope {
+	margin: var(--size-4-1) var(--size-4-3);
+}

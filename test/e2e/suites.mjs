@@ -1133,3 +1133,56 @@ export async function scopedPanels() {
 	await app.vault.delete(b1);
 	await closeWindows();
 }
+
+/** The quick switcher opened in a window that shows one folder suggests that folder's notes only. */
+export async function scopedSwitcher() {
+	await closeWindows();
+	if (!app.internalPlugins.getEnabledPluginById("switcher")) await app.internalPlugins.plugins.switcher.enable(true);
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const open = async (win) => {
+		setActive(win);
+		app.commands.executeCommandById("switcher:open");
+		await wait(500);
+		return win.document.querySelector(".modal-container .prompt");
+	};
+	const type = async (prompt, text) => {
+		const input = prompt.querySelector("input");
+		input.value = text;
+		input.dispatchEvent(new Event("input"));
+		await wait(400);
+		return [...prompt.querySelectorAll(".suggestion-item")].map((e) => e.textContent);
+	};
+	const close = async (prompt) => {
+		prompt.closest(".modal-container").querySelector(".modal-bg")?.click();
+		prompt.ownerDocument.defaultView.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+		await wait(300);
+	};
+	const notes = (items) => ["Alpha note", "Beta note"].filter((n) => items.some((t) => t.includes(n)));
+
+	let p = await open(a.win);
+	check("unscoped, it suggests the whole vault", notes(await type(p, "note")), ["Alpha note", "Beta note"]);
+	check("with no bar", p.querySelector(".mw-switcher-scope"), null);
+	await close(p);
+
+	mw.scope.set(a.win, folder("Alpha"));
+	p = await open(a.win);
+	check("scoped, it suggests the folder's notes only", notes(await type(p, "note")), ["Alpha note"]);
+	check("a bar says so", p.querySelector(".mw-switcher-scope")?.textContent, "In Alpha");
+	p.querySelector(".mw-switcher-scope .clickable-icon").click();
+	await wait(400);
+	check("its button suggests the whole vault", notes(await type(p, "note")), ["Alpha note", "Beta note"]);
+	check("and the bar says so", p.querySelector(".mw-switcher-scope")?.textContent, "Whole vault");
+	p.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", ctrlKey: true, shiftKey: true, bubbles: true }));
+	await wait(400);
+	check("Ctrl+Shift+A goes back to the folder", notes(await type(p, "note")), ["Alpha note"]);
+	await close(p);
+
+	p = await open(window);
+	check("the main window's quick switcher is not affected", notes(await type(p, "note")), ["Alpha note", "Beta note"]);
+	await close(p);
+	check("its own quick switcher is a fresh one, back to the folder", notes(await type((p = await open(a.win)), "note")), ["Alpha note"]);
+	await close(p);
+	setActive(window);
+	await closeWindows();
+}

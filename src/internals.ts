@@ -1354,3 +1354,27 @@ export function refilterBookmarks(view: unknown): void {
 		warnOnce("BookmarksView.tree", err);
 	}
 }
+
+// ---- Quick switcher -------------------------------------------------------------------
+
+/**
+ * The prototype of the core quick switcher's modal (`switcher` internal
+ * plugin, `instance.QuickSwitcherModal`), to wrap its methods for every
+ * quick switcher opened from then on. Null if it isn't there.
+ */
+export function quickSwitcherPrototype(app: App): object | null {
+	try {
+		const plugins = internal<{ plugins: Record<string, unknown> }>(internal<{ internalPlugins: unknown }>(app)?.internalPlugins);
+		const instance = internal<{ instance: unknown }>(plugins?.plugins?.switcher)?.instance;
+		const modal = internal<{ QuickSwitcherModal: unknown }>(instance)?.QuickSwitcherModal;
+		const proto = typeof modal === "function" ? (modal as { prototype: unknown }).prototype : null;
+		if (!proto || typeof internal<{ getSuggestions: unknown }>(proto)?.getSuggestions !== "function") {
+			warnOnce("QuickSwitcherModal");
+			return null;
+		}
+		return proto;
+	} catch (err) {
+		warnOnce("QuickSwitcherModal", err);
+		return null;
+	}
+}
