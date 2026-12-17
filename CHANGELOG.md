@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
 ### Added
 
 - **Window colors.** Each window has a color, shown as a thin strip along its top and on its number badge, so you can tell windows apart at a glance. Pop-out windows get a color from their number; the main window has none. **Choose the color of this window's folder** gives a folder its own color (or no color), which every window showing that folder uses, the main window included; subfolders use it too unless they have their own. **Turn automatic window colors on or off** switches the colors by number. The colors are your theme's own, so they fit light and dark themes.
@@ -241,7 +243,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.3...0.7.0
