@@ -289,3 +289,16 @@ body.mw-colored-window::after {
 	--icon-size: var(--icon-xs);
 	--icon-stroke: var(--icon-xs-stroke-width);
 }
+
+/* Graph per window (scopedGraph.ts): the folder bar floats in the graph's top-left corner. */
+.mw-scope-bar.mw-graph-scope {
+	position: absolute;
+	top: var(--size-4-2);
+	left: var(--size-4-2);
+	z-index: 1;
+	max-width: calc(100% - 120px);
+	margin: 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary);
+}

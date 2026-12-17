@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { isSameOrInside, nameProblem, renameInLayout, templateFor } from "../../src/paths";
+import { folderQuery, isSameOrInside, nameProblem, renameInLayout, templateFor } from "../../src/paths";
 
 const mover = (oldPath: string, path: string) => (p: string) => (isSameOrInside(p, oldPath) ? path + p.slice(oldPath.length) : p);
 
@@ -61,5 +61,21 @@ describe("templateFor", () => {
 	});
 	it("is null when no folder has one", () => {
 		assert.equal(templateFor({}, "A/b.md"), null);
+	});
+});
+
+describe("folderQuery", () => {
+	it("matches the folder and its subfolders only, as a path regex", () => {
+		assert.equal(folderQuery("Physics"), "path:/^Physics\\//");
+		const re = new RegExp(folderQuery("Physics").slice("path:/".length, -1));
+		assert.equal(re.test("Physics/Lecture 1.md"), true);
+		assert.equal(re.test("Physics/Labs/Lab 1.md"), true);
+		assert.equal(re.test("Physical/Note.md"), false);
+		assert.equal(re.test("Notes/Physics/Note.md"), false);
+	});
+	it("escapes regex characters and slashes in folder names", () => {
+		const re = new RegExp(folderQuery("Math (1+1)/Ch. 2").slice("path:/".length, -1));
+		assert.equal(re.test("Math (1+1)/Ch. 2/Note.md"), true);
+		assert.equal(re.test("Math 11/Ch. 2/Note.md"), false);
 	});
 });

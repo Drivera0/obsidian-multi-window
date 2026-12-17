@@ -1213,3 +1213,50 @@ export function getTemplateFormats(app: App): { date: string | null; time: strin
 		return { date: null, time: null };
 	}
 }
+
+// ---- Graph view ---------------------------------------------------------------------
+
+interface GraphQuery {
+	query: string;
+	color: unknown;
+}
+
+/**
+ * Add a filter query to a graph view, on top of its own search and color
+ * groups: `extra()` is called each time the graph filters, and its query (if
+ * any) must match too. Wraps the graph's `dataEngine.setQuery`, which takes
+ * the list of {query, color} the graph filters with (a query without a color
+ * must match). Returns an undo, or null if the graph doesn't look as expected.
+ */
+export function filterGraph(view: unknown, extra: () => string | null): (() => void) | null {
+	try {
+		const engine = internal<{ setQuery: unknown; updateSearch: unknown }>(internal<{ dataEngine: unknown }>(view)?.dataEngine);
+		if (typeof engine?.setQuery !== "function" || typeof engine.updateSearch !== "function") {
+			warnOnce("GraphView.dataEngine");
+			return null;
+		}
+		return wrapMethod(engine, "setQuery", (call, self, args) => {
+			const query = extra();
+			if (!query) return call();
+			const list = Array.isArray(args[0]) ? (args[0] as GraphQuery[]) : [];
+			// The plain (no color) filters first, as the graph does, so color groups still color what's left.
+			const plain = list.filter((q) => !q.color);
+			const colored = list.filter((q) => q.color);
+			return call([...plain, { query, color: null }, ...colored]);
+		});
+	} catch (err) {
+		warnOnce("GraphView.dataEngine", err);
+		return null;
+	}
+}
+
+/** Make a graph view filter again (after its extra filter changed). */
+export function refilterGraph(view: unknown): void {
+	try {
+		const engine = internal<{ updateSearch: () => void }>(internal<{ dataEngine: unknown }>(view)?.dataEngine);
+		if (typeof engine?.updateSearch === "function") engine.updateSearch();
+		else warnOnce("GraphView.dataEngine.updateSearch");
+	} catch (err) {
+		warnOnce("GraphView.dataEngine.updateSearch", err);
+	}
+}

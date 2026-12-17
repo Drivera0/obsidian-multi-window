@@ -1015,3 +1015,59 @@ export async function windowColors() {
 	setActive(window);
 	await closeWindows();
 }
+
+/** The graph view in a window that shows one folder shows that folder's notes only. */
+export async function scopedGraph() {
+	await closeWindows();
+	await app.vault.createFolder("Alpha/Sub folder").catch(() => undefined);
+	const deep = await app.vault.create("Alpha/Sub folder/Deep note.md", "[[Beta note]]\n");
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const leaf = app.workspace.createLeafInParent(mw.manager.getEditorLeaf(a).parent, 0);
+	await leaf.setViewState({ type: "graph", active: true });
+	await until(() => leaf.view?.dataEngine);
+	const nodes = async () => {
+		await wait(1500);
+		return Object.keys(leaf.view.renderer.nodes?.length ? Object.fromEntries(leaf.view.renderer.nodes.map((n) => [n.id, 1])) : {}).sort();
+	};
+	const all = await nodes();
+	check("an unscoped window's graph shows the whole vault", all.includes("Beta/Beta note.md") && all.includes("Alpha/Alpha note.md"), true);
+	const barOf = () => leaf.view.contentEl.querySelector(".mw-graph-scope");
+	check("with no bar", barOf(), null);
+
+	mw.scope.set(a.win, folder("Alpha"));
+	const scoped = await nodes();
+	check("scoped, it shows the folder's notes only, subfolders included", scoped, all.filter((p) => p.startsWith("Alpha/")));
+	check("a folder with spaces in its name works too", scoped.includes("Alpha/Sub folder/Deep note.md"), true);
+	mw.scope.set(a.win, folder("Alpha/Sub folder"));
+	check("and as the window's folder", await nodes(), ["Alpha/Sub folder/Deep note.md"]);
+	mw.scope.set(a.win, folder("Alpha"));
+	await nodes();
+	check("a bar says so", barOf()?.textContent, "In Alpha");
+
+	// The graph's own filter still applies on top.
+	leaf.view.dataEngine.filterOptions.search.setValue("Deep");
+	leaf.view.dataEngine.updateSearch();
+	check("its own filter still works on top", await nodes(), ["Alpha/Sub folder/Deep note.md"]);
+	check("and the filter text is unchanged", leaf.view.dataEngine.filterOptions.search.getValue(), "Deep");
+	leaf.view.dataEngine.filterOptions.search.setValue("");
+	leaf.view.dataEngine.updateSearch();
+
+	barOf().querySelector(".clickable-icon").click();
+	const wide = await nodes();
+	check("the bar's button shows the whole vault", wide.includes("Beta/Beta note.md"), true);
+	check("and the bar says so", barOf()?.textContent, "Whole vault");
+	barOf().querySelector(".clickable-icon").click();
+	check("and back", (await nodes()).includes("Beta/Beta note.md"), false);
+
+	mw.scope.set(a.win, null);
+	check("the whole vault again when the window shows the whole vault", (await nodes()).includes("Beta/Beta note.md"), true);
+	check("and the bar is gone", barOf(), null);
+	const main = app.workspace.getLeavesOfType("graph").filter((l) => l.view.containerEl.win === window);
+	check("graphs in other windows are not affected", main.length, 0);
+
+	leaf.detach();
+	await app.vault.delete(deep);
+	await app.vault.delete(folder("Alpha/Sub folder"), true);
+	await closeWindows();
+}

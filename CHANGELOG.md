@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Graph per window.** The graph view in a window that shows one folder shows that folder's notes only, subfolders included. A bar in its top-left corner says "In Alpha", with a button to show the whole vault's graph there instead (and back). The graph's own filter and color groups still work on top, and what you type in its filter is not changed. The local graph is not affected.
+
 ## [0.9.0] - 2026-12-17
 
 ### Added
