@@ -2,12 +2,16 @@ import { Notice, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { FileTreeView } from "./fileTreeView";
 import { FolderFocusCompat } from "./folderFocus";
 import { FolderScope, FolderSuggestModal } from "./folderScope";
+import { addLayoutCommands } from "./layouts";
+import { addTemplateCommand, NewNotesInFolder } from "./newNotes";
 import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
 import { Persistence } from "./persistence";
+import { ScopedSearch } from "./scopedSearch";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
 import { WindowContext } from "./windowContext";
 import { WindowGroups } from "./windowGroups";
+import { addWindowCommands } from "./windowHotkeys";
 import { WindowIndicator } from "./windowIndicator";
 import { Side, WindowManager } from "./windowManager";
 import { activeLeaf, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
@@ -16,6 +20,7 @@ export default class MultiWindowPlugin extends Plugin {
 	manager!: WindowManager;
 	scope!: FolderScope;
 	groups!: WindowGroups;
+	persistence!: Persistence;
 
 	async onload(): Promise<void> {
 		this.manager = new WindowManager(this.app);
@@ -81,9 +86,16 @@ export default class MultiWindowPlugin extends Plugin {
 		// Windows combined into one, switched with the numbers on the ribbon.
 		this.groups = this.addChild(new WindowGroups(this.app, this.manager, this.scope));
 		// Remember each window's folder, lock, collapsed sidebars and combined windows across restarts.
-		this.addChild(new Persistence(this.app, this, this.manager, this.scope, this.groups));
+		this.persistence = this.addChild(new Persistence(this.app, this, this.manager, this.scope, this.groups));
 		this.addScopeCommands();
 		this.addGroupCommands();
+		// Go to window N, move this tab to window N.
+		addWindowCommands(this, this.manager, this.groups);
+		// Save a window's layout by name; open it again in a new window.
+		addLayoutCommands(this, this.groups, this.scope, this.persistence);
+		// New notes go into the folder of the window they are made in, with that folder's template.
+		this.addChild(new NewNotesInFolder(this.app, this.scope, this.persistence));
+		addTemplateCommand(this, this.scope, this.persistence);
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
 				if (!(file instanceof TFolder) || file.isRoot()) return;
@@ -108,6 +120,9 @@ export default class MultiWindowPlugin extends Plugin {
 				);
 			}),
 		);
+
+		// Search panels find notes in their own window's folder.
+		this.addChild(new ScopedSearch(this.app, this.scope));
 
 		// The Folder Focus Mode plugin: a separate focused folder in each window.
 		this.addChild(new FolderFocusCompat(this.app));

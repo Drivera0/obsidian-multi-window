@@ -2,7 +2,7 @@ import { App, Component, Plugin, TFolder } from "obsidian";
 import { GROUP_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals";
-import { parseSavedData, SavedData, SavedScope, SavedWindow, Side } from "./savedData";
+import { parseSavedData, SavedData, SavedLayout, SavedScope, SavedWindow, Side } from "./savedData";
 import type { WindowGroups } from "./windowGroups";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 
@@ -24,6 +24,10 @@ const FORGET_CLOSED_MS = 3000;
  */
 export class Persistence extends Component {
 	private entries: SavedWindow[] = [];
+	/** Window layouts saved by name. Read with the rest of data.json (see layoutsLoaded). */
+	private savedLayouts: SavedLayout[] = [];
+	private folderTemplates: Record<string, string> = {};
+	private loaded: Promise<void> | null = null;
 	private mainScope: SavedScope = null;
 	private byWindow = new Map<Window, SavedWindow>();
 	/** Saved windows not matched to a live window yet (only during startup). */
@@ -98,8 +102,72 @@ export class Persistence extends Component {
 		if (this.pruneTimer !== null) window.clearTimeout(this.pruneTimer);
 	}
 
+	/** The saved layouts, read from data.json the first time they are needed. */
+	private layoutsLoaded(): Promise<void> {
+		this.loaded ??= this.plugin.loadData().then((d) => {
+			const data = parseSavedData(d);
+			this.savedLayouts = data.layouts;
+			this.folderTemplates = data.folderTemplates;
+		});
+		return this.loaded;
+	}
+
+	// ---- saved layouts ----------------------------------------------------------------------
+
+	async layouts(): Promise<readonly SavedLayout[]> {
+		await this.layoutsLoaded();
+		return this.savedLayouts;
+	}
+
+	/** Save `layout`, in place of any saved one with the same name. */
+	async saveLayout(layout: SavedLayout): Promise<void> {
+		await this.layoutsLoaded();
+		const index = this.savedLayouts.findIndex((l) => l.name === layout.name);
+		if (index >= 0) this.savedLayouts[index] = layout;
+		else this.savedLayouts.push(layout);
+		await this.save();
+	}
+
+	async deleteLayout(name: string): Promise<void> {
+		await this.layoutsLoaded();
+		this.savedLayouts = this.savedLayouts.filter((l) => l.name !== name);
+		await this.save();
+	}
+
+	// ---- new-note templates per folder --------------------------------------------------------
+
+	async templates(): Promise<Readonly<Record<string, string>>> {
+		await this.layoutsLoaded();
+		return this.folderTemplates;
+	}
+
+	/** Set (or with null, remove) the template for new notes in `folder`. */
+	async setTemplate(folder: string, template: string | null): Promise<void> {
+		await this.layoutsLoaded();
+		if (template) this.folderTemplates[folder] = template;
+		else delete this.folderTemplates[folder];
+		await this.save();
+	}
+
+	/** Follow a renamed file or folder in the template settings. */
+	async renameInTemplates(move: (path: string) => string): Promise<void> {
+		await this.layoutsLoaded();
+		const next: Record<string, string> = {};
+		let changed = false;
+		for (const [folder, template] of Object.entries(this.folderTemplates)) {
+			const f = move(folder);
+			const t = move(template);
+			if (f !== folder || t !== template) changed = true;
+			next[f] = t;
+		}
+		if (!changed) return;
+		this.folderTemplates = next;
+		await this.save();
+	}
+
 	private async start(): Promise<void> {
 		const data = parseSavedData(await this.plugin.loadData());
+		await this.layoutsLoaded();
 		this.entries = data.windows;
 		this.pending = new Set(this.entries);
 		this.mainScope = data.main.scope;
@@ -202,7 +270,12 @@ export class Persistence extends Component {
 	}
 
 	private async save(): Promise<void> {
-		const data: SavedData = { main: { scope: this.mainScope }, windows: this.entries };
+		const data: SavedData = {
+			main: { scope: this.mainScope },
+			windows: this.entries,
+			layouts: this.savedLayouts,
+			folderTemplates: this.folderTemplates,
+		};
 		await this.plugin.saveData(data);
 	}
 }

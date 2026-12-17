@@ -1150,3 +1150,66 @@ export function restoreFoldKey(view: unknown): void {
 	foldPatched.delete(tree);
 	foldLoaded.delete(tree);
 }
+
+// ---- core Search view ----------------------------------------------------------
+
+interface SearchViewInternals {
+	/** The result list. `addResult(file, ...)` shows a file's matches; `removeResult(file)` takes them away. */
+	dom: { addResult: unknown; removeResult: unknown };
+	startSearch: unknown;
+}
+
+/**
+ * Show only results for which `keep(path)` is true in a core Search view (or
+ * any view with the same result list). Wraps the view's own result list, so
+ * the query the user typed, and the one saved in the layout, are unchanged.
+ * Returns an uninstaller, or null if the view does not have the expected shape.
+ */
+export function filterSearchResults(view: unknown, keep: (path: string) => boolean): (() => void) | null {
+	try {
+		const dom = internal<SearchViewInternals>(view)?.dom;
+		const results = internal<{ removeResult: (file: unknown) => unknown }>(dom);
+		if (!dom || typeof results?.removeResult !== "function") {
+			warnOnce("SearchView.dom");
+			return null;
+		}
+		return wrapMethod(dom, "addResult", (call, _self, args) => {
+			const file = internal<{ path: unknown }>(args[0]);
+			if (file && typeof file.path === "string" && !keep(file.path)) {
+				results.removeResult?.(args[0]);
+				return undefined;
+			}
+			return call();
+		});
+	} catch (err) {
+		warnOnce("SearchView.dom", err);
+		return null;
+	}
+}
+
+/** Run a core Search view's query again (after its filter changed). */
+export function rerunSearch(view: unknown): void {
+	try {
+		const v = internal<{ startSearch: () => void }>(view);
+		if (typeof v?.startSearch === "function") v.startSearch();
+		else warnOnce("SearchView.startSearch");
+	} catch (err) {
+		warnOnce("SearchView.startSearch", err);
+	}
+}
+
+// ---- Templates core plugin -------------------------------------------------------
+
+/** The date and time formats set in the Templates core plugin, or null for each one not set. */
+export function getTemplateFormats(app: App): { date: string | null; time: string | null } {
+	try {
+		const plugins = internal<{ internalPlugins: { getPluginById: (id: string) => unknown } }>(app)?.internalPlugins;
+		const instance = internal<{ instance: unknown }>(plugins?.getPluginById?.("templates"))?.instance;
+		const options = internal<{ dateFormat: unknown; timeFormat: unknown }>(internal<{ options: unknown }>(instance)?.options);
+		const str = (x: unknown) => (typeof x === "string" && x.trim() ? x : null);
+		return { date: str(options?.dateFormat), time: str(options?.timeFormat) };
+	} catch (err) {
+		warnOnce("Templates plugin options", err);
+		return { date: null, time: null };
+	}
+}

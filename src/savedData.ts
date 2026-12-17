@@ -28,10 +28,24 @@ export interface SavedHidden {
 	collapsed: Record<Side, boolean>;
 }
 
+/** A window layout the user saved by name, to open again in a new window (see layouts.ts). */
+export interface SavedLayout {
+	name: string;
+	/** Its columns, as Obsidian saves them in its layout, without leaf ids. */
+	layout: Record<string, unknown>[];
+	scope: SavedScope;
+	collapsed: Record<Side, boolean>;
+	/** Window size in px, or null to let Obsidian choose. */
+	size: { width: number; height: number } | null;
+}
+
 export interface SavedData {
 	/** The main window's folder. */
 	main: { scope: SavedScope };
 	windows: SavedWindow[];
+	layouts: SavedLayout[];
+	/** Template for new notes made in a window showing a folder: folder path → template note path. */
+	folderTemplates: Record<string, string>;
 }
 
 /**
@@ -42,7 +56,48 @@ export interface SavedData {
 export function parseSavedData(data: unknown): SavedData {
 	const d = asRecord(data);
 	const windows = Array.isArray(d?.windows) ? d.windows.map(parseWindow).filter((w): w is SavedWindow => w !== null) : [];
-	return { main: { scope: parseScope(asRecord(d?.main)?.scope) }, windows };
+	const layouts: SavedLayout[] = [];
+	for (const l of Array.isArray(d?.layouts) ? d.layouts.map(parseLayout) : []) {
+		// Names are unique: the first one wins.
+		if (l && !layouts.some((x) => x.name === l.name)) layouts.push(l);
+	}
+	const folderTemplates: Record<string, string> = {};
+	for (const [folder, template] of Object.entries(asRecord(d?.folderTemplates) ?? {})) {
+		if (folder && typeof template === "string" && template) folderTemplates[folder] = template;
+	}
+	return { main: { scope: parseScope(asRecord(d?.main)?.scope) }, windows, layouts, folderTemplates };
+}
+
+function parseLayout(x: unknown): SavedLayout | null {
+	const l = asRecord(x);
+	const collapsed = asRecord(l?.collapsed);
+	if (!l || typeof l.name !== "string" || !l.name.trim() || !Array.isArray(l.layout) || !collapsed) return null;
+	const layout = l.layout.map(asRecord).filter((c): c is Record<string, unknown> => c !== null);
+	if (!layout.length) return null;
+	const size = asRecord(l.size);
+	const px = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 100 && n <= 20000;
+	return {
+		name: l.name.trim(),
+		layout,
+		scope: parseScope(l.scope),
+		collapsed: parseCollapsed(collapsed),
+		size: size && px(size.width) && px(size.height) ? { width: Math.round(size.width), height: Math.round(size.height) } : null,
+	};
+}
+
+/**
+ * A copy of layout JSON without leaf ids. Opened again while the window it
+ * was saved from is still open, the new tabs must not share ids with it.
+ */
+export function withoutLeafIds<T>(node: T): T {
+	if (Array.isArray(node)) return node.map((x) => withoutLeafIds(x as unknown)) as T;
+	if (typeof node !== "object" || node === null) return node;
+	const out: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+		if (key === "id" && typeof value === "string") continue;
+		out[key] = key === "state" ? value : withoutLeafIds(value);
+	}
+	return out as T;
 }
 
 function parseWindow(x: unknown): SavedWindow | null {

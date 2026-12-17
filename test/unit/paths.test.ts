@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { isSameOrInside, nameProblem, renameInLayout } from "../../src/paths";
+import { isSameOrInside, nameProblem, renameInLayout, templateFor } from "../../src/paths";
 
 const mover = (oldPath: string, path: string) => (p: string) => (isSameOrInside(p, oldPath) ? path + p.slice(oldPath.length) : p);
 
@@ -46,5 +46,20 @@ describe("nameProblem", () => {
 
 	it("rejects a leading dot (hidden files Obsidian ignores)", () => {
 		assert.notEqual(nameProblem(".hidden"), null);
+	});
+});
+
+describe("templateFor", () => {
+	const templates = { Physics: "T/physics.md", "Physics/Labs": "T/lab.md", Phys: "T/other.md" };
+	it("uses the innermost folder with a template", () => {
+		assert.equal(templateFor(templates, "Physics/Labs/Lab 1.md"), "T/lab.md");
+		assert.equal(templateFor(templates, "Physics/Lecture 1.md"), "T/physics.md");
+	});
+	it("matches whole folder names only", () => {
+		assert.equal(templateFor(templates, "Physical/Note.md"), null);
+		assert.equal(templateFor(templates, "Phys/Note.md"), "T/other.md");
+	});
+	it("is null when no folder has one", () => {
+		assert.equal(templateFor({}, "A/b.md"), null);
 	});
 });

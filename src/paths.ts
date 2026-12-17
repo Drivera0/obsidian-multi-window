@@ -5,6 +5,15 @@ export function isSameOrInside(path: string, folderPath: string): boolean {
 	return path === folderPath || path.startsWith(folderPath + "/");
 }
 
+/** The template of the innermost folder with one that contains `path`. */
+export function templateFor(templates: Readonly<Record<string, string>>, path: string): string | null {
+	let best: string | null = null;
+	for (const folder of Object.keys(templates)) {
+		if (isSameOrInside(path, folder) && (best === null || folder.length > best.length)) best = folder;
+	}
+	return best === null ? null : templates[best];
+}
+
 /** Point every `file` path in saved layout JSON through `move`. True if any changed. */
 export function renameInLayout(node: unknown, move: (path: string) => string): boolean {
 	if (Array.isArray(node)) return node.map((x) => renameInLayout(x, move)).some(Boolean);
