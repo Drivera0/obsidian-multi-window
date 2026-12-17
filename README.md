@@ -31,6 +31,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Quick switcher per window: suggests the window folder's notes only | ✅ |
 | Zoom per window, kept per window number | ✅ |
 | Arrange windows side by side or in a grid | ✅ |
+| Reading window: links clicked in other windows open there | ✅ |
 
 ## Install
 
@@ -80,6 +81,12 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - **Choose the color of this window's folder** (in a window showing one folder) gives that folder a color, or no color. Every window showing the folder uses it, the main window too, and so do its subfolders unless they have their own.
 - **Turn automatic window colors on or off** switches the colors by number. Folders with a color of their own keep it.
 - The colors are your theme's own red, orange, yellow, green, cyan, blue, purple and pink.
+
+### Reading window
+
+- **Open links from other windows in this window** makes the window you're in the reading window. A link clicked in any other window opens there, and the note you clicked it in stays put. A book mark above its number badge shows which window it is.
+- Ctrl/Cmd-click (new tab), links to a heading in the same note and links to notes that don't exist yet open where you clicked, as usual. Links clicked in the reading window itself open there as usual.
+- **Open links in the window they're clicked in** turns it off. The reading window is kept by number, after a restart too; the main window is number 1.
 
 ### Arranging windows
 
