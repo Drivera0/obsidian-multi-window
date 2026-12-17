@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Linked scrolling.** **Link or unlink this window's scrolling** links the window you're in with the other linked windows: scrolling the note in one of them scrolls the note in each of the others to the same place, as a share of its length, so your notes and the lecture slides or PDF stay side by side. It works in editing and reading view and in PDFs, between different notes. A link mark above the number badge shows linked windows. Kept by window number, after a restart too.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added

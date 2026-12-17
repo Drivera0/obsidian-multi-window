@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null } };
+const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -19,7 +19,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
-			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, readingWindow: 3 },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, readingWindow: 3, linkedScroll: [1, 3] },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -125,7 +125,11 @@ describe("prefs", () => {
 			folderColors: { A: "blue", C: "none" },
 			windowZoom: {},
 			readingWindow: null,
+			linkedScroll: [],
 		});
+	});
+	it("keeps linked window numbers once each", () => {
+		assert.deepEqual(parseSavedData({ prefs: { linkedScroll: [1, 3, 3, 0, 2.5, "4", 5] } }).prefs.linkedScroll, [1, 3, 5]);
 	});
 	it("keeps a reading window only if it is a window number", () => {
 		for (const [x, want] of [[1, 1], [4, 4], [0, null], [2.5, null], ["2", null]] as const) {

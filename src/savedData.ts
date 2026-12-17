@@ -61,10 +61,12 @@ export interface SavedPrefs {
 	windowZoom: Record<string, number>;
 	/** The window number where links clicked in other windows open, or null. */
 	readingWindow: number | null;
+	/** Window numbers whose scrolling is linked. */
+	linkedScroll: number[];
 }
 
 export function defaultPrefs(): SavedPrefs {
-	return { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null };
+	return { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] };
 }
 
 function parsePrefs(x: unknown): SavedPrefs {
@@ -75,6 +77,9 @@ function parsePrefs(x: unknown): SavedPrefs {
 		if (folder && isFolderColor(color)) prefs.folderColors[folder] = color;
 	}
 	if (typeof p?.readingWindow === "number" && Number.isInteger(p.readingWindow) && p.readingWindow >= 1) prefs.readingWindow = p.readingWindow;
+	for (const n of Array.isArray(p?.linkedScroll) ? p.linkedScroll : []) {
+		if (typeof n === "number" && Number.isInteger(n) && n >= 1 && !prefs.linkedScroll.includes(n)) prefs.linkedScroll.push(n);
+	}
 	for (const [n, zoom] of Object.entries(asRecord(p?.windowZoom) ?? {})) {
 		if (/^[1-9]\d*$/.test(n) && isZoom(zoom) && zoom !== 1) prefs.windowZoom[n] = zoom;
 	}
