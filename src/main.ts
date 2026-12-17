@@ -7,6 +7,7 @@ import { addTemplateCommand, NewNotesInFolder } from "./newNotes";
 import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
 import { Persistence } from "./persistence";
 import { ScopedGraph } from "./scopedGraph";
+import { ScopedBookmarks, ScopedTags } from "./scopedPanels";
 import { ScopedSearch } from "./scopedSearch";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
@@ -127,6 +128,9 @@ export default class MultiWindowPlugin extends Plugin {
 		this.addChild(new ScopedSearch(this.app, this.scope));
 		// And the graph view.
 		this.addChild(new ScopedGraph(this.app, this.scope));
+		// And the Tags and Bookmarks panels.
+		this.addChild(new ScopedTags(this.app, this.scope));
+		this.addChild(new ScopedBookmarks(this.app, this.scope));
 
 		// The Folder Focus Mode plugin: a separate focused folder in each window.
 		this.addChild(new FolderFocusCompat(this.app));

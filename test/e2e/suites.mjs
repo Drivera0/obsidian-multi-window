@@ -1071,3 +1071,65 @@ export async function scopedGraph() {
 	await app.vault.delete(folder("Alpha/Sub folder"), true);
 	await closeWindows();
 }
+
+/** The Tags and Bookmarks panels in a window that shows one folder cover that folder only. */
+export async function scopedPanels() {
+	await closeWindows();
+	const plugins = app.internalPlugins;
+	for (const id of ["tag-pane", "bookmarks"]) if (!plugins.getEnabledPluginById(id)) await plugins.plugins[id].enable(true);
+	const a1 = await app.vault.create("Alpha/Tagged.md", "#physics #shared\n#physics\n");
+	const b1 = await app.vault.create("Beta/Tagged.md", "#chemistry #shared\n");
+	await wait(1500);
+	const bookmarks = plugins.getEnabledPluginById("bookmarks");
+	const before = JSON.stringify(bookmarks.items);
+	bookmarks.addItem({ type: "file", path: "Alpha/Tagged.md" });
+	bookmarks.addItem({ type: "file", path: "Beta/Tagged.md" });
+	bookmarks.addItem({ type: "search", query: "anything" });
+	bookmarks.addItem({ type: "group", title: "Beta only", items: [{ type: "folder", path: "Beta" }] });
+
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const parent = mw.manager.getEditorLeaf(a).parent;
+	const tagLeaf = app.workspace.createLeafInParent(parent, 0);
+	await tagLeaf.setViewState({ type: "tag" });
+	const bmLeaf = app.workspace.createLeafInParent(parent, 0);
+	await bmLeaf.setViewState({ type: "bookmarks" });
+	await wait(1000);
+	const tagNames = () => (tagLeaf.view.updateTags(), Object.keys(tagLeaf.view.tagDoms).filter((t) => ["physics", "shared", "chemistry"].includes(t.replace(/^#/, "").toLowerCase())).map((t) => t.replace(/^#/, "").toLowerCase()).sort());
+	const shownBookmarks = () =>
+		bmLeaf.view.root.vChildren.children.filter((c) => !c.el.hasClass("is-filtered-out")).map((c) => c.item.path ?? c.item.query ?? c.item.title);
+	const bars = () => [tagLeaf, bmLeaf].map((l) => l.view.containerEl.querySelector(".mw-scope-bar")?.textContent ?? null);
+
+	check("unscoped, Tags lists the whole vault", tagNames(), ["chemistry", "physics", "shared"]);
+	check("and Bookmarks shows all", shownBookmarks().filter((p) => p !== undefined).slice(-4), ["Alpha/Tagged.md", "Beta/Tagged.md", "anything", "Beta only"]);
+	check("with no bars", bars(), [null, null]);
+
+	mw.scope.set(a.win, folder("Alpha"));
+	await wait(500);
+	check("scoped, Tags lists the folder's tags only", tagNames(), ["physics", "shared"]);
+	const tagDom = Object.entries(tagLeaf.view.tagDoms).find(([t]) => t.replace(/^#/, "").toLowerCase() === "physics")?.[1];
+	check("counted in that folder", tagDom?.el?.textContent?.match(/\d+/)?.[0] ?? tagDom?.innerEl?.parentElement?.textContent?.match(/\d+/)?.[0], "2");
+	const shown = shownBookmarks();
+	check("Bookmarks shows that folder's bookmarks and searches", [shown.includes("Alpha/Tagged.md"), shown.includes("anything")], [true, true]);
+	check("but not other folders' bookmarks or a group with none", [shown.includes("Beta/Tagged.md"), shown.includes("Beta only")], [false, false]);
+	check("both panels say so", bars(), ["In Alpha", "In Alpha"]);
+
+	tagLeaf.view.containerEl.querySelector(".mw-scope-bar .clickable-icon").click();
+	bmLeaf.view.containerEl.querySelector(".mw-scope-bar .clickable-icon").click();
+	await wait(300);
+	check("their buttons show the whole vault", [tagNames().includes("chemistry"), shownBookmarks().includes("Beta/Tagged.md")], [true, true]);
+
+	mw.scope.set(a.win, null);
+	await wait(300);
+	check("the whole vault again with no folder", [tagNames(), bars()], [["chemistry", "physics", "shared"], [null, null]]);
+	check("Obsidian's own tag counts are untouched", Object.keys(app.metadataCache.getTags()).some((t) => t.toLowerCase() === "#chemistry"), true);
+
+	tagLeaf.detach();
+	bmLeaf.detach();
+	bookmarks.items = JSON.parse(before);
+	bookmarks.onItemsChanged?.(true);
+	await bookmarks.saveData?.();
+	await app.vault.delete(a1);
+	await app.vault.delete(b1);
+	await closeWindows();
+}

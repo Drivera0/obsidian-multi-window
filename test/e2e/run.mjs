@@ -60,6 +60,7 @@ const PLAN = [
 	"newNotesInFolder",
 	"windowColors",
 	"scopedGraph",
+	"scopedPanels",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */

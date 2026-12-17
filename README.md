@@ -27,6 +27,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | New notes go into the window's folder, with a template per folder | ✅ |
 | Window colors: a color per window number or per folder | ✅ |
 | Graph per window: a window's graph shows its folder's notes only | ✅ |
+| Tags and Bookmarks per window: only the window folder's tags and bookmarks | ✅ |
 
 ## Install
 
@@ -107,6 +108,7 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - **New notes** made in that window go into the folder, however they are made (new note button or command, a link to a missing note, Canvas, Bases). Notes Obsidian already puts somewhere inside the folder stay there.
 - **Choose the template for new notes in this window's folder** gives the folder a template, filled into new notes there that are still empty. It supports `{{title}}`, `{{date}}`, `{{time}}`, `{{date:FORMAT}}` and `{{time:FORMAT}}`, using the Templates core plugin's date and time formats if set. A subfolder can have its own.
 - **Graph view** in that window shows the folder's notes only. A bar in its top-left corner shows the folder; its button shows the whole vault's graph instead, and back. The graph's own filter and color groups still apply. The local graph is not changed.
+- **Tags** in that window lists only the tags used in the folder's notes, with their counts there. **Bookmarks** shows only bookmarks of notes, folders and headings in the folder, plus bookmarked searches, graphs and web pages; a group shows while anything in it does. Both have the same bar and button as Search.
 - The quick switcher and links still cover the whole vault.
 
 ## Privacy
