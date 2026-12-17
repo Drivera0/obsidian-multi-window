@@ -32,6 +32,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Zoom per window, kept per window number | ✅ |
 | Arrange windows side by side or in a grid | ✅ |
 | Reading window: links clicked in other windows open there | ✅ |
+| Linked scrolling between windows | ✅ |
 
 ## Install
 
@@ -87,6 +88,11 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - **Open links from other windows in this window** makes the window you're in the reading window. A link clicked in any other window opens there, and the note you clicked it in stays put. A book mark above its number badge shows which window it is.
 - Ctrl/Cmd-click (new tab), links to a heading in the same note and links to notes that don't exist yet open where you clicked, as usual. Links clicked in the reading window itself open there as usual.
 - **Open links in the window they're clicked in** turns it off. The reading window is kept by number, after a restart too; the main window is number 1.
+
+### Linked scrolling
+
+- **Link or unlink this window's scrolling** links the window you're in. Scrolling the note in a linked window scrolls the note in every other linked window to the same place, as a share of its length (halfway down one is halfway down the other).
+- It works between different notes, in editing and reading view and in PDFs. A link mark above the number badge shows linked windows. Linked windows are kept by number, after a restart too; the main window is number 1.
 
 ### Arranging windows
 

@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, readingWindow: null });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
@@ -1312,4 +1312,53 @@ export async function readingWindow() {
 	check("and the mark is gone", [a.win.document.body.hasClass("mw-reading-window"), (await savedData()).prefs.readingWindow], [false, null]);
 	for (const l of app.workspace.getLeavesOfType("markdown")) if (l !== mainLeaf && l.view.containerEl.win === window) l.detach();
 	await closeWindows();
+}
+
+/** Linked scrolling: scrolling a linked window's note scrolls the other linked windows' notes to the same place. */
+export async function linkedScroll() {
+	await closeWindows();
+	const long = Array.from({ length: 400 }, (_, i) => `Line ${i}`).join("\n");
+	const f1 = await app.vault.create("Long one.md", long);
+	const f2 = await app.vault.create("Long two.md", long + "\n" + long);
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const mainLeaf = mw.manager.mainEditorLeaf();
+	await mainLeaf.openFile(f1);
+	await mw.manager.getEditorLeaf(a).openFile(f2);
+	await wait(800);
+	const scroller = (leaf) => [...leaf.view.containerEl.querySelectorAll(".cm-scroller")].find((e) => e.offsetParent !== null);
+	const s1 = scroller(mainLeaf);
+	const s2 = scroller(mw.manager.getEditorLeaf(a));
+	const share = (s) => Math.round((s.scrollTop / (s.scrollHeight - s.clientHeight)) * 100);
+	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
+	const scrollTo = async (s, pct) => {
+		s.scrollTop = (s.scrollHeight - s.clientHeight) * pct;
+		await wait(400);
+	};
+
+	await scrollTo(s1, 0.5);
+	check("unlinked, windows scroll on their own", share(s2), 0);
+	setActive(window);
+	run("toggle-linked-scroll");
+	setActive(a.win);
+	run("toggle-linked-scroll");
+	await wait(300);
+	check("both windows can be linked", (await savedData()).prefs.linkedScroll.sort(), [1, mw.groups.numberOf(a.win)].sort());
+	await scrollTo(s1, 0.5);
+	check("scrolling one scrolls the other to the same place", Math.abs(share(s2) - 50) <= 2, true);
+	await scrollTo(s2, 0.25);
+	check("and the other way round", Math.abs(share(s1) - 25) <= 2, true);
+
+	run("toggle-linked-scroll");
+	await wait(300);
+	await scrollTo(s1, 0.9);
+	check("unlinked again, it stays put", Math.abs(share(s2) - 25) <= 2, true);
+	setActive(window);
+	run("toggle-linked-scroll");
+	await wait(300);
+	check("nothing linked", (await savedData()).prefs.linkedScroll, []);
+	await closeWindows();
+	for (const l of app.workspace.getLeavesOfType("markdown")) if (l.view.file === f1) await l.setViewState({ type: "empty" });
+	await app.vault.delete(f1);
+	await app.vault.delete(f2);
 }
