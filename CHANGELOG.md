@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-17
+
 ### Added
 
 - **Arrange windows.** **Arrange windows side by side** puts the main window and every Multi Window window next to each other in equal columns, and **Arrange windows in a grid** puts them in a grid as square as possible, on the screen of the window you're in, above the taskbar. The main window comes first, then the others by number. Maximized and full-screen windows are restored first.
@@ -271,7 +273,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.13.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.14.0...HEAD
+[0.14.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.13.0...0.14.0
 [0.13.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.11.0...0.12.0
 [0.11.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.10.0...0.11.0
