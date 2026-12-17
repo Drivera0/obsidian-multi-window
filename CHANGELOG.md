@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
 ### Added
 
 - **Graph per window.** The graph view in a window that shows one folder shows that folder's notes only, subfolders included. A bar in its top-left corner says "In Alpha", with a button to show the whole vault's graph there instead (and back). The graph's own filter and color groups still work on top, and what you type in its filter is not changed. The local graph is not affected.
@@ -247,7 +249,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.0...0.7.1
