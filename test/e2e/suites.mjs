@@ -370,7 +370,7 @@ export async function windowGroups() {
 	check("each window saves its own folders", [Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-2")), Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-3"))], [true, true]);
 	check("each window has one badge", [badges(a), badges(b)], [["*2"], ["*3"]]);
 
-	await mw.groups.combine(b.win, nb, a.win);
+	await mw.groups.combine(b.win, 3, a.win);
 	await wait(800);
 	check("combining closes the dragged window", b.win.closed, true);
 	check("one window is left", mw.manager.getManagedWindows().length, 1);
