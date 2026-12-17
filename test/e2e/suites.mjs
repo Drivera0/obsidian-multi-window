@@ -1236,3 +1236,28 @@ export async function windowZoom() {
 	setActive(window);
 	await closeWindows();
 }
+
+/** Arrange windows side by side or in a grid on the screen of the window you're in. */
+export async function arrangeWindows() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	const bounds = (w) => w.electronWindow.getBounds();
+	const area = window.electron.remote.screen.getDisplayMatching(window.electronWindow.getBounds()).workArea;
+	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
+	setActive(window);
+	run("arrange-windows-side-by-side");
+	await wait(800);
+	const [m, x, y] = [bounds(window), bounds(a.win), bounds(b.win)];
+	const third = Math.round(area.width / 3);
+	check("side by side: three columns across the screen", [m.x, x.x, y.x].map((v) => v - area.x), [0, third, Math.round((area.width * 2) / 3)]);
+	check("each the screen's height", [m.height, x.height, y.height].every((h) => Math.abs(h - area.height) <= 2), true);
+	check("main window first, then by number", m.x < x.x && x.x < y.x, mw.groups.numberOf(a.win) < mw.groups.numberOf(b.win));
+	run("arrange-windows-grid");
+	await wait(800);
+	const [gm, gx, gy] = [bounds(window), bounds(a.win), bounds(b.win)];
+	check("grid: two on top, one below across", [gm.y === gx.y, gy.y > gm.y, Math.abs(gy.width - area.width) <= 2], [true, true, true]);
+	await closeWindows();
+	check("with only the main window, there is nothing to arrange", !!app.commands.findCommand("multi-window:arrange-windows-grid").checkCallback(true), false);
+}
