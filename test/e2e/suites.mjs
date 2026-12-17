@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {} });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {} });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
@@ -1183,6 +1183,56 @@ export async function scopedSwitcher() {
 	await close(p);
 	check("its own quick switcher is a fresh one, back to the folder", notes(await type((p = await open(a.win)), "note")), ["Alpha note"]);
 	await close(p);
+	setActive(window);
+	await closeWindows();
+}
+
+/** Each window can be zoomed on its own, kept per window number. */
+export async function windowZoom() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const n = mw.groups.numberOf(a.win);
+	const leaf = mw.manager.getEditorLeaf(a);
+	await leaf.openFile(app.vault.getAbstractFileByPath("Alpha/Alpha note.md"));
+	await wait(500);
+	const zoomOf = (win) => win.document.body.style.zoom || "1";
+	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
+
+	setActive(a.win);
+	run("zoom-in-window");
+	await wait(300);
+	check("Zoom in zooms this window", zoomOf(a.win), "1.1");
+	check("and not the main window", zoomOf(window), "1");
+	run("zoom-in-window");
+	run("zoom-in-window");
+	await wait(300);
+	check("in steps", zoomOf(a.win), "1.5");
+	check("saved for its window number", (await savedData()).prefs.windowZoom, { [n]: 1.5 });
+
+	// Clicks still land where they should in a zoomed window.
+	const cm = leaf.view.editor.cm;
+	const pos = 5;
+	const at = cm.coordsAtPos(pos);
+	check("the editor still finds the text you click on", cm.posAtCoords({ x: at.left + 1, y: (at.top + at.bottom) / 2 }), pos);
+
+	setActive(window);
+	run("zoom-out-window");
+	await wait(300);
+	check("the main window has its own zoom", [zoomOf(window), zoomOf(a.win)], ["0.9", "1.5"]);
+	run("reset-window-zoom");
+	await wait(300);
+	check("and resets to 100%", [zoomOf(window), (await savedData()).prefs.windowZoom], ["1", { [n]: 1.5 }]);
+
+	// A window opened later with the same number gets its zoom back.
+	await closeWindows();
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	check("a window with that number comes back zoomed", [mw.groups.numberOf(b.win), zoomOf(b.win)], [n, "1.5"]);
+	setActive(b.win);
+	run("reset-window-zoom");
+	await wait(300);
+	check("reset in it too", [zoomOf(b.win), (await savedData()).prefs.windowZoom], ["1", {}]);
 	setActive(window);
 	await closeWindows();
 }

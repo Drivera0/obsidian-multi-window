@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {} } };
+const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {} } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -19,7 +19,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
-			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" } },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 } },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -123,7 +123,12 @@ describe("prefs", () => {
 		assert.deepEqual(parseSavedData({ prefs: { autoColors: "no", folderColors: { A: "blue", B: "teal", C: "none", "": "red" } } }).prefs, {
 			autoColors: true,
 			folderColors: { A: "blue", C: "none" },
+			windowZoom: {},
 		});
+	});
+	it("keeps zooms of real window numbers within the zoom steps, other than 100%", () => {
+		const windowZoom = { "1": 1.5, "2": 1, "3": 9, "4": 0.1, x: 1.25, "0": 1.25, "5": "2", "6": 0.75 };
+		assert.deepEqual(parseSavedData({ prefs: { windowZoom } }).prefs.windowZoom, { "1": 1.5, "6": 0.75 });
 	});
 });
 
