@@ -12,9 +12,13 @@
 //   E2E_KEEP=1     keep the temp vault and profile afterwards
 //   E2E_ONLY       comma-separated suites to run instead of the whole plan
 //                  (restarts in between are kept), e.g. E2E_ONLY=windowGroups
+//   E2E_APP        "installer" to test the app version bundled with the
+//                  installer. By default the newest version your own Obsidian
+//                  downloaded (early access included) is copied into the test
+//                  profile, so the tests run on what you run.
 
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +52,12 @@ const PLAN = [
 	"folderFocus",
 	"smartPlugins",
 	"lighterMirrors",
+	"windowHotkeys",
+	"scopedSearch",
+	"savedLayouts",
+	"restart",
+	"layoutsAfterRestart",
+	"newNotesInFolder",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */
@@ -66,6 +76,38 @@ function obsidianPath() {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Your own Obsidian's profile folder, where it keeps the app updates it downloads. */
+function ownProfile() {
+	if (process.platform === "win32") return join(process.env.APPDATA ?? join(homedir(), "AppData/Roaming"), "obsidian");
+	if (process.platform === "darwin") return join(homedir(), "Library/Application Support/obsidian");
+	return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "obsidian");
+}
+
+/** "1.16.1" from "obsidian-1.16.1.asar", as numbers for sorting. */
+const versionOf = (name) => name.slice("obsidian-".length, -".asar".length).split(".").map(Number);
+const newer = (a, b) => {
+	const x = versionOf(a);
+	const y = versionOf(b);
+	for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+	return 0;
+};
+
+/**
+ * Copy the newest app update your Obsidian downloaded into the test profile,
+ * which Obsidian then loads instead of the installer's bundled version. Only
+ * reads your profile. Returns the version, or null for the installer's.
+ */
+function useOwnAppVersion(userData) {
+	if (process.env.E2E_APP === "installer") return null;
+	const dir = ownProfile();
+	if (!existsSync(dir)) return null;
+	const asars = readdirSync(dir).filter((n) => /^obsidian-\d+(\.\d+)*\.asar$/.test(n)).sort(newer);
+	const latest = asars[asars.length - 1];
+	if (!latest) return null;
+	copyFileSync(join(dir, latest), join(userData, latest));
+	return versionOf(latest).join(".");
+}
 
 function makeVault(root) {
 	const vault = join(root, "vault");
@@ -163,6 +205,8 @@ async function main() {
 	if (!existsSync(join(repo, "main.js"))) throw new Error("main.js not found: run npm run build first");
 	const root = mkdtempSync(join(tmpdir(), "multi-window-e2e-"));
 	const { userData } = makeVault(root);
+	const version = useOwnAppVersion(userData);
+	console.log(`Obsidian app ${version ?? "bundled with the installer"}\n`);
 	let failed = 0;
 	let passed = 0;
 	let session = await start(userData);

@@ -14,6 +14,17 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Search per window.** A Search panel in a window that shows one folder finds notes in that folder only. A bar under the search box says "In Alpha", with a button to search the whole vault from that panel (and back). The query you type is not changed, and other windows are not affected.
+- **Go to a window by number.** Commands **Go to window 1** to **Go to window 9** (1 is the main window) focus that window, showing it first if it is combined into another one. **Move this tab to window N** moves the note you're in to another window. Give them hotkeys in Settings → Hotkeys, for example Ctrl+Alt+1 to 9.
+- **Saved window layouts.** **Save this window's layout** stores a window's tabs, sidebars, folder, lock and size under a name. **Open a saved window layout** opens it in a new window, as many times as you like; **Delete a saved window layout** removes one. Layouts are kept in the plugin's `data.json`.
+- **New notes in the window's folder.** A new note made in a window that shows one folder goes into that folder, however it is made: the new note button or command, a link to a missing note, Canvas or Bases. **Choose the template for new notes in this window's folder** gives a folder its own template, with `{{title}}`, `{{date}}` and `{{time}}` like the Templates core plugin. It fills only notes that are still empty, so Obsidian's own default template (1.16) takes priority.
+
+### Fixed
+
+- Obsidian 1.16: the status bar in other windows stopped updating while another window covered them. Obsidian 1.16 counts a covered window as hidden, and 0.7.1 skipped redrawing hidden windows. They are redrawn again (still at most four times a second, and only when something changed).
+
 ## [0.7.1] - 2026-12-12
 
 ### Changed

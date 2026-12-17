@@ -746,3 +746,224 @@ export async function lighterMirrors() {
 	icon.remove();
 	await closeWindows();
 }
+
+/** Go to window N and move a tab to window N, by command. */
+export async function windowHotkeys() {
+	await closeWindows();
+	const run = (id) => app.commands.executeCommandById(ID + ":" + id);
+	// Shown in the command palette (and runnable by hotkey) right now.
+	const available = (id) => app.commands.findCommand(ID + ":" + id).checkCallback(true);
+	const leafWin = (l) => l.view?.containerEl?.win ?? l.getContainer().win;
+	const focusedWin = () => (app.workspace.activeLeaf ? leafWin(app.workspace.activeLeaf) : null);
+	const notesIn = (win) => {
+		const out = [];
+		app.workspace.iterateAllLeaves((l) => {
+			if (l.view.getViewType() === "markdown" && leafWin(l) === win && l.getRoot() !== app.workspace.leftSplit && l.getRoot() !== app.workspace.rightSplit) out.push(l.view.file?.path);
+		});
+		return out.sort();
+	};
+	const a = await mw.manager.openWindow();
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	const na = mw.groups.numberOf(a.win);
+	const nb = mw.groups.numberOf(b.win);
+	// Earlier suites can leave a number taken; use a number no window has.
+	let free = 2;
+	while (mw.groups.windowWith(free)) free++;
+	check("the new windows have numbers", na > 1 && nb > 1 && na !== nb, true);
+
+	const main = mw.manager.mainEditorLeaf();
+	await main.openFile(app.vault.getAbstractFileByPath("Root note.md"));
+	app.workspace.setActiveLeaf(main, { focus: true });
+	await wait(300);
+	check("go to window 3 works", run("go-to-window-" + nb), true);
+	await wait(500);
+	check("and focuses a tab in window 3", focusedWin() === b.win, true);
+	run("go-to-window-1");
+	await wait(500);
+	check("go to window 1 focuses the main window", focusedWin() === window, true);
+	check("there is no window 4 to go to", available("go-to-window-" + free), false);
+
+	// The focused note moves from the main window to window 2.
+	app.workspace.setActiveLeaf(main, { focus: true });
+	await wait(300);
+	check("moving a tab to window 2 works", run("move-tab-to-window-" + na), true);
+	await wait(1000);
+	check("the note is now in window 2", notesIn(a.win).includes("Root note.md"), true);
+	check("and gone from the main window", notesIn(window).includes("Root note.md"), false);
+	check("and window 2 has focus", focusedWin() === a.win, true);
+	check("a tab can't move to the window it is in", available("move-tab-to-window-" + na), false);
+	check("but can move back to the main window", available("move-tab-to-window-1"), true);
+
+	// Window 3 combined into window 2: going to 3 shows it there.
+	await mw.groups.combine(b.win, nb, a.win);
+	await wait(1500);
+	run("go-to-window-" + na);
+	await wait(1000);
+	check("window 2 is on screen", mw.groups.numberOf(a.win), na);
+	check("going to combined window 3 works", run("go-to-window-" + nb), true);
+	await wait(1500);
+	check("and shows it in its window", mw.groups.numberOf(a.win), nb);
+	await closeWindows();
+}
+
+/** A window's Search panel finds notes in that window's folder only. */
+export async function scopedSearch() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const searchIn = (win) => app.workspace.getLeavesOfType("search").find((l) => l.view.containerEl.win === win);
+	let leaf = searchIn(a.win);
+	check("the window has its own Search panel", !!leaf, true);
+	if (!leaf) return;
+	const mainLeaf = searchIn(window);
+	const found = (l) => [...l.view.dom.resultDomLookup.keys()].map((f) => f.path).sort();
+	const barText = (l) => l.view.containerEl.querySelector(".mw-search-scope")?.textContent ?? null;
+	const search = async (l, query) => {
+		await l.setViewState({ type: "search", state: { query } });
+		await wait(1000);
+	};
+	const all = ["Alpha/Alpha note.md", "Alpha/Sub/Sub note.md", "Beta/Beta note.md", "Root note.md"];
+
+	mw.scope.set(a.win, folder("Alpha"));
+	await search(leaf, "heading");
+	if (mainLeaf) await search(mainLeaf, "heading");
+	check("it finds notes in its folder only", found(leaf), ["Alpha/Alpha note.md", "Alpha/Sub/Sub note.md"]);
+	check("and says so", barText(leaf), "In Alpha");
+	check("the query is left as typed", leaf.view.getState().query, "heading");
+	if (mainLeaf) check("the main window still searches the whole vault", found(mainLeaf), all);
+	if (mainLeaf) check("and has no bar", barText(mainLeaf), null);
+
+	// A new note outside the folder is not added; one inside is.
+	await app.vault.create("Beta/New beta.md", "## heading\n");
+	await app.vault.create("Alpha/New alpha.md", "## heading\n");
+	await wait(1500);
+	check("new notes show only if inside the folder", found(leaf), ["Alpha/Alpha note.md", "Alpha/New alpha.md", "Alpha/Sub/Sub note.md"]);
+	await app.vault.delete(folder("Beta/New beta.md"));
+	await app.vault.delete(folder("Alpha/New alpha.md"));
+	await wait(800);
+
+	// The bar's button widens this panel to the whole vault, and back.
+	const button = () => leaf.view.containerEl.querySelector(".mw-search-scope .clickable-icon");
+	button().click();
+	await wait(1000);
+	check("the button searches the whole vault", found(leaf), all);
+	check("and the bar says so", barText(leaf), "Whole vault");
+	button().click();
+	await wait(1000);
+	check("and back to the folder", found(leaf), ["Alpha/Alpha note.md", "Alpha/Sub/Sub note.md"]);
+
+	// Another folder: results follow, and a widened panel goes back to the folder.
+	button().click();
+	await wait(500);
+	mw.scope.set(a.win, folder("Beta"));
+	await wait(1000);
+	check("a new folder changes the results", found(leaf), ["Beta/Beta note.md"]);
+	check("and the bar", barText(leaf), "In Beta");
+	mw.scope.set(a.win, null);
+	await wait(1000);
+	check("the whole vault again when the window shows it", found(leaf), all);
+	check("and no bar", barText(leaf), null);
+	await closeWindows();
+}
+
+/** Save a window's layout by name and open it again, even twice. */
+export async function savedLayouts() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	mw.scope.set(a.win, folder("Alpha"), true);
+	await mw.manager.getEditorLeaf(a).openFile(app.vault.getAbstractFileByPath("Alpha/Alpha note.md"));
+	mw.manager.setCollapsed(a, "right", true, false);
+	await wait(800);
+	const saved = mw.groups.layoutOf(a.win);
+	check("a window's layout can be saved", !!saved && saved.layout.length > 0, true);
+	check("without leaf ids", JSON.stringify(saved.layout).includes('"id"'), false);
+	await mw.persistence.saveLayout({ name: "Study", ...saved });
+	await wait(300);
+	check("it is in data.json", (await savedData()).layouts?.map((l) => l.name), ["Study"]);
+	await closeWindows();
+
+	const layout = (await mw.persistence.layouts()).find((l) => l.name === "Study");
+	const w1 = await mw.groups.openLayout(layout);
+	await wait(2000);
+	const m1 = mw.manager.managedFor(w1);
+	check("it opens in a new window of ours", !!m1, true);
+	check("with its folder and lock", { path: mw.scope.get(w1)?.folder.path, locked: mw.scope.get(w1)?.locked }, { path: "Alpha", locked: true });
+	check("its note", shownNotes(m1), ["Alpha/Alpha note.md"]);
+	check("its collapsed sidebar", [mw.manager.isCollapsed(m1, "left"), mw.manager.isCollapsed(m1, "right")], [false, true]);
+	check("and a number", mw.groups.numberOf(w1) > 1, true);
+
+	const w2 = await mw.groups.openLayout(layout);
+	await wait(2000);
+	const m2 = mw.manager.managedFor(w2);
+	check("it can be opened twice", !!m2 && w2 !== w1, true);
+	check("as separate windows", mw.groups.numberOf(w2) !== mw.groups.numberOf(w1), true);
+	const ids = [];
+	app.workspace.iterateAllLeaves((l) => ids.push(l.id));
+	check("with no tab ids shared", new Set(ids).size, ids.length);
+
+	await mw.persistence.deleteLayout("Study");
+	await wait(300);
+	check("a deleted layout is gone", (await savedData()).layouts, []);
+
+	// Kept for the restart (see layoutsAfterRestart).
+	await mw.persistence.saveLayout({ name: "Keep", ...mw.groups.layoutOf(w1) });
+	await closeWindows();
+}
+
+/** After a restart: the layout saved before it is still there, and window changes did not drop it. */
+export async function layoutsAfterRestart() {
+	await wait(2000);
+	check("a saved layout survives a restart", (await mw.persistence.layouts()).map((l) => l.name), ["Keep"]);
+	const w = await mw.groups.openLayout((await mw.persistence.layouts())[0]);
+	await wait(2000);
+	check("and opens", mw.scope.get(w)?.folder.path, "Alpha");
+	await wait(1000);
+	check("still saved after windows change", (await savedData()).layouts?.map((l) => l.name), ["Keep"]);
+	await mw.persistence.deleteLayout("Keep");
+	await closeWindows();
+}
+
+/** New notes made in a window that shows a folder go into it, with the folder's template. */
+export async function newNotesInFolder() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	mw.scope.set(a.win, folder("Alpha"));
+	setActive(a.win);
+	check("a new note's folder is the window's folder", app.fileManager.getNewFileParent("").path, "Alpha");
+	const made = await app.fileManager.createNewMarkdownFile(app.fileManager.getNewFileParent(""), "Made here");
+	check("and the note is made there", made.path, "Alpha/Made here.md");
+	setActive(window);
+	check("the main window keeps Obsidian's choice", app.fileManager.getNewFileParent("").path, "/");
+
+	// A template for the folder fills new notes there.
+	await app.vault.createFolder("Templates").catch(() => undefined);
+	await app.vault.create("Templates/Lecture.md", "# {{title}}\\nYear {{date:YYYY}}\\n");
+	await mw.persistence.setTemplate("Alpha", "Templates/Lecture.md");
+	setActive(a.win);
+	const note = await app.fileManager.createNewMarkdownFile(app.fileManager.getNewFileParent(""), "Lecture 1");
+	await wait(1200);
+	check("a new note there starts from the folder's template", await app.vault.read(note), "# Lecture 1\\nYear " + new Date().getFullYear() + "\\n");
+	check("the template setting is saved", (await savedData()).folderTemplates, { Alpha: "Templates/Lecture.md" });
+	await app.fileManager.renameFile(app.vault.getAbstractFileByPath("Templates/Lecture.md"), "Templates/Class.md");
+	await wait(800);
+	check("and follows a renamed template", (await savedData()).folderTemplates, { Alpha: "Templates/Class.md" });
+
+	// A note made with content already (another plugin, a paste) is left alone.
+	setActive(a.win);
+	const full = await app.fileManager.createNewMarkdownFile(app.fileManager.getNewFileParent(""), "Has text", "Mine\\n");
+	await wait(1200);
+	check("a note that already has text is left alone", await app.vault.read(full), "Mine\\n");
+
+	await mw.persistence.setTemplate("Alpha", null);
+	for (const p of ["Alpha/Made here.md", "Alpha/Lecture 1.md", "Alpha/Has text.md", "Templates/Class.md"]) {
+		const f = app.vault.getAbstractFileByPath(p);
+		if (f) await app.vault.delete(f);
+	}
+	const t = folder("Templates");
+	if (t) await app.vault.delete(t, true);
+	setActive(window);
+	await closeWindows();
+}

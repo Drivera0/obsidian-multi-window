@@ -1,14 +1,24 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { parseSavedData } from "../../src/savedData";
+import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [] };
+const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {} };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
 		const data = {
 			main: { scope: { path: "Alpha", locked: true } },
 			windows: [{ leafIds: ["a1", "b2"], scope: { path: "Beta", locked: false }, collapsed: { left: false, right: true } }],
+			layouts: [
+				{
+					name: "Physics",
+					layout: [{ type: "tabs", children: [] }],
+					scope: { path: "Physics", locked: true },
+					collapsed: { left: false, right: true },
+					size: { width: 1200, height: 800 },
+				},
+			],
+			folderTemplates: { Physics: "Templates/Lecture.md" },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -77,5 +87,48 @@ describe("parseSavedData", () => {
 		assert.equal(w.number, undefined);
 		assert.deepEqual(w.hidden?.map((h) => [h.number, h.layout.length]), [[6, 1]]);
 		assert.equal(w.shownIndex, 0);
+	});
+
+	it("keeps layouts with a name and columns, the first of each name, and a sane size", () => {
+		const col = [{ type: "split", children: [] }];
+		const collapsed = { left: false, right: false };
+		const data = {
+			layouts: [
+				{ name: " Notes ", layout: col, scope: null, collapsed, size: { width: 50, height: 800 } },
+				{ name: "Notes", layout: col, scope: null, collapsed, size: null },
+				{ name: "", layout: col, collapsed },
+				{ name: "No columns", layout: [], collapsed },
+				{ name: "No collapsed", layout: col },
+				{ name: "Big", layout: col, scope: { path: "A", locked: false }, collapsed: { left: true }, size: { width: 1000.4, height: 700 } },
+			],
+		};
+		assert.deepEqual(parseSavedData(data).layouts, [
+			{ name: "Notes", layout: col, scope: null, collapsed, size: null },
+			{ name: "Big", layout: col, scope: { path: "A", locked: false }, collapsed: { left: true, right: false }, size: { width: 1000, height: 700 } },
+		]);
+	});
+});
+
+describe("folderTemplates", () => {
+	it("keeps only non-empty folder and template paths", () => {
+		const data = { folderTemplates: { A: "T/a.md", "": "T/b.md", B: "", C: 3, D: null } };
+		assert.deepEqual(parseSavedData(data).folderTemplates, { A: "T/a.md" });
+		assert.deepEqual(parseSavedData({ folderTemplates: ["x"] }).folderTemplates, {});
+	});
+});
+
+describe("withoutLeafIds", () => {
+	it("drops leaf and split ids but leaves view state alone", () => {
+		const layout = [
+			{
+				id: "s1",
+				type: "split",
+				children: [{ id: "l1", type: "leaf", state: { type: "markdown", state: { file: "A.md", id: "keep" } } }],
+			},
+		];
+		assert.deepEqual(withoutLeafIds(layout), [
+			{ type: "split", children: [{ type: "leaf", state: { type: "markdown", state: { file: "A.md", id: "keep" } } }] },
+		]);
+		assert.equal(layout[0].id, "s1");
 	});
 });

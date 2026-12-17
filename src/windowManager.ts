@@ -178,6 +178,16 @@ export class WindowManager {
 		return this.leavesIn(m.container).find((l) => isEditorLeaf(l) && !this.isInSidebar(l, m)) ?? null;
 	}
 
+	/** The main window's current note tab, like currentEditorLeaf; a new tab in its main area if there is none. */
+	mainEditorLeaf(): WorkspaceLeaf {
+		const { workspace } = this.app;
+		const remembered = this.lastEditorLeaf.get(window);
+		if (remembered && isLeafAttached(this.app, remembered) && isEditorLeaf(remembered) && remembered.getRoot() === workspace.rootSplit) {
+			return remembered;
+		}
+		return workspace.getMostRecentLeaf(workspace.rootSplit) ?? workspace.createLeafInParent(workspace.rootSplit, 0);
+	}
+
 	/** Leaves in a window's left and right sidebar columns. */
 	sidebarLeaves(m: ManagedWindow): WorkspaceLeaf[] {
 		return [m.left, m.right].flatMap((col) => (col ? this.leavesIn(col) : []));

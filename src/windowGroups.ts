@@ -18,7 +18,7 @@ import {
 	useOwnFoldKey,
 } from "./internals";
 import { isSameOrInside, renameInLayout } from "./paths";
-import type { SavedHidden, SavedScope, Side } from "./savedData";
+import { SavedHidden, SavedLayout, SavedScope, Side, withoutLeafIds } from "./savedData";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 import { isEditorLeaf } from "./windows";
 
@@ -242,6 +242,15 @@ export class WindowGroups extends Component {
 		return members[shownIndex(members)]?.number ?? null;
 	}
 
+	/** The window that holds number `n`, shown or combined: the main window for 1. Null if no window has it. */
+	windowWith(n: number): Window | null {
+		if (n === 1) return window;
+		for (const [win, members] of this.groups) {
+			if (!win.closed && members.some((m) => m.number === n)) return win;
+		}
+		return null;
+	}
+
 	/** Every window combined in `win`, in badge order. */
 	membersOf(win: Window): MemberInfo[] {
 		return (this.groups.get(win) ?? []).map((m) => ({ number: m.number, shown: m.snapshot === null }));
@@ -368,6 +377,35 @@ export class WindowGroups extends Component {
 		} finally {
 			this.busy.delete(newWin);
 			this.changed(newWin);
+		}
+	}
+
+	// ---- saved layouts --------------------------------------------------------------------
+
+	/** The window on screen in `win`, ready to save as a named layout. Null if it is not one of ours. */
+	layoutOf(win: Window): Omit<SavedLayout, "name"> | null {
+		const m = this.manager.managedFor(win);
+		if (!m) return null;
+		const snapshot = this.capture(m);
+		const layout = withoutLeafIds(this.serialize(snapshot.items ?? []));
+		if (!layout.length) return null;
+		return { layout, scope: snapshot.scope, collapsed: snapshot.collapsed, size: { width: win.outerWidth, height: win.outerHeight } };
+	}
+
+	/** Open a saved layout in a new window with a number of its own. Its window, or null if it could not be built. */
+	async openLayout(saved: Omit<SavedLayout, "name">): Promise<Window | null> {
+		const leaf = this.app.workspace.openPopoutLeaf(saved.size ? { size: saved.size } : undefined);
+		await leaf.setViewState({ type: "empty" });
+		const container = leaf.getContainer();
+		const win = container.win;
+		this.groups.set(win, [{ number: lowestFree(this.allNumbers()), snapshot: null }]);
+		this.busy.add(win);
+		try {
+			const snapshot: Snapshot = { items: null, layout: saved.layout, scope: saved.scope, collapsed: { ...saved.collapsed }, scrolls: [], editor: null };
+			return (await this.showIn(container, win, snapshot, null)) ? win : null;
+		} finally {
+			this.busy.delete(win);
+			this.changed(win);
 		}
 	}
 

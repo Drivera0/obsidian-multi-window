@@ -21,6 +21,10 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Windows restore on restart with their display, scope, sidebars and tabs | ✅ |
 | Scope the main window too | ✅ |
 | Combine windows into one and switch between them with their numbers | ✅ |
+| Search per window: a window's Search finds notes in its folder only | ✅ |
+| Go to window N / move this tab to window N, by command or hotkey | ✅ |
+| Saved window layouts: save a window by name, open it again any time | ✅ |
+| New notes go into the window's folder, with a template per folder | ✅ |
 
 ## Install
 
@@ -64,6 +68,19 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - Closing a combined window closes every window in it.
 - Combined windows come back after a restart, still combined.
 
+### Going to a window by number
+
+- Commands **Go to window 1** to **Go to window 9** focus that window (1 is the main window). A window combined into another one is shown first.
+- **Move this tab to window N** moves the note you're in to window N, next to the tab you were using there.
+- The plugin sets no hotkeys of its own. Add them in Settings → Hotkeys, for example Ctrl+Alt+1 to 9 for **Go to window N**.
+
+### Saved window layouts
+
+- In a window, **Save this window's layout** asks for a name (its folder's name by default) and saves its tabs, sidebars, folder, lock, collapsed sidebars and size.
+- **Open a saved window layout** opens one in a new window. You can open the same layout more than once.
+- **Delete a saved window layout** removes one. Open windows are not affected.
+- For the main window, use Obsidian's Workspaces core plugin.
+
 ### After a restart
 
 - When you quit and reopen Obsidian, each window comes back on the same display, at the same size, with the same tabs and sidebars (Obsidian saves this), and with the same folder, lock and collapsed sidebars (the plugin saves these in its `data.json`). The main window keeps its folder too.
@@ -77,11 +94,14 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - Unlocked, the bar has buttons to go up to the parent folder, choose another folder, or show the whole vault. Right-clicking a folder in that window also offers **Show only this folder in this window**.
 - The main window works the same way: right-click a folder there → **Show only this folder in this window**, or use the commands below. Its title then starts with the folder name.
 - Commands for the window you are in: **Show only one folder in this window**, **Show the whole vault in this window**, **Lock or unlock this window's folder**.
-- Only the file explorer is scoped. Search, the quick switcher, links and graph still cover the whole vault.
+- **Search** in that window finds notes in the folder only. A bar under the search box shows the folder; its button searches the whole vault from that panel instead, and back.
+- **New notes** made in that window go into the folder, however they are made (new note button or command, a link to a missing note, Canvas, Bases). Notes Obsidian already puts somewhere inside the folder stay there.
+- **Choose the template for new notes in this window's folder** gives the folder a template, filled into new notes there that are still empty. It supports `{{title}}`, `{{date}}`, `{{time}}`, `{{date:FORMAT}}` and `{{time:FORMAT}}`, using the Templates core plugin's date and time formats if set. A subfolder can have its own.
+- The quick switcher, links and graph still cover the whole vault.
 
 ## Privacy
 
-The plugin makes no network requests and collects no data. It saves each window's folder, lock, collapsed sidebars and combined windows in its own `data.json` inside your vault, and each window's open folders in Obsidian's local storage, as Obsidian does for its own explorer. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
+The plugin makes no network requests and collects no data. It saves each window's folder, lock, collapsed sidebars and combined windows, your saved window layouts and folder templates in its own `data.json` inside your vault, and each window's open folders in Obsidian's local storage, as Obsidian does for its own explorer. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
 
 ## Known limitations
 
@@ -134,7 +154,7 @@ npm run test:e2e
 
 This builds the plugin, starts a separate Obsidian with its own profile on a throwaway vault in your temp folder, and checks every feature over Chrome's DevTools protocol: folder scoping, the folder bar and lock, commands, menus, drag and drop, the main window's folder, outline and backlinks per window, combining, switching and separating windows, and restoring windows across four restarts. Your own Obsidian, vaults and settings are not touched, and it can run while your Obsidian is open. Obsidian windows open and close on screen while it runs (about two minutes).
 
-It needs Obsidian installed. Set `OBSIDIAN_PATH` if it isn't in the default place, `E2E_PORT` to use another port than 9333, and `E2E_KEEP=1` to keep the test vault afterwards. Suites live in `test/e2e/suites.mjs`; each runs inside Obsidian and records checks with `check(name, actual, expected)`.
+It needs Obsidian installed. It runs on the newest Obsidian version your own Obsidian downloaded (early access included), copied into its own profile, and prints that version first; `E2E_APP=installer` runs it on the version bundled with the installer instead. Set `OBSIDIAN_PATH` if it isn't in the default place, `E2E_PORT` to use another port than 9333, and `E2E_KEEP=1` to keep the test vault afterwards. Suites live in `test/e2e/suites.mjs`; each runs inside Obsidian and records checks with `check(name, actual, expected)`.
 
 ### Release checks
 
