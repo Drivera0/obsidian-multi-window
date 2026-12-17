@@ -6,6 +6,7 @@ import { addLayoutCommands } from "./layouts";
 import { addTemplateCommand, NewNotesInFolder } from "./newNotes";
 import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
 import { Persistence } from "./persistence";
+import { ScopedGraph } from "./scopedGraph";
 import { ScopedSearch } from "./scopedSearch";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
@@ -124,6 +125,8 @@ export default class MultiWindowPlugin extends Plugin {
 
 		// Search panels find notes in their own window's folder.
 		this.addChild(new ScopedSearch(this.app, this.scope));
+		// And the graph view.
+		this.addChild(new ScopedGraph(this.app, this.scope));
 
 		// The Folder Focus Mode plugin: a separate focused folder in each window.
 		this.addChild(new FolderFocusCompat(this.app));

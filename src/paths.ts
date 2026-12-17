@@ -38,3 +38,9 @@ export function nameProblem(name: string): string | null {
 	if (name.startsWith(".")) return "A name can't start with a dot.";
 	return null;
 }
+
+/** A search query matching the notes in `folder` and its subfolders, and nothing else. */
+export function folderQuery(folder: string): string {
+	const escaped = folder.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+	return `path:/^${escaped}\\//`;
+}
