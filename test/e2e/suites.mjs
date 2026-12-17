@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {} });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, readingWindow: null });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
@@ -1260,4 +1260,56 @@ export async function arrangeWindows() {
 	check("grid: two on top, one below across", [gm.y === gx.y, gy.y > gm.y, Math.abs(gy.width - area.width) <= 2], [true, true, true]);
 	await closeWindows();
 	check("with only the main window, there is nothing to arrange", !!app.commands.findCommand("multi-window:arrange-windows-grid").checkCallback(true), false);
+}
+
+/** A reading window: links clicked in other windows open there. */
+export async function readingWindow() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const n = mw.groups.numberOf(a.win);
+	const readingLeaf = mw.manager.getEditorLeaf(a);
+	const mainLeaf = mw.manager.mainEditorLeaf();
+	await mainLeaf.openFile(app.vault.getAbstractFileByPath("Root note.md"));
+	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
+	const available = (id) => !!app.commands.findCommand("multi-window:" + id).checkCallback(true);
+	const path = (leaf) => leaf.view?.file?.path ?? null;
+
+	setActive(a.win);
+	check("no reading window at first", available("clear-reading-window"), false);
+	run("set-reading-window");
+	await wait(300);
+	check("a window can be made the reading window", (await savedData()).prefs.readingWindow, n);
+	check("and is marked", a.win.document.body.hasClass("mw-reading-window"), true);
+	check("it can't be made it twice", available("set-reading-window"), false);
+
+	const clickIn = (win, leaf) => {
+		setActive(win);
+		app.workspace.setActiveLeaf(leaf, { focus: false });
+	};
+	clickIn(window, mainLeaf);
+	await app.workspace.openLinkText("Beta note#Beta heading", "Root note.md", false);
+	await wait(800);
+	check("a link clicked in another window opens there", path(readingLeaf), "Beta/Beta note.md");
+	check("and the note you were in stays put", path(mainLeaf), "Root note.md");
+	clickIn(window, mainLeaf);
+	await app.workspace.openLinkText("Alpha note", "Root note.md", "tab");
+	await wait(500);
+	check("a link opened in a new tab opens where you are", app.workspace.getLeavesOfType("markdown").some((l) => l.view.containerEl.win === window && path(l) === "Alpha/Alpha note.md"), true);
+	check("and not in the reading window", path(readingLeaf), "Beta/Beta note.md");
+
+	clickIn(a.win, readingLeaf);
+	await app.workspace.openLinkText("Alpha note", "Beta/Beta note.md", false);
+	await wait(500);
+	check("links in the reading window itself open as usual", path(readingLeaf), "Alpha/Alpha note.md");
+
+	run("clear-reading-window");
+	await wait(300);
+	clickIn(window, mainLeaf);
+	await app.workspace.openLinkText("Beta note", "Root note.md", false);
+	await wait(500);
+	check("turned off, links open where they're clicked", [path(mainLeaf), path(readingLeaf)], ["Beta/Beta note.md", "Alpha/Alpha note.md"]);
+	check("and the mark is gone", [a.win.document.body.hasClass("mw-reading-window"), (await savedData()).prefs.readingWindow], [false, null]);
+	for (const l of app.workspace.getLeavesOfType("markdown")) if (l !== mainLeaf && l.view.containerEl.win === window) l.detach();
+	await closeWindows();
 }

@@ -15,6 +15,7 @@ import { WindowChrome } from "./windowChrome";
 import { addColorCommands, colorCss, WindowColors } from "./windowColors";
 import { addZoomCommands, WindowZoom } from "./windowZoom";
 import { addArrangeCommands } from "./windowArrange";
+import { addReadingCommands, ReadingWindow } from "./readingWindow";
 import { WindowContext } from "./windowContext";
 import { WindowGroups } from "./windowGroups";
 import { addWindowCommands } from "./windowHotkeys";
@@ -98,6 +99,8 @@ export default class MultiWindowPlugin extends Plugin {
 		// Go to window N, move this tab to window N.
 		addWindowCommands(this, this.manager, this.groups);
 		addArrangeCommands(this, this.manager, this.groups);
+		// A reading window: links clicked in other windows open there.
+		addReadingCommands(this, this.addChild(new ReadingWindow(this.app, this.manager, this.groups, this.persistence)), this.groups);
 		// Save a window's layout by name; open it again in a new window.
 		addLayoutCommands(this, this.groups, this.scope, this.persistence);
 		// New notes go into the folder of the window they are made in, with that folder's template.

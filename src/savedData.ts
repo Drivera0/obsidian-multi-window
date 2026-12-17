@@ -59,10 +59,12 @@ export interface SavedPrefs {
 	folderColors: Record<string, FolderColor>;
 	/** Zoom of a window number (1: the main window) other than 100%: number → zoom factor. */
 	windowZoom: Record<string, number>;
+	/** The window number where links clicked in other windows open, or null. */
+	readingWindow: number | null;
 }
 
 export function defaultPrefs(): SavedPrefs {
-	return { autoColors: true, folderColors: {}, windowZoom: {} };
+	return { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null };
 }
 
 function parsePrefs(x: unknown): SavedPrefs {
@@ -72,6 +74,7 @@ function parsePrefs(x: unknown): SavedPrefs {
 	for (const [folder, color] of Object.entries(asRecord(p?.folderColors) ?? {})) {
 		if (folder && isFolderColor(color)) prefs.folderColors[folder] = color;
 	}
+	if (typeof p?.readingWindow === "number" && Number.isInteger(p.readingWindow) && p.readingWindow >= 1) prefs.readingWindow = p.readingWindow;
 	for (const [n, zoom] of Object.entries(asRecord(p?.windowZoom) ?? {})) {
 		if (/^[1-9]\d*$/.test(n) && isZoom(zoom) && zoom !== 1) prefs.windowZoom[n] = zoom;
 	}

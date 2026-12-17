@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Reading window.** **Open links from other windows in this window** makes the window you're in the reading window: a link you click in any other window opens there, like a preview pane on a second screen, and the note you're writing in stays put. A book mark above its number badge shows which window it is. Ctrl/Cmd-click (new tab), links to a heading in the same note and links to notes that don't exist yet open as usual. **Open links in the window they're clicked in** turns it off. It is kept by window number, after a restart too.
+
 ## [0.14.0] - 2026-12-17
 
 ### Added

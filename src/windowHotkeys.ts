@@ -41,7 +41,7 @@ export function addWindowCommands(plugin: Plugin, manager: WindowManager, groups
 }
 
 /** Show window `n` (switching its combined window to it if needed) and return its window. */
-async function show(groups: WindowGroups, n: number): Promise<Window | null> {
+export async function showWindow(groups: WindowGroups, n: number): Promise<Window | null> {
 	const win = groups.windowWith(n);
 	if (!win) return null;
 	if (win !== window && groups.numberOf(win) !== n) await groups.switchTo(win, n);
@@ -49,7 +49,7 @@ async function show(groups: WindowGroups, n: number): Promise<Window | null> {
 }
 
 /** The leaf that new tabs in `win` go next to: its current note tab. */
-function editorLeafOf(manager: WindowManager, win: Window): WorkspaceLeaf | null {
+export function editorLeafOf(manager: WindowManager, win: Window): WorkspaceLeaf | null {
 	if (win === window) return manager.mainEditorLeaf();
 	const m = manager.managedFor(win);
 	return m ? manager.getEditorLeaf(m) : null;
@@ -61,7 +61,7 @@ function focus(app: App, win: Window, leaf: WorkspaceLeaf): void {
 }
 
 async function goToWindow(app: App, manager: WindowManager, groups: WindowGroups, n: number): Promise<void> {
-	const win = await show(groups, n);
+	const win = await showWindow(groups, n);
 	const leaf = win && editorLeafOf(manager, win);
 	if (win && leaf) focus(app, win, leaf);
 }
@@ -77,7 +77,7 @@ function movableLeaf(app: App, manager: WindowManager): WorkspaceLeaf | null {
 async function moveTabToWindow(app: App, manager: WindowManager, groups: WindowGroups, leaf: WorkspaceLeaf, n: number): Promise<void> {
 	const state = leaf.getViewState();
 	const eState: Record<string, unknown> = leaf.getEphemeralState() as Record<string, unknown>;
-	const win = await show(groups, n);
+	const win = await showWindow(groups, n);
 	const anchor = win && editorLeafOf(manager, win);
 	if (!win || !anchor) return;
 	// An empty tab is used as it is; otherwise the note gets a new tab next to the current one.

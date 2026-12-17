@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {} } };
+const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -19,7 +19,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
-			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 } },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, readingWindow: 3 },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -124,7 +124,13 @@ describe("prefs", () => {
 			autoColors: true,
 			folderColors: { A: "blue", C: "none" },
 			windowZoom: {},
+			readingWindow: null,
 		});
+	});
+	it("keeps a reading window only if it is a window number", () => {
+		for (const [x, want] of [[1, 1], [4, 4], [0, null], [2.5, null], ["2", null]] as const) {
+			assert.equal(parseSavedData({ prefs: { readingWindow: x } }).prefs.readingWindow, want);
+		}
 	});
 	it("keeps zooms of real window numbers within the zoom steps, other than 100%", () => {
 		const windowZoom = { "1": 1.5, "2": 1, "3": 9, "4": 0.1, x: 1.25, "0": 1.25, "5": "2", "6": 0.75 };
