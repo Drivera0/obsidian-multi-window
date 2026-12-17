@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
 ### Added
 
 - **Tags and Bookmarks per window.** In a window that shows one folder, the Tags panel lists only the tags used in that folder's notes, counted there, and the Bookmarks panel shows only the bookmarked notes, folders and headings in that folder. Bookmarked searches, graphs and web pages still show, and a bookmark group shows while anything in it does. Each panel has the same bar as Search, with a button to cover the whole vault from that panel instead. Your bookmarks and Obsidian's own tag counts are not changed.
@@ -253,7 +255,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.10.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.11.0...HEAD
+[0.11.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.1...0.8.0
