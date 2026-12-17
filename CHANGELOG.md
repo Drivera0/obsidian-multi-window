@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Quick switcher per window.** The quick switcher (Ctrl/Cmd+O) opened in a window that shows one folder suggests notes in that folder only, recent notes included. A bar under its search box says "In Alpha"; its button, or Ctrl/Cmd+Shift+A, switches that quick switcher to the whole vault and back. A note created from it goes into the folder, as before.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

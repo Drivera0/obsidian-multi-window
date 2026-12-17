@@ -9,6 +9,7 @@ import { Persistence } from "./persistence";
 import { ScopedGraph } from "./scopedGraph";
 import { ScopedBookmarks, ScopedTags } from "./scopedPanels";
 import { ScopedSearch } from "./scopedSearch";
+import { ScopedSwitcher } from "./scopedSwitcher";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
 import { addColorCommands, colorCss, WindowColors } from "./windowColors";
@@ -131,6 +132,8 @@ export default class MultiWindowPlugin extends Plugin {
 		// And the Tags and Bookmarks panels.
 		this.addChild(new ScopedTags(this.app, this.scope));
 		this.addChild(new ScopedBookmarks(this.app, this.scope));
+		// And the quick switcher.
+		this.addChild(new ScopedSwitcher(this.app, this.scope));
 
 		// The Folder Focus Mode plugin: a separate focused folder in each window.
 		this.addChild(new FolderFocusCompat(this.app));
