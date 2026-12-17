@@ -1,6 +1,8 @@
 // The shape of the plugin's data.json, and reading it back safely.
 // No Obsidian imports, so it can be unit tested.
 
+import { FolderColor, isFolderColor } from "./colors";
+
 export type Side = "left" | "right";
 
 export type SavedScope = { path: string; locked: boolean } | null;
@@ -46,6 +48,29 @@ export interface SavedData {
 	layouts: SavedLayout[];
 	/** Template for new notes made in a window showing a folder: folder path → template note path. */
 	folderTemplates: Record<string, string>;
+	prefs: SavedPrefs;
+}
+
+/** Choices the user made with the plugin's commands. */
+export interface SavedPrefs {
+	/** Color each window by its number, unless its folder has a color. On by default. */
+	autoColors: boolean;
+	/** Color for the windows of a folder: folder path → color, or "none". */
+	folderColors: Record<string, FolderColor>;
+}
+
+export function defaultPrefs(): SavedPrefs {
+	return { autoColors: true, folderColors: {} };
+}
+
+function parsePrefs(x: unknown): SavedPrefs {
+	const p = asRecord(x);
+	const prefs = defaultPrefs();
+	if (p?.autoColors === false) prefs.autoColors = false;
+	for (const [folder, color] of Object.entries(asRecord(p?.folderColors) ?? {})) {
+		if (folder && isFolderColor(color)) prefs.folderColors[folder] = color;
+	}
+	return prefs;
 }
 
 /**
@@ -65,7 +90,7 @@ export function parseSavedData(data: unknown): SavedData {
 	for (const [folder, template] of Object.entries(asRecord(d?.folderTemplates) ?? {})) {
 		if (folder && typeof template === "string" && template) folderTemplates[folder] = template;
 	}
-	return { main: { scope: parseScope(asRecord(d?.main)?.scope) }, windows, layouts, folderTemplates };
+	return { main: { scope: parseScope(asRecord(d?.main)?.scope) }, windows, layouts, folderTemplates, prefs: parsePrefs(d?.prefs) };
 }
 
 function parseLayout(x: unknown): SavedLayout | null {

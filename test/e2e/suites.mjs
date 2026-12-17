@@ -967,3 +967,51 @@ export async function newNotesInFolder() {
 	setActive(window);
 	await closeWindows();
 }
+
+/** Each window has a color: a strip on top and its number badge. A folder can have its own color. */
+export async function windowColors() {
+	await closeWindows();
+	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors = {}; });
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const n = mw.groups.numberOf(a.win);
+	const body = a.win.document.body;
+	const color = () => (body.hasClass("mw-colored-window") ? body.style.getPropertyValue("--mw-window-color") : null);
+	const badge = () => a.win.document.querySelector(".mw-window-badge.is-active")?.style.getPropertyValue("--mw-badge-color") ?? null;
+	const auto = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"][(n - 2) % 8];
+	check("a pop-out is colored by its number", color(), `var(--color-${auto})`);
+	check("so is its badge", badge(), `var(--color-${auto})`);
+	check("the strip is drawn", getComputedStyle(body, "::after").height, "3px");
+	check("the main window has no color", document.body.hasClass("mw-colored-window"), false);
+
+	mw.scope.set(a.win, folder("Alpha"));
+	setActive(a.win);
+	check("choosing a folder's color needs a folder", !!app.commands.findCommand("multi-window:choose-window-color").checkCallback(true), true);
+	await mw.persistence.updatePrefs((p) => { p.folderColors.Alpha = "blue"; });
+	await wait(300);
+	check("a folder's own color wins", [color(), badge()], ["var(--color-blue)", "var(--color-blue)"]);
+	mw.scope.set(window, folder("Alpha"));
+	await wait(300);
+	check("the main window showing that folder gets it too", document.body.style.getPropertyValue("--mw-window-color"), "var(--color-blue)");
+	mw.scope.set(window, null);
+	await wait(300);
+	check("and loses it again", document.body.hasClass("mw-colored-window"), false);
+
+	await mw.persistence.updatePrefs((p) => { p.folderColors.Alpha = "none"; });
+	await wait(300);
+	check("a folder can have no color", color(), null);
+	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
+	await wait(300);
+	check("automatic colors can be turned off", color(), null);
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {} });
+
+	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
+	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
+	await wait(800);
+	check("a folder's color follows a rename", (await savedData()).prefs.folderColors, { Alpha2: "green" });
+	await app.fileManager.renameFile(folder("Alpha2"), "Alpha");
+	await wait(800);
+	await mw.persistence.updatePrefs((p) => { p.folderColors = {}; });
+	setActive(window);
+	await closeWindows();
+}

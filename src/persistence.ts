@@ -1,8 +1,8 @@
 import { App, Component, Plugin, TFolder } from "obsidian";
-import { GROUP_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
+import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals";
-import { parseSavedData, SavedData, SavedLayout, SavedScope, SavedWindow, Side } from "./savedData";
+import { defaultPrefs, parseSavedData, SavedData, SavedLayout, SavedPrefs, SavedScope, SavedWindow, Side } from "./savedData";
 import type { WindowGroups } from "./windowGroups";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 
@@ -27,6 +27,7 @@ export class Persistence extends Component {
 	/** Window layouts saved by name. Read with the rest of data.json (see layoutsLoaded). */
 	private savedLayouts: SavedLayout[] = [];
 	private folderTemplates: Record<string, string> = {};
+	private savedPrefs: SavedPrefs = defaultPrefs();
 	private loaded: Promise<void> | null = null;
 	private mainScope: SavedScope = null;
 	private byWindow = new Map<Window, SavedWindow>();
@@ -108,6 +109,8 @@ export class Persistence extends Component {
 			const data = parseSavedData(d);
 			this.savedLayouts = data.layouts;
 			this.folderTemplates = data.folderTemplates;
+			this.savedPrefs = data.prefs;
+			this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
 		});
 		return this.loaded;
 	}
@@ -149,19 +152,40 @@ export class Persistence extends Component {
 		await this.save();
 	}
 
-	/** Follow a renamed file or folder in the template settings. */
-	async renameInTemplates(move: (path: string) => string): Promise<void> {
+	// ---- choices made with commands -------------------------------------------------------------
+
+	/** The saved choices as they are now (the defaults until data.json is read; PREFS_CHANGE_EVENT follows). */
+	prefs(): Readonly<SavedPrefs> {
+		return this.savedPrefs;
+	}
+
+	async updatePrefs(change: (prefs: SavedPrefs) => void): Promise<void> {
 		await this.layoutsLoaded();
-		const next: Record<string, string> = {};
+		change(this.savedPrefs);
+		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
+		await this.save();
+	}
+
+	/** Follow a renamed file or folder in folder templates and folder colors. */
+	async renamePaths(move: (path: string) => string): Promise<void> {
+		await this.layoutsLoaded();
 		let changed = false;
-		for (const [folder, template] of Object.entries(this.folderTemplates)) {
-			const f = move(folder);
-			const t = move(template);
-			if (f !== folder || t !== template) changed = true;
-			next[f] = t;
-		}
+		const remap = <T>(map: Record<string, T>, value: (v: T) => T): Record<string, T> => {
+			const next: Record<string, T> = {};
+			for (const [key, v] of Object.entries(map)) {
+				const k = move(key);
+				const nv = value(v);
+				if (k !== key || nv !== v) changed = true;
+				next[k] = nv;
+			}
+			return next;
+		};
+		const templates = remap(this.folderTemplates, (t) => move(t));
+		const colors = remap(this.savedPrefs.folderColors, (c) => c);
 		if (!changed) return;
-		this.folderTemplates = next;
+		this.folderTemplates = templates;
+		this.savedPrefs.folderColors = colors;
+		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
 		await this.save();
 	}
 
@@ -275,6 +299,7 @@ export class Persistence extends Component {
 			windows: this.entries,
 			layouts: this.savedLayouts,
 			folderTemplates: this.folderTemplates,
+			prefs: this.savedPrefs,
 		};
 		await this.plugin.saveData(data);
 	}

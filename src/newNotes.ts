@@ -44,7 +44,7 @@ export class NewNotesInFolder extends Component {
 		this.registerEvent(vault.on("create", (file) => void this.onCreate(file)));
 		this.registerEvent(
 			vault.on("rename", (file, oldPath) => {
-				void this.persistence.renameInTemplates((p) => (isSameOrInside(p, oldPath) ? file.path + p.slice(oldPath.length) : p));
+				void this.persistence.renamePaths((p) => (isSameOrInside(p, oldPath) ? file.path + p.slice(oldPath.length) : p));
 			}),
 		);
 	}

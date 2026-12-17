@@ -1,5 +1,5 @@
 import { App, Component, Menu, setTooltip } from "obsidian";
-import { GROUP_CHANGE_EVENT, SCOPE_CHANGE_EVENT } from "./events";
+import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT } from "./events";
 import { setMenuParent, type WindowConstructors } from "./internals";
 import type { WindowChrome } from "./windowChrome";
 import type { WindowGroups } from "./windowGroups";
@@ -46,6 +46,8 @@ export class WindowIndicator extends Component {
 		private groups: WindowGroups,
 		chrome: WindowChrome,
 		private labelFor?: (win: Window) => string | null,
+		/** The color of a window number's badge, as CSS properties, or null for none. */
+		private badgeColor?: (number: number, folder: string | null) => Record<string, string> | null,
 	) {
 		super();
 		chrome.onChromeCreated((m, footerEl) => {
@@ -64,7 +66,13 @@ export class WindowIndicator extends Component {
 		this.registerEvent(workspace.on("layout-change", () => this.update()));
 		this.registerEvent(workspace.on(GROUP_CHANGE_EVENT, () => this.update()));
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.forget(win)));
-		this.registerEvent(workspace.on(SCOPE_CHANGE_EVENT, (win) => this.applyTitle(win)));
+		this.registerEvent(
+			workspace.on(SCOPE_CHANGE_EVENT, (win) => {
+				this.applyTitle(win);
+				this.update();
+			}),
+		);
+		this.registerEvent(workspace.on(PREFS_CHANGE_EVENT, () => this.update()));
 	}
 
 	onunload(): void {
@@ -92,15 +100,19 @@ export class WindowIndicator extends Component {
 	// ---- badges -------------------------------------------------------------------------
 
 	private renderBadges(win: Window, box: HTMLElement): void {
-		const members = this.groups.membersOf(win);
-		const key = members.map((x) => `${x.number}${x.shown ? "*" : ""}`).join(",");
+		const members = this.groups.membersOf(win).map((x) => ({ ...x, color: this.badgeColor?.(x.number, x.folder) ?? null }));
+		const key = members.map((x) => `${x.number}${x.shown ? "*" : ""}${JSON.stringify(x.color)}`).join(",");
 		if (box.dataset.key === key) return;
 		box.dataset.key = key;
 		box.empty();
 		const combined = members.length > 1;
-		for (const { number, shown } of members) {
+		for (const { number, shown, color } of members) {
 			const badge = box.createDiv({ cls: "mw-window-badge", text: String(number) });
 			badge.toggleClass("is-active", shown);
+			if (color) {
+				badge.addClass("mw-badge-colored");
+				badge.setCssProps(color);
+			}
 			badge.draggable = true;
 			const tip = combined
 				? shown

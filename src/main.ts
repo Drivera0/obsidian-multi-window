@@ -9,6 +9,7 @@ import { Persistence } from "./persistence";
 import { ScopedSearch } from "./scopedSearch";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
+import { addColorCommands, colorCss, WindowColors } from "./windowColors";
 import { WindowContext } from "./windowContext";
 import { WindowGroups } from "./windowGroups";
 import { addWindowCommands } from "./windowHotkeys";
@@ -133,8 +134,24 @@ export default class MultiWindowPlugin extends Plugin {
 		// Outline, backlinks... follow the note active in their own window.
 		this.addChild(new WindowContext(this.app, this.manager));
 
+		// Each window's color: a strip along its top and its number badge.
+		const colors = this.addChild(new WindowColors(this.app, this.manager, this.groups, this.scope, this.persistence));
+		addColorCommands(this, this.scope, this.persistence);
+
 		const chrome = new WindowChrome(this.app, this.manager);
-		this.addChild(new WindowIndicator(this.app, this.manager, this.groups, chrome, (win) => this.scope.label(win)));
+		this.addChild(
+			new WindowIndicator(
+				this.app,
+				this.manager,
+				this.groups,
+				chrome,
+				(win) => this.scope.label(win),
+				(number, folder) => {
+					const color = colors.colorOf(number, folder);
+					return color ? colorCss(color, "--mw-badge-color") : null;
+				},
+			),
+		);
 		this.addChild(chrome);
 	}
 
