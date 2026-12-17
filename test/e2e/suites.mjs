@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {} });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {} });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
