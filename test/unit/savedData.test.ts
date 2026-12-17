@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {} };
+const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {} } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -19,6 +19,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" } },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -114,6 +115,15 @@ describe("folderTemplates", () => {
 		const data = { folderTemplates: { A: "T/a.md", "": "T/b.md", B: "", C: 3, D: null } };
 		assert.deepEqual(parseSavedData(data).folderTemplates, { A: "T/a.md" });
 		assert.deepEqual(parseSavedData({ folderTemplates: ["x"] }).folderTemplates, {});
+	});
+});
+
+describe("prefs", () => {
+	it("keeps automatic colors on unless turned off, and only known colors", () => {
+		assert.deepEqual(parseSavedData({ prefs: { autoColors: "no", folderColors: { A: "blue", B: "teal", C: "none", "": "red" } } }).prefs, {
+			autoColors: true,
+			folderColors: { A: "blue", C: "none" },
+		});
 	});
 });
 

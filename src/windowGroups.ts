@@ -44,6 +44,8 @@ export interface Snapshot {
 export interface MemberInfo {
 	number: number;
 	shown: boolean;
+	/** The folder it shows, or null for the whole vault. */
+	folder: string | null;
 }
 
 type GroupMember = Member<Snapshot>;
@@ -253,7 +255,11 @@ export class WindowGroups extends Component {
 
 	/** Every window combined in `win`, in badge order. */
 	membersOf(win: Window): MemberInfo[] {
-		return (this.groups.get(win) ?? []).map((m) => ({ number: m.number, shown: m.snapshot === null }));
+		return (this.groups.get(win) ?? []).map((m) => ({
+			number: m.number,
+			shown: m.snapshot === null,
+			folder: m.snapshot ? (m.snapshot.scope?.path ?? null) : (this.scope.get(win)?.folder.path ?? null),
+		}));
 	}
 
 	/** Pop-outs that hold a group, for "Combine with window N" menus. */

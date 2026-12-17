@@ -25,6 +25,7 @@ Every window works on the same vault in the same Obsidian process. Nothing is co
 | Go to window N / move this tab to window N, by command or hotkey | ✅ |
 | Saved window layouts: save a window by name, open it again any time | ✅ |
 | New notes go into the window's folder, with a template per folder | ✅ |
+| Window colors: a color per window number or per folder | ✅ |
 
 ## Install
 
@@ -68,6 +69,13 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 - Closing a combined window closes every window in it.
 - Combined windows come back after a restart, still combined.
 
+### Window colors
+
+- Each pop-out window has a color from its number, shown as a thin strip along the top of the window and on its number badge. The main window has none.
+- **Choose the color of this window's folder** (in a window showing one folder) gives that folder a color, or no color. Every window showing the folder uses it, the main window too, and so do its subfolders unless they have their own.
+- **Turn automatic window colors on or off** switches the colors by number. Folders with a color of their own keep it.
+- The colors are your theme's own red, orange, yellow, green, cyan, blue, purple and pink.
+
 ### Going to a window by number
 
 - Commands **Go to window 1** to **Go to window 9** focus that window (1 is the main window). A window combined into another one is shown first.
@@ -101,7 +109,7 @@ The plugin id changed from `obsidian-multi-window` to `multi-window` in 0.4.0 (p
 
 ## Privacy
 
-The plugin makes no network requests and collects no data. It saves each window's folder, lock, collapsed sidebars and combined windows, your saved window layouts and folder templates in its own `data.json` inside your vault, and each window's open folders in Obsidian's local storage, as Obsidian does for its own explorer. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
+The plugin makes no network requests and collects no data. It saves each window's folder, lock, collapsed sidebars and combined windows, your saved window layouts, folder templates and window colors in its own `data.json` inside your vault, and each window's open folders in Obsidian's local storage, as Obsidian does for its own explorer. It does not use Electron IPC or read anything outside the vault. Clicking the vault name in a window opens Obsidian's own vault switcher.
 
 ## Known limitations
 

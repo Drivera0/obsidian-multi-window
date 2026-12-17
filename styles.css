@@ -211,6 +211,29 @@ body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-actions {
 	cursor: grab;
 }
 
+/* Window colors (windowColors.ts): the badge in the window's color, filled lightly when on screen. */
+.mw-window-badge.mw-badge-colored {
+	border-color: var(--mw-badge-color);
+}
+
+.mw-window-badge.mw-badge-colored.is-active {
+	background-color: rgba(var(--mw-badge-color-rgb), 0.3);
+	color: var(--text-normal);
+}
+
+/* And a strip along the top of the window. */
+body.mw-colored-window::after {
+	content: "";
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 3px;
+	background-color: var(--mw-window-color);
+	pointer-events: none;
+	z-index: var(--layer-menu);
+}
+
 /* While a window number is dragged: every other window's ribbon is a place to drop it. */
 .mw-dragging-window .mw-ribbon {
 	transition: box-shadow var(--anim-duration-fast) ease-in-out;
