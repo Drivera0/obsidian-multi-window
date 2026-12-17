@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Added
 
 - **Search per window.** A Search panel in a window that shows one folder finds notes in that folder only. A bar under the search box says "In Alpha", with a button to search the whole vault from that panel (and back). The query you type is not changed, and other windows are not affected.
@@ -235,7 +237,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.8.0...HEAD
+[0.8.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.3...0.7.0
 [0.6.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.6.2...0.6.3
