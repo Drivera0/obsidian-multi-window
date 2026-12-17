@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
 ### Added
 
 - **Quick switcher per window.** The quick switcher (Ctrl/Cmd+O) opened in a window that shows one folder suggests notes in that folder only, recent notes included. A bar under its search box says "In Alpha"; its button, or Ctrl/Cmd+Shift+A, switches that quick switcher to the whole vault and back. A note created from it goes into the folder, as before.
@@ -259,7 +261,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.11.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.12.0...HEAD
+[0.12.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.11.0...0.12.0
 [0.11.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.8.0...0.9.0
