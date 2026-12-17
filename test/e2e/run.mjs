@@ -16,6 +16,9 @@
 //                  installer. By default the newest version your own Obsidian
 //                  downloaded (early access included) is copied into the test
 //                  profile, so the tests run on what you run.
+//   E2E_SHOW=1     show the test Obsidian's windows. By default they are
+//                  invisible (fully transparent, off the taskbar, ignoring the
+//                  mouse and never taking focus), so you can keep working.
 
 import { spawn } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,6 +32,39 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const manifest = JSON.parse(readFileSync(join(repo, "manifest.json"), "utf8"));
 const ID = manifest.id;
 const PORT = Number(process.env.E2E_PORT ?? 9333);
+const SHOW = !!process.env.E2E_SHOW;
+
+/**
+ * Run in the test Obsidian as soon as it can be reached, and after each
+ * restart: make every window it has or opens invisible (unless E2E_SHOW),
+ * and close the "Do you trust the author of this vault?" dialog a fresh test
+ * vault gets (enablePlugin turns plugins on itself). Windows stay "visible"
+ * to Chromium, so the plugin behaves as it does on screen.
+ */
+const QUIET = `(() => {
+	for (const m of document.querySelectorAll(".modal.mod-trust-folder")) m.querySelector(".modal-close-button")?.click();
+	if (${SHOW}) return true;
+	const remote = window.electron?.remote;
+	if (!remote) return false;
+	const hide = (w) => {
+		try {
+			w.setOpacity(0);
+			w.setSkipTaskbar(true);
+			w.setIgnoreMouseEvents(true);
+			w.setFocusable(false);
+		} catch {}
+	};
+	if (!window.__e2eQuiet) {
+		window.__e2eQuiet = true;
+		remote.app.on("browser-window-created", (_e, w) => {
+			hide(w);
+			w.once("ready-to-show", () => hide(w));
+			w.once("show", () => hide(w));
+		});
+	}
+	remote.BrowserWindow.getAllWindows().forEach(hide);
+	return true;
+})()`;
 
 /** Suites to run, in order. "restart" quits Obsidian and starts it again. */
 const PLAN = [
@@ -137,6 +173,8 @@ function makeVault(root) {
 	const userData = join(root, "userdata");
 	mkdirSync(userData, { recursive: true });
 	writeFileSync(join(userData, "obsidian.json"), JSON.stringify({ vaults: { e2etestvault0001: { path: vault, ts: Date.now(), open: true } } }));
+	// Where Obsidian puts the vault's window: off screen, so it doesn't flash before it can be made invisible.
+	if (!SHOW) writeFileSync(join(userData, "e2etestvault0001.json"), JSON.stringify({ x: -20000, y: -20000, width: 1200, height: 800, isMaximized: false }));
 	return { vault, userData };
 }
 
@@ -152,6 +190,7 @@ async function start(userData) {
 		await sleep(500);
 		const session = await connectMain(PORT).catch(() => null);
 		if (!session) continue;
+		await session.evaluate(QUIET).catch(() => undefined);
 		const ready = await session.evaluate("!!(app.workspace && app.workspace.layoutReady)").catch(() => false);
 		if (ready) return session;
 		session.close();
@@ -167,6 +206,8 @@ async function enablePlugin(session) {
 		return !!app.plugins.plugins[${JSON.stringify(ID)}];
 	})()`);
 	if (!ok) throw new Error(`plugin ${ID} did not load`);
+	// The trust dialog may have opened while we were connecting.
+	await session.evaluate(QUIET).catch(() => undefined);
 }
 
 /** Quit the test Obsidian by closing its main window, like a user would. */
