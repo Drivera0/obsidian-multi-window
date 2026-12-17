@@ -61,7 +61,9 @@ export class ScopedTags extends ScopedViews {
 	}
 
 	protected placeBar(view: View, bar: HTMLElement): void {
-		aboveContent(view, bar);
+		// Right above the tag list (in the panel's content from Obsidian 1.16, directly in the panel before).
+		const list = view.containerEl.querySelector(".tag-container");
+		if (list?.parentElement && bar.nextElementSibling !== list) list.parentElement.insertBefore(bar, list);
 	}
 }
 
