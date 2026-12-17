@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
 ### Added
 
 - **Reading window.** **Open links from other windows in this window** makes the window you're in the reading window: a link you click in any other window opens there, like a preview pane on a second screen, and the note you're writing in stays put. A book mark above its number badge shows which window it is. Ctrl/Cmd-click (new tab), links to a heading in the same note and links to notes that don't exist yet open as usual. **Open links in the window they're clicked in** turns it off. It is kept by window number, after a restart too.
@@ -277,7 +279,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.14.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.15.0...HEAD
+[0.15.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.14.0...0.15.0
 [0.14.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.13.0...0.14.0
 [0.13.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.11.0...0.12.0
