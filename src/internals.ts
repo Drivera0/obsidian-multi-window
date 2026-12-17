@@ -1260,3 +1260,97 @@ export function refilterGraph(view: unknown): void {
 		warnOnce("GraphView.dataEngine.updateSearch", err);
 	}
 }
+
+// ---- Tags and Bookmarks panels -----------------------------------------------------------
+
+/**
+ * Make a Tags panel count only the tags `counts()` returns (null: all of
+ * them, as usual). Wraps the view's `updateTags`, which reads
+ * `metadataCache.getTags()`: while it runs, that returns `counts()` instead.
+ */
+export function filterTagPane(app: App, view: unknown, counts: () => Record<string, number> | null): (() => void) | null {
+	try {
+		const cache = app.metadataCache as unknown as Record<string, unknown>;
+		if (typeof internal<{ updateTags: unknown }>(view)?.updateTags !== "function" || typeof cache.getTags !== "function") {
+			warnOnce("TagView.updateTags");
+			return null;
+		}
+		return wrapMethod(view as object, "updateTags", (call) => {
+			const limited = counts();
+			if (!limited) return call();
+			const had = Object.prototype.hasOwnProperty.call(cache, "getTags");
+			const before = cache.getTags;
+			cache.getTags = () => limited;
+			try {
+				return call();
+			} finally {
+				if (had) cache.getTags = before;
+				else delete cache.getTags;
+			}
+		});
+	} catch (err) {
+		warnOnce("TagView.updateTags", err);
+		return null;
+	}
+}
+
+/** Redraw a Tags panel. */
+export function refreshTagPane(view: unknown): void {
+	try {
+		const v = internal<{ updateTags: () => void }>(view);
+		if (typeof v?.updateTags === "function") v.updateTags();
+	} catch (err) {
+		warnOnce("TagView.updateTags", err);
+	}
+}
+
+/** A bookmark as the Bookmarks core plugin stores it. */
+export interface BookmarkItem {
+	type: string;
+	path?: string;
+}
+
+/**
+ * Hide bookmarks in a Bookmarks panel that `keep` rejects, on top of the
+ * panel's own search filter. A group shows while anything in it shows.
+ * Wraps the panel tree's `applySearchFilter`, which hides each row its
+ * `filter` rejects.
+ */
+export function filterBookmarks(view: unknown, keep: () => ((item: BookmarkItem) => boolean) | null): (() => void) | null {
+	try {
+		const tree = internal<{ filter: unknown; applySearchFilter: unknown }>(internal<{ tree: unknown }>(view)?.tree);
+		if (!tree || typeof tree.applySearchFilter !== "function") {
+			warnOnce("BookmarksView.tree");
+			return null;
+		}
+		const t = tree as unknown as { filter: ((row: unknown) => boolean) | null };
+		return wrapMethod(tree, "applySearchFilter", (call) => {
+			const ours = keep();
+			if (!ours) return call();
+			const theirs = t.filter;
+			t.filter = (row: unknown) => {
+				const item = internal<{ item: BookmarkItem }>(row)?.item;
+				if (item && !ours(item)) return false;
+				return theirs ? theirs(row) : true;
+			};
+			try {
+				return call();
+			} finally {
+				t.filter = theirs;
+			}
+		});
+	} catch (err) {
+		warnOnce("BookmarksView.tree", err);
+		return null;
+	}
+}
+
+/** Apply a Bookmarks panel's filters again. */
+export function refilterBookmarks(view: unknown): void {
+	try {
+		const tree = internal<{ applySearchFilter: () => void }>(internal<{ tree: unknown }>(view)?.tree);
+		if (typeof tree?.applySearchFilter === "function") tree.applySearchFilter();
+	} catch (err) {
+		warnOnce("BookmarksView.tree", err);
+	}
+}

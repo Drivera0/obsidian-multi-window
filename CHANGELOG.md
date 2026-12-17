@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- **Tags and Bookmarks per window.** In a window that shows one folder, the Tags panel lists only the tags used in that folder's notes, counted there, and the Bookmarks panel shows only the bookmarked notes, folders and headings in that folder. Bookmarked searches, graphs and web pages still show, and a bookmark group shows while anything in it does. Each panel has the same bar as Search, with a button to cover the whole vault from that panel instead. Your bookmarks and Obsidian's own tag counts are not changed.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
