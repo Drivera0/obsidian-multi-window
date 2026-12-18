@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-17
+
 ### Added
 
 - Bases per window: a Base (`.base` file) open in a window that shows one folder lists notes from that folder only, with the same bar and whole-vault button as Search. Bases embedded in notes are not changed.
@@ -329,7 +331,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...HEAD
+[0.23.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.19.0...0.20.0
