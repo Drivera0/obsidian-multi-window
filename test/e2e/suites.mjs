@@ -1710,3 +1710,54 @@ export async function homeNotes() {
 	await app.vault.delete(home);
 }
 
+
+
+/** Drag a note onto a window's ribbon or number to open it there. */
+export async function dropOnWindow() {
+	await closeWindows();
+	const a = await mw.manager.openWindow();
+	const b = await mw.manager.openWindow();
+	const c = await mw.manager.openWindow();
+	await wait(1500);
+	const [nb, nc] = [b, c].map((m) => mw.groups.numberOf(m.win));
+	await mw.manager.getEditorLeaf(a).openFile(app.vault.getAbstractFileByPath("Alpha/Alpha note.md"));
+	await mw.groups.combine(c.win, nc, b.win);
+	await wait(1000);
+	if (mw.groups.membersOf(b.win).find((m) => m.shown).number !== nb) await mw.groups.switchTo(b.win, nb);
+	await wait(500);
+	/** Drag `path` from the main window's file explorer and drop it on `target` in window m. */
+	const dropNote = async (path, m, target) => {
+		const item = mainExplorer().view.fileItems[path].selfEl;
+		const dt = new DataTransfer();
+		item.dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true }));
+		const el = target(m.win.document);
+		const over = new m.win.DragEvent("dragover", { dataTransfer: new m.win.DataTransfer(), bubbles: true, cancelable: true });
+		el.dispatchEvent(over);
+		const accepted = over.defaultPrevented;
+		const highlighted = m.win.document.querySelector(".mw-ribbon").hasClass("is-drop-target");
+		el.dispatchEvent(new m.win.DragEvent("drop", { dataTransfer: new m.win.DataTransfer(), bubbles: true, cancelable: true }));
+		item.dispatchEvent(new DragEvent("dragend", { dataTransfer: dt, bubbles: true }));
+		await wait(1000);
+		return { accepted, highlighted };
+	};
+	const ribbon = (d) => d.querySelector(".mw-ribbon .side-dock-actions") ?? d.querySelector(".mw-ribbon");
+	const got = await dropNote("Root note.md", a, ribbon);
+	check("a window's ribbon takes a note dragged from the file explorer", got, { accepted: true, highlighted: true });
+	check("and opens it there in a new tab, keeping the note it had", shownNotes(a).length === 1 && shownNotes(a)[0] === "Root note.md", true);
+	const tabs = [];
+	app.workspace.iterateAllLeaves((l) => {
+		if (l.getContainer() === a.container && l.view.getViewType() === "markdown") tabs.push(l.view.file.path);
+	});
+	check("both tabs are there", tabs.sort(), ["Alpha/Alpha note.md", "Root note.md"]);
+	check("the highlight goes away", a.win.document.querySelector(".mw-ribbon").hasClass("is-drop-target"), false);
+
+	// A top-level note: notes in a collapsed folder have no row in the explorer to drag.
+	await dropNote("Root note.md", b, (d) => [...d.querySelectorAll(".mw-window-badge")].find((e) => e.textContent === String(nc)));
+	check("dropped on the number of a window combined in, it shows that window with the note", [mw.groups.membersOf(b.win).find((m) => m.shown).number, shownNotes(b)], [nc, ["Root note.md"]]);
+
+	// Other drags (a window number) still combine windows, and plain text is not taken.
+	const plain = new a.win.DragEvent("dragover", { dataTransfer: new a.win.DataTransfer(), bubbles: true, cancelable: true });
+	ribbon(a.win.document).dispatchEvent(plain);
+	check("something that isn't a note is not taken", plain.defaultPrevented, false);
+	await closeWindows();
+}

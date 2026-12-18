@@ -1441,6 +1441,26 @@ export interface NativeWindow {
 	setFullScreen(on: boolean): void;
 }
 
+/** The path of the note being dragged with Obsidian's drag manager (from the file explorer, Search, a link...), or null. */
+export function draggedPath(app: App): string | null {
+	try {
+		const d = internal<{ type?: unknown; file?: unknown; linktext?: unknown; sourcePath?: unknown }>(internal<{ dragManager: { draggable: unknown } }>(app)?.dragManager?.draggable);
+		if (!d) return null;
+		if (d.type === "file") {
+			const path = internal<{ path: unknown }>(d.file)?.path;
+			return typeof path === "string" ? path : null;
+		}
+		if (d.type === "link" && typeof d.linktext === "string") {
+			const file = app.metadataCache.getFirstLinkpathDest(d.linktext.split("#")[0], typeof d.sourcePath === "string" ? d.sourcePath : "");
+			return file?.path ?? null;
+		}
+		return null;
+	} catch (err) {
+		warnOnce("app.dragManager", err);
+		return null;
+	}
+}
+
 /** The Electron window of a browser window: Obsidian sets `electronWindow` on each window it opens. */
 export function electronWindowOf(win: Window): NativeWindow | null {
 	try {

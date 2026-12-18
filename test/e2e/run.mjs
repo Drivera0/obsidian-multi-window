@@ -109,6 +109,7 @@ const PLAN = [
 	"focusMode",
 	"scopedBacklinks",
 	"homeNotes",
+	"dropOnWindow",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */

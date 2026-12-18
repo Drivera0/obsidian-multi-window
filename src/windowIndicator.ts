@@ -1,6 +1,7 @@
-import { App, Component, Menu, setTooltip } from "obsidian";
+import { App, Component, Menu, setTooltip, TFile } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT } from "./events";
-import { setMenuParent, type WindowConstructors } from "./internals";
+import { draggedPath, setMenuParent, type WindowConstructors } from "./internals";
+import { openFileInWindow } from "./windowHotkeys";
 import type { WindowChrome } from "./windowChrome";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
@@ -202,10 +203,27 @@ export class WindowIndicator extends Component {
 		void this.groups.separate(drag.win, drag.number, at);
 	}
 
-	/** A window's ribbon accepts window numbers dragged from other windows. */
+	/** The note being dragged with Obsidian's drag manager, if it is one. */
+	private draggedNote(): TFile | null {
+		const path = draggedPath(this.app);
+		const file = path ? this.app.vault.getAbstractFileByPath(path) : null;
+		return file instanceof TFile ? file : null;
+	}
+
+	/**
+	 * A window's ribbon accepts window numbers dragged from other windows, and
+	 * notes dragged from anywhere (file explorer, Search, links...), which
+	 * open in that window, or in the window whose number they are dropped on.
+	 */
 	private makeDropTarget(win: Window, ribbonEl: HTMLElement): void {
 		ribbonEl.addEventListener("dragover", (evt) => {
-			if (!this.drag) return;
+			if (!this.drag) {
+				if (!this.draggedNote()) return;
+				evt.preventDefault();
+				if (evt.dataTransfer) evt.dataTransfer.dropEffect = "copy";
+				ribbonEl.addClass("is-drop-target");
+				return;
+			}
 			evt.preventDefault();
 			const other = this.drag.win !== win;
 			if (evt.dataTransfer) evt.dataTransfer.dropEffect = other ? "move" : "none";
@@ -217,7 +235,17 @@ export class WindowIndicator extends Component {
 		});
 		ribbonEl.addEventListener("drop", (evt) => {
 			const drag = this.drag;
-			if (!drag) return;
+			if (!drag) {
+				const file = this.draggedNote();
+				if (!file) return;
+				evt.preventDefault();
+				evt.stopPropagation();
+				ribbonEl.removeClass("is-drop-target");
+				const badge = (evt.target as HTMLElement | null)?.closest?.(".mw-window-badge");
+				const n = Number(badge?.textContent) || this.groups.numberOf(win);
+				if (n) void openFileInWindow(this.app, this.manager, this.groups, file, n);
+				return;
+			}
 			evt.preventDefault();
 			drag.dropped = true;
 			// Combining a window on its own closes it, and its dragend may then

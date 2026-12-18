@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Drop a note on a window: drag a note from the file explorer, Search, Bookmarks or a link onto a pop-out's ribbon to open it there in a new tab (or its empty tab). Dropped on the number of a window combined into it, that window is shown with the note. The ribbon lights up while a note is over it. Tabs are moved with **Move this tab to window N** as before.
+
 ## [0.21.0] - 2026-12-17
 
 ### Added
