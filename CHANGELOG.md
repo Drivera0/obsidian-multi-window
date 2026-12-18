@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-17
+
 ### Added
 
 - Home note per folder: a window opened on a folder (or set to show one) with an empty tab opens that folder's home note: the note chosen with **Choose the home note of this window's folder**, else a note named like the folder (`Physics/Physics.md`), else its `index` or `README` note. A tab already showing a note is left alone. **Turn folder home notes on or off** switches it; it is on by default. A chosen home note follows renames.
@@ -317,7 +319,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...HEAD
+[0.21.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.17.0...0.18.0
