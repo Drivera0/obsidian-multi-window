@@ -190,7 +190,7 @@ export class Persistence extends Component {
 		await this.save();
 	}
 
-	/** Follow a renamed file or folder in folder templates and folder colors. */
+	/** Follow a renamed file or folder in folder templates, colors and home notes. */
 	async renamePaths(move: (path: string) => string): Promise<void> {
 		await this.layoutsLoaded();
 		let changed = false;
@@ -206,9 +206,11 @@ export class Persistence extends Component {
 		};
 		const templates = remap(this.folderTemplates, (t) => move(t));
 		const colors = remap(this.savedPrefs.folderColors, (c) => c);
+		const homes = remap(this.savedPrefs.homeNotes, (h) => move(h));
 		if (!changed) return;
 		this.folderTemplates = templates;
 		this.savedPrefs.folderColors = colors;
+		this.savedPrefs.homeNotes = homes;
 		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
 		await this.save();
 	}

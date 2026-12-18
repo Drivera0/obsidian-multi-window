@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Home note per folder: a window opened on a folder (or set to show one) with an empty tab opens that folder's home note: the note chosen with **Choose the home note of this window's folder**, else a note named like the folder (`Physics/Physics.md`), else its `index` or `README` note. A tab already showing a note is left alone. **Turn folder home notes on or off** switches it; it is on by default. A chosen home note follows renames.
+
 ## [0.20.0] - 2026-12-17
 
 ### Added

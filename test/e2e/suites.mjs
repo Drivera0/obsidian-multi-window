@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, readingWindow: null, linkedScroll: [] });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, homeNotes: {}, homeNotesOn: true, readingWindow: null, linkedScroll: [] });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
@@ -1651,3 +1651,62 @@ export async function scopedBacklinks() {
 	await closeWindows();
 	for (const f of [fa, fb, fc]) await app.vault.delete(f);
 }
+
+/** Home note per folder: a window that starts showing a folder opens its home note. */
+export async function homeNotes() {
+	await closeWindows();
+	await mw.persistence.updatePrefs((p) => {
+		p.homeNotes = {};
+		p.homeNotesOn = true;
+	});
+	const home = await app.vault.create("Alpha/Alpha.md", "# Alpha home\n");
+	const openOn = async (path) => {
+		const m = await mw.manager.openWindow();
+		await wait(1500);
+		mw.scope.set(m.win, folder(path), true);
+		await wait(800);
+		return m;
+	};
+	const a = await openOn("Alpha");
+	check("a window opened on a folder opens the note named like it", shownNotes(a), ["Alpha/Alpha.md"]);
+	const b = await openOn("Beta");
+	check("a folder with no home note leaves the tab empty", shownNotes(b), []);
+
+	await mw.persistence.updatePrefs((p) => {
+		p.homeNotes = { Alpha: "Alpha/Alpha note.md" };
+	});
+	const c = await openOn("Alpha");
+	check("a chosen home note comes first", shownNotes(c), ["Alpha/Alpha note.md"]);
+
+	const d = await mw.manager.openWindow();
+	await wait(1500);
+	await mw.manager.getEditorLeaf(d).openFile(app.vault.getAbstractFileByPath("Root note.md"));
+	mw.scope.set(d.win, folder("Alpha"), false);
+	await wait(800);
+	check("a window already showing a note keeps it", shownNotes(d), ["Root note.md"]);
+
+	setActive(c.win);
+	check("Choose the home note of this window's folder is offered in a window showing a folder", !!app.commands.findCommand("multi-window:choose-home-note").checkCallback(true), true);
+	setActive(window);
+
+	// vault.rename: fileManager.renameFile can stop to ask whether to update links.
+	await app.vault.rename(app.vault.getAbstractFileByPath("Alpha/Alpha note.md"), "Alpha/Alpha note renamed.md");
+	await wait(800);
+	check("the chosen note follows a rename", (await savedData()).prefs.homeNotes, { Alpha: "Alpha/Alpha note renamed.md" });
+	await app.vault.rename(app.vault.getAbstractFileByPath("Alpha/Alpha note renamed.md"), "Alpha/Alpha note.md");
+	await wait(800);
+
+	app.commands.executeCommandById("multi-window:toggle-home-notes");
+	await wait(300);
+	check("they can be turned off", (await savedData()).prefs.homeNotesOn, false);
+	const e = await openOn("Alpha");
+	check("then a window opened on a folder stays empty", shownNotes(e), []);
+	await mw.persistence.updatePrefs((p) => {
+		p.homeNotes = {};
+		p.homeNotesOn = true;
+	});
+	await closeWindows();
+	for (const l of app.workspace.getLeavesOfType("markdown")) if (l.view.file === home) await l.setViewState({ type: "empty" });
+	await app.vault.delete(home);
+}
+

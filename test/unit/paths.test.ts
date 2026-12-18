@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { folderQuery, isSameOrInside, nameProblem, renameInLayout, templateFor } from "../../src/paths";
+import { folderQuery, homeNoteFor, isSameOrInside, nameProblem, renameInLayout, templateFor } from "../../src/paths";
 
 const mover = (oldPath: string, path: string) => (p: string) => (isSameOrInside(p, oldPath) ? path + p.slice(oldPath.length) : p);
 
@@ -77,5 +77,27 @@ describe("folderQuery", () => {
 		const re = new RegExp(folderQuery("Math (1+1)/Ch. 2").slice("path:/".length, -1));
 		assert.equal(re.test("Math (1+1)/Ch. 2/Note.md"), true);
 		assert.equal(re.test("Math 11/Ch. 2/Note.md"), false);
+	});
+});
+
+describe("homeNoteFor", () => {
+	const files = ["Physics/Lecture 1.md", "Physics/physics.md", "Physics/index.md", "Physics/Sub/Physics.md", "Chem/README.md", "Chem/Notes.md", "Bio/Sub/index.md", "Physics/Start.md"];
+	it("uses the note chosen for the folder", () => {
+		assert.equal(homeNoteFor("Physics", files, "Physics/Start.md"), "Physics/Start.md");
+	});
+	it("ignores a chosen note that is gone or outside the folder", () => {
+		assert.equal(homeNoteFor("Physics", files, "Physics/Gone.md"), "Physics/physics.md");
+		assert.equal(homeNoteFor("Physics", files, "Chem/Notes.md"), "Physics/physics.md");
+	});
+	it("then a note named like the folder, in any case, directly in it", () => {
+		assert.equal(homeNoteFor("Physics/Sub", files, null), null, "named like its parent, not like Sub");
+		assert.equal(homeNoteFor("Physics", files, null), "Physics/physics.md");
+	});
+	it("then its index or README note", () => {
+		assert.equal(homeNoteFor("Chem", files, null), "Chem/README.md");
+		assert.equal(homeNoteFor("Physics", files.filter((f) => f !== "Physics/physics.md"), null), "Physics/index.md");
+	});
+	it("not one in a subfolder, and none if there is none", () => {
+		assert.equal(homeNoteFor("Bio", files, null), null);
 	});
 });

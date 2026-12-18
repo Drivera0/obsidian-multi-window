@@ -44,3 +44,22 @@ export function folderQuery(folder: string): string {
 	const escaped = folder.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 	return `path:/^${escaped}\\//`;
 }
+
+/**
+ * The home note of `folder`, from the paths of its files: the note chosen
+ * for it if it still exists in it, else a note named like the folder
+ * ("Physics/Physics.md"), else its index or README note. Null if none.
+ */
+export function homeNoteFor(folder: string, files: readonly string[], chosen: string | null): string | null {
+	const inside = files.filter((p) => isSameOrInside(p, folder) && p !== folder);
+	if (chosen && inside.includes(chosen)) return chosen;
+	const prefix = folder ? folder + "/" : "";
+	const name = folder.slice(folder.lastIndexOf("/") + 1);
+	const direct = inside.filter((p) => !p.slice(prefix.length).includes("/") && p.toLowerCase().endsWith(".md"));
+	for (const want of [name, "index", "readme"]) {
+		if (!want) continue;
+		const found = direct.find((p) => p.slice(prefix.length, -3).toLowerCase() === want.toLowerCase());
+		if (found) return found;
+	}
+	return null;
+}

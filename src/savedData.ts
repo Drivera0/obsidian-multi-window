@@ -97,6 +97,10 @@ export interface SavedPrefs {
 	windowTheme: Record<string, WindowTheme>;
 	/** Window numbers in focus mode, with which sidebars were open before, to open again after. */
 	focusMode: Record<string, Record<Side, boolean>>;
+	/** The home note chosen for a folder: folder path → note path. */
+	homeNotes: Record<string, string>;
+	/** Open a folder's home note in a window that starts showing it. On by default. */
+	homeNotesOn: boolean;
 	/** The window number where links clicked in other windows open, or null. */
 	readingWindow: number | null;
 	/** Window numbers whose scrolling is linked. */
@@ -104,7 +108,7 @@ export interface SavedPrefs {
 }
 
 export function defaultPrefs(): SavedPrefs {
-	return { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, readingWindow: null, linkedScroll: [] };
+	return { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, homeNotes: {}, homeNotesOn: true, readingWindow: null, linkedScroll: [] };
 }
 
 function parsePrefs(x: unknown): SavedPrefs {
@@ -124,6 +128,10 @@ function parsePrefs(x: unknown): SavedPrefs {
 	for (const [n, theme] of Object.entries(asRecord(p?.windowTheme) ?? {})) {
 		if (/^[1-9]\d*$/.test(n) && (theme === "light" || theme === "dark")) prefs.windowTheme[n] = theme;
 	}
+	for (const [folder, note] of Object.entries(asRecord(p?.homeNotes) ?? {})) {
+		if (folder && typeof note === "string" && note) prefs.homeNotes[folder] = note;
+	}
+	if (p?.homeNotesOn === false) prefs.homeNotesOn = false;
 	for (const [n, open] of Object.entries(asRecord(p?.focusMode) ?? {})) {
 		const sides = asRecord(open);
 		if (/^[1-9]\d*$/.test(n) && sides) prefs.focusMode[n] = { left: sides.left === true, right: sides.right === true };

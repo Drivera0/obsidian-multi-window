@@ -33,6 +33,7 @@ Show just one folder in a window, locked or not (the main window too). In that w
 | Search, Graph, Tags, Bookmarks, Backlinks | only the folder; a bar in each panel has a button for the whole vault |
 | Quick switcher (Ctrl/Cmd+O) | only the folder's notes; Ctrl/Cmd+Shift+A for the whole vault |
 | New notes | go into the folder, however they're made, with an optional template per folder |
+| Home note | opens when a window opens on the folder: one you choose, a note named like the folder, or its index or README |
 
 Links still reach the whole vault.
 
@@ -74,6 +75,8 @@ The plugin adds no hotkeys of its own. Add the ones you want in **Settings → H
 | Save / Open / Delete a saved window layout | Keep a window's tabs, folder and sidebars by name |
 | Choose the template for new notes in this window's folder | A template for the folder's new notes |
 | Choose the color of this window's folder | A color for the folder's windows |
+| Choose the home note of this window's folder | The note a window opening on this folder shows |
+| Turn folder home notes on or off | Open (or not) a folder's home note in new windows |
 | Turn automatic window colors on or off | Colors by window number |
 | Zoom in / Zoom out / Reset this window's zoom | Zoom one window, 50% to 300% |
 | Use the light / dark theme in this window | Light or dark for this window only |
@@ -114,7 +117,7 @@ Every release's files carry a [GitHub build attestation](https://docs.github.com
 The plugin makes no network requests and collects no data. It keeps its settings in its own `data.json` in your vault:
 
 - each window's folder, lock, sidebars, color, zoom, light or dark, focus mode, and combined windows;
-- saved layouts, sessions and folder templates;
+- saved layouts, sessions, folder templates and home notes;
 - the reading window and linked windows.
 
 Each window's open folders are kept in Obsidian's local storage, as Obsidian does for its own explorer. It doesn't use Electron IPC or read anything outside the vault.
