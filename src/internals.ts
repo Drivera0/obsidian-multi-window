@@ -1406,10 +1406,15 @@ export function electronWindowOf(win: Window): NativeWindow | null {
 
 /** The work area (the screen minus the taskbar or dock) of the screen `native` is on, through Electron's screen module. */
 export function screenWorkArea(native: NativeWindow): { x: number; y: number; width: number; height: number } | null {
+	return workAreaNear(native.getBounds());
+}
+
+/** The work area of the screen `rect` is most on, or the nearest screen if it is on none (a screen since unplugged). */
+export function workAreaNear(rect: { x: number; y: number; width: number; height: number }): { x: number; y: number; width: number; height: number } | null {
 	try {
 		type Screen = { getDisplayMatching: (r: object) => { workArea: { x: number; y: number; width: number; height: number } } };
 		const remote = internal<{ remote: { screen?: Screen } }>(internal<{ electron: unknown }>(window)?.electron)?.remote;
-		const area = remote?.screen?.getDisplayMatching(native.getBounds())?.workArea;
+		const area = remote?.screen?.getDisplayMatching(rect)?.workArea;
 		if (area && [area.x, area.y, area.width, area.height].every(Number.isFinite)) return area;
 		warnOnce("electron.remote.screen");
 		return null;

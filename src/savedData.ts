@@ -41,11 +41,43 @@ export interface SavedLayout {
 	size: { width: number; height: number } | null;
 }
 
+/** A window's place on screen, in screen pixels. */
+export interface SavedBounds {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** One window of a session's window (several if windows were combined): its number and layout. */
+export type SessionMember = SavedHidden;
+
+/** One window of a session (several members if windows were combined). */
+export interface SessionWindow {
+	members: SessionMember[];
+	/** The number on screen. */
+	shown: number;
+	bounds: SavedBounds | null;
+}
+
+/** Every window at once, saved under a name (see sessions.ts). */
+export interface SavedSession {
+	name: string;
+	/** The main window's folder and place; its tabs are left to Obsidian. */
+	main: { scope: SavedScope; bounds: SavedBounds | null };
+	windows: SessionWindow[];
+	/** Zoom, reading window and linked scrolling of the session's window numbers. */
+	zoom: Record<string, number>;
+	readingWindow: number | null;
+	linkedScroll: number[];
+}
+
 export interface SavedData {
 	/** The main window's folder. */
 	main: { scope: SavedScope };
 	windows: SavedWindow[];
 	layouts: SavedLayout[];
+	sessions: SavedSession[];
 	/** Template for new notes made in a window showing a folder: folder path → template note path. */
 	folderTemplates: Record<string, string>;
 	prefs: SavedPrefs;
@@ -99,11 +131,58 @@ export function parseSavedData(data: unknown): SavedData {
 		// Names are unique: the first one wins.
 		if (l && !layouts.some((x) => x.name === l.name)) layouts.push(l);
 	}
+	const sessions: SavedSession[] = [];
+	for (const s of Array.isArray(d?.sessions) ? d.sessions.map(parseSession) : []) {
+		if (s && !sessions.some((x) => x.name === s.name)) sessions.push(s);
+	}
 	const folderTemplates: Record<string, string> = {};
 	for (const [folder, template] of Object.entries(asRecord(d?.folderTemplates) ?? {})) {
 		if (folder && typeof template === "string" && template) folderTemplates[folder] = template;
 	}
-	return { main: { scope: parseScope(asRecord(d?.main)?.scope) }, windows, layouts, folderTemplates, prefs: parsePrefs(d?.prefs) };
+	return { main: { scope: parseScope(asRecord(d?.main)?.scope) }, windows, layouts, sessions, folderTemplates, prefs: parsePrefs(d?.prefs) };
+}
+
+function parseBounds(x: unknown): SavedBounds | null {
+	const b = asRecord(x);
+	if (!b) return null;
+	const { x: left, y: top, width, height } = b;
+	const coord = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 100000;
+	const size = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 100 && n <= 20000;
+	if (!coord(left) || !coord(top) || !size(width) || !size(height)) return null;
+	return { x: Math.round(left), y: Math.round(top), width: Math.round(width), height: Math.round(height) };
+}
+
+const isNumberKey = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1;
+
+function parseSession(x: unknown): SavedSession | null {
+	const s = asRecord(x);
+	if (!s || typeof s.name !== "string" || !s.name.trim()) return null;
+	const windows: SessionWindow[] = [];
+	for (const w of Array.isArray(s.windows) ? s.windows.map(asRecord) : []) {
+		const members: SessionMember[] = [];
+		for (const m of Array.isArray(w?.members) ? w.members.map(asRecord) : []) {
+			// A member is a saved layout with a number instead of a name.
+			const layout = m && isNumberKey(m.number) ? parseLayout({ ...m, name: "member" }) : null;
+			if (m && layout && isNumberKey(m.number) && !members.some((x) => x.number === m.number)) {
+				members.push({ number: m.number, layout: layout.layout, scope: layout.scope, collapsed: layout.collapsed });
+			}
+		}
+		if (!w || !members.length) continue;
+		const shown = members.some((m) => m.number === w.shown) ? (w.shown as number) : members[0].number;
+		windows.push({ members, shown, bounds: parseBounds(w.bounds) });
+	}
+	const main = asRecord(s.main);
+	const zoom: Record<string, number> = {};
+	for (const [n, z] of Object.entries(asRecord(s.zoom) ?? {})) if (/^[1-9]\d*$/.test(n) && isZoom(z) && z !== 1) zoom[n] = z;
+	const linked = Array.isArray(s.linkedScroll) ? s.linkedScroll.filter(isNumberKey) : [];
+	return {
+		name: s.name.trim(),
+		main: { scope: parseScope(main?.scope), bounds: parseBounds(main?.bounds) },
+		windows,
+		zoom,
+		readingWindow: isNumberKey(s.readingWindow) ? s.readingWindow : null,
+		linkedScroll: [...new Set(linked)],
+	};
 }
 
 function parseLayout(x: unknown): SavedLayout | null {

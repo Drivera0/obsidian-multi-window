@@ -2,7 +2,7 @@ import { App, Component, Plugin, TFolder } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals";
-import { defaultPrefs, parseSavedData, SavedData, SavedLayout, SavedPrefs, SavedScope, SavedWindow, Side } from "./savedData";
+import { defaultPrefs, parseSavedData, SavedData, SavedLayout, SavedPrefs, SavedScope, SavedSession, SavedWindow, Side } from "./savedData";
 import type { WindowGroups } from "./windowGroups";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 
@@ -26,6 +26,7 @@ export class Persistence extends Component {
 	private entries: SavedWindow[] = [];
 	/** Window layouts saved by name. Read with the rest of data.json (see layoutsLoaded). */
 	private savedLayouts: SavedLayout[] = [];
+	private savedSessions: SavedSession[] = [];
 	private folderTemplates: Record<string, string> = {};
 	private savedPrefs: SavedPrefs = defaultPrefs();
 	private loaded: Promise<void> | null = null;
@@ -108,6 +109,7 @@ export class Persistence extends Component {
 		this.loaded ??= this.plugin.loadData().then((d) => {
 			const data = parseSavedData(d);
 			this.savedLayouts = data.layouts;
+			this.savedSessions = data.sessions;
 			this.folderTemplates = data.folderTemplates;
 			this.savedPrefs = data.prefs;
 			this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
@@ -134,6 +136,28 @@ export class Persistence extends Component {
 	async deleteLayout(name: string): Promise<void> {
 		await this.layoutsLoaded();
 		this.savedLayouts = this.savedLayouts.filter((l) => l.name !== name);
+		await this.save();
+	}
+
+	// ---- sessions (every window at once) ----------------------------------------------------
+
+	async sessions(): Promise<readonly SavedSession[]> {
+		await this.layoutsLoaded();
+		return this.savedSessions;
+	}
+
+	/** Save `session`, in place of any saved one with the same name. */
+	async saveSession(session: SavedSession): Promise<void> {
+		await this.layoutsLoaded();
+		const index = this.savedSessions.findIndex((s) => s.name === session.name);
+		if (index >= 0) this.savedSessions[index] = session;
+		else this.savedSessions.push(session);
+		await this.save();
+	}
+
+	async deleteSession(name: string): Promise<void> {
+		await this.layoutsLoaded();
+		this.savedSessions = this.savedSessions.filter((s) => s.name !== name);
 		await this.save();
 	}
 
@@ -298,6 +322,7 @@ export class Persistence extends Component {
 			main: { scope: this.mainScope },
 			windows: this.entries,
 			layouts: this.savedLayouts,
+			sessions: this.savedSessions,
 			folderTemplates: this.folderTemplates,
 			prefs: this.savedPrefs,
 		};

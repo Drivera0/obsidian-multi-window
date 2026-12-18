@@ -52,6 +52,8 @@ const QUIET = `(() => {
 			w.setSkipTaskbar(true);
 			w.setIgnoreMouseEvents(true);
 			w.setFocusable(false);
+			// A window no one can see is throttled: no frames, so no scroll events. Keep it running as if seen.
+			w.webContents.setBackgroundThrottling(false);
 		} catch {}
 	};
 	if (!window.__e2eQuiet) {
@@ -102,6 +104,7 @@ const PLAN = [
 	"arrangeWindows",
 	"readingWindow",
 	"linkedScroll",
+	"sessions",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */

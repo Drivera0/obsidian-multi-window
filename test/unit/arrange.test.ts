@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { arrange, gridShape } from "../../src/arrange";
+import { arrange, clampRect, gridShape } from "../../src/arrange";
 
 const area = { x: 0, y: 40, width: 1920, height: 1000 };
 
@@ -37,5 +37,17 @@ describe("arrange", () => {
 			{ x: 960, y: 40, width: 960, height: 500 },
 			{ x: 0, y: 540, width: 1920, height: 500 },
 		]);
+	});
+});
+
+describe("clampRect", () => {
+	it("leaves a window that fits alone", () => {
+		assert.deepEqual(clampRect({ x: 100, y: 100, width: 800, height: 600 }, area), { x: 100, y: 100, width: 800, height: 600 });
+	});
+	it("moves a window from a screen that's gone onto this one", () => {
+		assert.deepEqual(clampRect({ x: 3000, y: -500, width: 800, height: 600 }, area), { x: 1120, y: 40, width: 800, height: 600 });
+	});
+	it("shrinks a window bigger than the screen", () => {
+		assert.deepEqual(clampRect({ x: 0, y: 0, width: 3000, height: 2000 }, area), { x: 0, y: 40, width: 1920, height: 1000 });
 	});
 });

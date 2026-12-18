@@ -400,15 +400,61 @@ export class WindowGroups extends Component {
 
 	/** Open a saved layout in a new window with a number of its own. Its window, or null if it could not be built. */
 	async openLayout(saved: Omit<SavedLayout, "name">): Promise<Window | null> {
-		const leaf = this.app.workspace.openPopoutLeaf(saved.size ? { size: saved.size } : undefined);
+		const opened = await this.openGroup([{ number: 0, layout: saved.layout, scope: saved.scope, collapsed: saved.collapsed }], 0, saved.size);
+		return opened?.win ?? null;
+	}
+
+	/**
+	 * Every window combined in `win` with its layout (without leaf ids), and
+	 * the number on screen, for a session. Null for a window that is not ours.
+	 */
+	groupOf(win: Window): { members: SavedHidden[]; shown: number } | null {
+		const members = this.groups.get(win);
+		const m = this.manager.managedFor(win);
+		if (!members || !m) return null;
+		const out: SavedHidden[] = [];
+		let shown = 0;
+		for (const x of members) {
+			const s = x.snapshot ?? this.capture(m);
+			const layout = withoutLeafIds(s.items ? this.serialize(s.items) : s.layout);
+			if (!layout.length) continue;
+			out.push({ number: x.number, layout, scope: s.scope, collapsed: { ...s.collapsed } });
+			if (x.snapshot === null) shown = x.number;
+		}
+		return out.length ? { members: out, shown: shown || out[0].number } : null;
+	}
+
+	/**
+	 * Open `members` combined in one new window, showing the one numbered
+	 * `shown`. Each keeps its number if it is free, else gets the lowest free
+	 * one. The window and how numbers were changed, or null if it could not be built.
+	 */
+	async openGroup(
+		members: SavedHidden[],
+		shown: number,
+		size: { width: number; height: number } | null,
+	): Promise<{ win: Window; numbers: Map<number, number> } | null> {
+		if (!members.length) return null;
+		const used = new Set(this.allNumbers());
+		const numbers = new Map<number, number>();
+		for (const x of members) {
+			const n = x.number >= 2 && !used.has(x.number) ? x.number : lowestFree(used);
+			used.add(n);
+			numbers.set(x.number, n);
+		}
+		const first = members.find((x) => x.number === shown) ?? members[0];
+		const leaf = this.app.workspace.openPopoutLeaf(size ? { size } : undefined);
 		await leaf.setViewState({ type: "empty" });
 		const container = leaf.getContainer();
 		const win = container.win;
-		this.groups.set(win, [{ number: lowestFree(this.allNumbers()), snapshot: null }]);
+		const layoutOnly = (x: SavedHidden): Snapshot => ({ items: null, layout: x.layout, scope: x.scope, collapsed: { ...x.collapsed }, scrolls: [], editor: null });
+		this.groups.set(
+			win,
+			members.map((x) => ({ number: numbers.get(x.number) ?? 0, snapshot: x === first ? null : layoutOnly(x) })),
+		);
 		this.busy.add(win);
 		try {
-			const snapshot: Snapshot = { items: null, layout: saved.layout, scope: saved.scope, collapsed: { ...saved.collapsed }, scrolls: [], editor: null };
-			return (await this.showIn(container, win, snapshot, null)) ? win : null;
+			return (await this.showIn(container, win, layoutOnly(first), null)) ? { win, numbers } : null;
 		} finally {
 			this.busy.delete(win);
 			this.changed(win);

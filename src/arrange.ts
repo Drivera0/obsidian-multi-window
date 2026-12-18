@@ -41,3 +41,15 @@ export function arrange(area: Rect, count: number, arrangement: Arrangement): Re
 	}
 	return rects;
 }
+
+/**
+ * `rect` moved (and shrunk if needed) to lie inside `area`, for a window saved
+ * on a screen that is now gone or smaller.
+ */
+export function clampRect(rect: Rect, area: Rect): Rect {
+	const width = Math.min(rect.width, area.width);
+	const height = Math.min(rect.height, area.height);
+	const x = Math.min(Math.max(rect.x, area.x), area.x + area.width - width);
+	const y = Math.min(Math.max(rect.y, area.y), area.y + area.height - height);
+	return { x, y, width, height };
+}

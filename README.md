@@ -43,7 +43,8 @@ Links still reach the whole vault.
 - **Linked scrolling:** linked windows scroll together, even with different notes or a PDF.
 - **Arrange:** put all windows side by side or in a grid on the current screen.
 - **Go to window N / Move this tab to window N:** by command or your own hotkeys.
-- **Saved layouts:** save a window by name and open it again any time.
+- **Sessions:** save every window at once (folders, tabs, places on screen, combined windows, zoom, reading window, linked scrolling) under a name like "Physics study", and reopen them all with one command.
+- **Saved layouts:** save a single window by name and open it again any time.
 
 ### Telling windows apart
 
@@ -66,6 +67,8 @@ The plugin adds no hotkeys of its own. Add the ones you want in **Settings → H
 | Move this tab to window 1–9 | Send the note you're in to that window |
 | Show the next window combined in this window | Switch between combined windows |
 | Move the window on screen to its own window | Separate a combined window |
+| Save all windows as a session | Save every window at once under a name |
+| Open a session / Delete a session | Reopen every window of a session, replacing the open ones or next to them; or delete one |
 | Save / Open / Delete a saved window layout | Keep a window's tabs, folder and sidebars by name |
 | Choose the template for new notes in this window's folder | A template for the folder's new notes |
 | Choose the color of this window's folder | A color for the folder's windows |
@@ -106,7 +109,7 @@ Every release's files carry a [GitHub build attestation](https://docs.github.com
 The plugin makes no network requests and collects no data. It keeps its settings in its own `data.json` in your vault:
 
 - each window's folder, lock, sidebars, color, zoom and combined windows;
-- saved layouts and folder templates;
+- saved layouts, sessions and folder templates;
 - the reading window and linked windows.
 
 Each window's open folders are kept in Obsidian's local storage, as Obsidian does for its own explorer. It doesn't use Electron IPC or read anything outside the vault.

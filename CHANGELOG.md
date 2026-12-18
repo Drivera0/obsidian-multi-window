@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Sessions: **Save all windows as a session** saves every window at once under a name: each window's tabs, sidebars, folder and lock, its place on screen, windows combined into one, and the zoom, reading window and linked scrolling of their numbers, plus the main window's folder and place. **Open a session** opens them all again; with windows already open, it asks whether to replace them or open the session's windows next to them (with new numbers where theirs are taken). **Delete a session** removes one. A window saved on a screen that is no longer there opens on the nearest one.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added
