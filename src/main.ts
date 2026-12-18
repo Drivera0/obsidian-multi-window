@@ -15,6 +15,7 @@ import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
 import { addColorCommands, colorCss, WindowColors } from "./windowColors";
 import { addFocusCommand, WindowFocus } from "./windowFocus";
+import { addHomeNoteCommands, HomeNotes } from "./homeNotes";
 import { addThemeCommands, WindowThemes } from "./windowTheme";
 import { addZoomCommands, WindowZoom } from "./windowZoom";
 import { addArrangeCommands } from "./windowArrange";
@@ -115,6 +116,8 @@ export default class MultiWindowPlugin extends Plugin {
 		// New notes go into the folder of the window they are made in, with that folder's template.
 		this.addChild(new NewNotesInFolder(this.app, this.scope, this.persistence));
 		addTemplateCommand(this, this.scope, this.persistence);
+		this.addChild(new HomeNotes(this.app, this.manager, this.scope, this.persistence));
+		addHomeNoteCommands(this, this.scope, this.persistence);
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
 				if (!(file instanceof TFolder) || file.isRoot()) return;

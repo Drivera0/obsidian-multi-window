@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, readingWindow: null, linkedScroll: [] } };
+const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, homeNotes: {}, homeNotesOn: true, readingWindow: null, linkedScroll: [] } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -38,7 +38,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
-			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, windowTheme: { "2": "light" }, focusMode: { "1": { left: true, right: false } }, readingWindow: 3, linkedScroll: [1, 3] },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, windowTheme: { "2": "light" }, focusMode: { "1": { left: true, right: false } }, homeNotes: { Physics: "Physics/Start.md" }, homeNotesOn: false, readingWindow: 3, linkedScroll: [1, 3] },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -178,6 +178,8 @@ describe("prefs", () => {
 			windowZoom: {},
 			windowTheme: {},
 			focusMode: {},
+			homeNotes: {},
+			homeNotesOn: true,
 			readingWindow: null,
 			linkedScroll: [],
 		});

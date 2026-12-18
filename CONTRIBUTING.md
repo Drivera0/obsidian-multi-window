@@ -23,7 +23,7 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | Ribbon, status bar, vault bar, number badge, title | `windowChrome.ts`, `statusBarMirror.ts`, `vaultProfile.ts`, `windowIndicator.ts` |
 | One folder per window and its file explorer | `folderScope.ts`, `fileTreeView.ts` |
 | Panels that follow the window's folder | `scopedViews.ts` (shared bar), `scopedSearch.ts`, `scopedGraph.ts`, `scopedPanels.ts` (Tags, Bookmarks, Backlinks), `scopedSwitcher.ts` |
-| New notes in the window's folder, templates | `newNotes.ts` |
+| New notes in the window's folder, templates, home notes | `newNotes.ts`, `homeNotes.ts` |
 | Outline, backlinks and similar follow their window | `windowContext.ts` |
 | Combined windows | `windowGroups.ts`, `groupModel.ts` |
 | Restoring windows after a restart; saved layouts | `persistence.ts`, `layouts.ts` |
