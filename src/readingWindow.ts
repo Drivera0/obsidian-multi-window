@@ -6,7 +6,7 @@ import type { WindowGroups } from "./windowGroups";
 import { editorLeafOf, showWindow } from "./windowHotkeys";
 import type { WindowManager } from "./windowManager";
 
-/** On the body of the reading window. */
+/** On the <html> of the reading window (not its body: Obsidian copies the main window's body classes into pop-outs). */
 const READING_CLASS = "mw-reading-window";
 
 /**
@@ -46,7 +46,7 @@ export class ReadingWindow extends Component {
 	}
 
 	onunload(): void {
-		this.marked?.document.body.removeClass(READING_CLASS);
+		this.marked?.document.documentElement.removeClass(READING_CLASS);
 		this.marked = null;
 	}
 
@@ -86,8 +86,8 @@ export class ReadingWindow extends Component {
 		const n = this.number();
 		const win = n === null ? null : this.groups.windowWith(n);
 		if (win === this.marked) return;
-		this.marked?.document.body.removeClass(READING_CLASS);
-		win?.document.body.addClass(READING_CLASS);
+		this.marked?.document.documentElement.removeClass(READING_CLASS);
+		win?.document.documentElement.addClass(READING_CLASS);
 		this.marked = win;
 	}
 }

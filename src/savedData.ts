@@ -95,6 +95,8 @@ export interface SavedPrefs {
 	windowZoom: Record<string, number>;
 	/** Light or dark per window number, where it differs from Obsidian's choice. */
 	windowTheme: Record<string, WindowTheme>;
+	/** Window numbers in focus mode, with which sidebars were open before, to open again after. */
+	focusMode: Record<string, Record<Side, boolean>>;
 	/** The window number where links clicked in other windows open, or null. */
 	readingWindow: number | null;
 	/** Window numbers whose scrolling is linked. */
@@ -102,7 +104,7 @@ export interface SavedPrefs {
 }
 
 export function defaultPrefs(): SavedPrefs {
-	return { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, readingWindow: null, linkedScroll: [] };
+	return { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, readingWindow: null, linkedScroll: [] };
 }
 
 function parsePrefs(x: unknown): SavedPrefs {
@@ -121,6 +123,10 @@ function parsePrefs(x: unknown): SavedPrefs {
 	}
 	for (const [n, theme] of Object.entries(asRecord(p?.windowTheme) ?? {})) {
 		if (/^[1-9]\d*$/.test(n) && (theme === "light" || theme === "dark")) prefs.windowTheme[n] = theme;
+	}
+	for (const [n, open] of Object.entries(asRecord(p?.focusMode) ?? {})) {
+		const sides = asRecord(open);
+		if (/^[1-9]\d*$/.test(n) && sides) prefs.focusMode[n] = { left: sides.left === true, right: sides.right === true };
 	}
 	return prefs;
 }

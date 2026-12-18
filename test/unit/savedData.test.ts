@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, readingWindow: null, linkedScroll: [] } };
+const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, readingWindow: null, linkedScroll: [] } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -38,7 +38,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
-			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, windowTheme: { "2": "light" }, readingWindow: 3, linkedScroll: [1, 3] },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, windowTheme: { "2": "light" }, focusMode: { "1": { left: true, right: false } }, readingWindow: 3, linkedScroll: [1, 3] },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -177,6 +177,7 @@ describe("prefs", () => {
 			folderColors: { A: "blue", C: "none" },
 			windowZoom: {},
 			windowTheme: {},
+			focusMode: {},
 			readingWindow: null,
 			linkedScroll: [],
 		});
@@ -192,6 +193,10 @@ describe("prefs", () => {
 	it("keeps zooms of real window numbers within the zoom steps, other than 100%", () => {
 		const windowZoom = { "1": 1.5, "2": 1, "3": 9, "4": 0.1, x: 1.25, "0": 1.25, "5": "2", "6": 0.75 };
 		assert.deepEqual(parseSavedData({ prefs: { windowZoom } }).prefs.windowZoom, { "1": 1.5, "6": 0.75 });
+	});
+	it("keeps focus mode for real window numbers, with which sidebars to open again", () => {
+		const focusMode = { "1": { left: true, right: "yes" }, "2": {}, "0": { left: true }, x: { left: true }, "3": true };
+		assert.deepEqual(parseSavedData({ prefs: { focusMode } }).prefs.focusMode, { "1": { left: true, right: false }, "2": { left: false, right: false } });
 	});
 	it("keeps light or dark for real window numbers only", () => {
 		const windowTheme = { "1": "dark", "2": "light", "3": "sepia", "0": "dark", x: "light", "4": true };

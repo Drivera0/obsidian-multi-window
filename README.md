@@ -42,6 +42,7 @@ Links still reach the whole vault.
 - **Reading window:** links you click anywhere open in one chosen window, so the note you're writing in stays put.
 - **Linked scrolling:** linked windows scroll together, even with different notes or a PDF.
 - **Arrange:** put all windows side by side or in a grid on the current screen.
+- **Focus mode:** hide a window's sidebars, ribbon, tabs and status bar, leaving just the note.
 - **Go to window N / Move this tab to window N:** by command or your own hotkeys.
 - **Sessions:** save every window at once (folders, tabs, places on screen, combined windows, zoom, reading window, linked scrolling) under a name like "Physics study", and reopen them all with one command.
 - **Saved layouts:** save a single window by name and open it again any time.
@@ -77,6 +78,7 @@ The plugin adds no hotkeys of its own. Add the ones you want in **Settings → H
 | Zoom in / Zoom out / Reset this window's zoom | Zoom one window, 50% to 300% |
 | Use the light / dark theme in this window | Light or dark for this window only |
 | Use Obsidian's theme in this window | Follow Obsidian's light or dark again |
+| Turn focus mode on or off in this window | Just the note: hide sidebars, ribbon, tabs and status bar |
 | Arrange windows side by side / in a grid | Tile all windows on this screen |
 | Open links from other windows in this window | Make this the reading window |
 | Open links in the window they're clicked in | Turn the reading window off |
@@ -111,7 +113,7 @@ Every release's files carry a [GitHub build attestation](https://docs.github.com
 
 The plugin makes no network requests and collects no data. It keeps its settings in its own `data.json` in your vault:
 
-- each window's folder, lock, sidebars, color, zoom, light or dark, and combined windows;
+- each window's folder, lock, sidebars, color, zoom, light or dark, focus mode, and combined windows;
 - saved layouts, sessions and folder templates;
 - the reading window and linked windows.
 
