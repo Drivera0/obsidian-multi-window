@@ -5,7 +5,7 @@ import type { WindowGroups } from "./windowGroups";
 import { editorLeafOf } from "./windowHotkeys";
 import type { WindowManager } from "./windowManager";
 
-/** On the body of a window whose scrolling is linked. */
+/** On the <html> of a window whose scrolling is linked (not its body: Obsidian copies the main window's body classes into pop-outs). */
 const LINKED_CLASS = "mw-scroll-linked";
 /** What scrolls in a note tab: the editor, reading view, or a PDF. */
 const SCROLLERS = ".cm-scroller, .markdown-preview-view, .pdf-viewer-container";
@@ -42,7 +42,7 @@ export class LinkedScroll extends Component {
 	onunload(): void {
 		for (const [win, listener] of this.listening) {
 			win.document.removeEventListener("scroll", listener, true);
-			win.document.body?.removeClass(LINKED_CLASS);
+			win.document.documentElement.removeClass(LINKED_CLASS);
 		}
 		this.listening.clear();
 	}
@@ -76,11 +76,11 @@ export class LinkedScroll extends Component {
 		for (const [win, listener] of [...this.listening]) {
 			if (linked.has(win) && !win.closed) continue;
 			win.document.removeEventListener("scroll", listener, true);
-			win.document.body?.removeClass(LINKED_CLASS);
+			win.document.documentElement.removeClass(LINKED_CLASS);
 			this.listening.delete(win);
 		}
 		for (const win of linked) {
-			win.document.body.addClass(LINKED_CLASS);
+			win.document.documentElement.addClass(LINKED_CLASS);
 			if (this.listening.has(win)) continue;
 			const listener = (evt: Event) => this.onScroll(win, evt);
 			// Scroll events don't bubble: listen while they are captured.

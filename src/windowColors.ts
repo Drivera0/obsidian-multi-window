@@ -62,8 +62,8 @@ export class WindowColors extends Component {
 	}
 
 	private paint(win: Window, color: ColorName | null): void {
-		const body = win.document.body;
-		if (!body) return;
+		// On <html>, not the body: Obsidian copies the main window's body classes and variables into pop-outs.
+		const body = win.document.documentElement;
 		if (color) {
 			body.setCssProps(colorCss(color, "--mw-window-color"));
 			body.addClass(COLORED_CLASS);

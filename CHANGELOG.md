@@ -14,6 +14,14 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Focus mode per window: **Turn focus mode on or off in this window** hides that window's sidebars, ribbon, tabs and status bar, leaving just the note; running it again brings back what was there, including only the sidebars that were open. Kept per window number (the main window is 1), after a restart too.
+
+### Fixed
+
+- Setting the main window as the reading window, linking its scrolling or giving it a color no longer marks every pop-out the same way. Obsidian copies the main window's body classes into pop-outs, so these marks are now kept on each window's own page instead.
+
 ## [0.18.0] - 2026-12-17
 
 ### Added

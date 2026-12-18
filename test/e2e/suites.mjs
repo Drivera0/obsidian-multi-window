@@ -975,14 +975,14 @@ export async function windowColors() {
 	const a = await mw.manager.openWindow();
 	await wait(1500);
 	const n = mw.groups.numberOf(a.win);
-	const body = a.win.document.body;
-	const color = () => (body.hasClass("mw-colored-window") ? body.style.getPropertyValue("--mw-window-color") : null);
+	const root = a.win.document.documentElement;
+	const color = () => (root.hasClass("mw-colored-window") ? root.style.getPropertyValue("--mw-window-color") : null);
 	const badge = () => a.win.document.querySelector(".mw-window-badge.is-active")?.style.getPropertyValue("--mw-badge-color") ?? null;
 	const auto = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"][(n - 2) % 8];
 	check("a pop-out is colored by its number", color(), `var(--color-${auto})`);
 	check("so is its badge", badge(), `var(--color-${auto})`);
-	check("the strip is drawn", getComputedStyle(body, "::after").height, "3px");
-	check("the main window has no color", document.body.hasClass("mw-colored-window"), false);
+	check("the strip is drawn", getComputedStyle(a.win.document.body, "::after").height, "3px");
+	check("the main window has no color", document.documentElement.hasClass("mw-colored-window"), false);
 
 	mw.scope.set(a.win, folder("Alpha"));
 	setActive(a.win);
@@ -992,10 +992,10 @@ export async function windowColors() {
 	check("a folder's own color wins", [color(), badge()], ["var(--color-blue)", "var(--color-blue)"]);
 	mw.scope.set(window, folder("Alpha"));
 	await wait(300);
-	check("the main window showing that folder gets it too", document.body.style.getPropertyValue("--mw-window-color"), "var(--color-blue)");
+	check("the main window showing that folder gets it too", document.documentElement.style.getPropertyValue("--mw-window-color"), "var(--color-blue)");
 	mw.scope.set(window, null);
 	await wait(300);
-	check("and loses it again", document.body.hasClass("mw-colored-window"), false);
+	check("and loses it again", document.documentElement.hasClass("mw-colored-window"), false);
 
 	await mw.persistence.updatePrefs((p) => { p.folderColors.Alpha = "none"; });
 	await wait(300);
@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, windowTheme: {}, readingWindow: null, linkedScroll: [] });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, readingWindow: null, linkedScroll: [] });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
@@ -1280,7 +1280,7 @@ export async function readingWindow() {
 	run("set-reading-window");
 	await wait(300);
 	check("a window can be made the reading window", (await savedData()).prefs.readingWindow, n);
-	check("and is marked", a.win.document.body.hasClass("mw-reading-window"), true);
+	check("and is marked", a.win.document.documentElement.hasClass("mw-reading-window"), true);
 	check("it can't be made it twice", available("set-reading-window"), false);
 
 	const clickIn = (win, leaf) => {
@@ -1309,7 +1309,7 @@ export async function readingWindow() {
 	await app.workspace.openLinkText("Beta note", "Root note.md", false);
 	await wait(500);
 	check("turned off, links open where they're clicked", [path(mainLeaf), path(readingLeaf)], ["Beta/Beta note.md", "Alpha/Alpha note.md"]);
-	check("and the mark is gone", [a.win.document.body.hasClass("mw-reading-window"), (await savedData()).prefs.readingWindow], [false, null]);
+	check("and the mark is gone", [a.win.document.documentElement.hasClass("mw-reading-window"), (await savedData()).prefs.readingWindow], [false, null]);
 	for (const l of app.workspace.getLeavesOfType("markdown")) if (l !== mainLeaf && l.view.containerEl.win === window) l.detach();
 	await closeWindows();
 }
@@ -1517,6 +1517,84 @@ export async function windowTheme() {
 	setActive(c.win);
 	run("obsidian-theme-in-window");
 	await wait(300);
+	setActive(window);
+	await closeWindows();
+}
+
+/** Focus mode per window: just the note. */
+export async function focusMode() {
+	await closeWindows();
+	await mw.persistence.updatePrefs((p) => {
+		p.focusMode = {};
+	});
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const n = mw.groups.numberOf(a.win);
+	await mw.manager.getEditorLeaf(a).openFile(app.vault.getAbstractFileByPath("Alpha/Alpha note.md"));
+	if (mw.manager.isCollapsed(a, "left")) mw.manager.setCollapsed(a, "left", false, false);
+	if (!mw.manager.isCollapsed(a, "right")) mw.manager.setCollapsed(a, "right", true, false);
+	await wait(500);
+	const shown = (w, sel) => [...w.document.querySelectorAll(sel)].some((e) => e.offsetParent !== null || w.getComputedStyle(e).display !== "none" && e.getClientRects().length > 0);
+	const parts = (w) => ({
+		ribbon: shown(w, ".workspace-ribbon"),
+		tabs: shown(w, ".mod-root .workspace-tab-header-container-inner"),
+		status: shown(w, ".status-bar"),
+	});
+	const sides = (m) => [mw.manager.isCollapsed(m, "left"), mw.manager.isCollapsed(m, "right")];
+	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
+	check("a window shows its ribbon, tabs and status bar", parts(a.win), { ribbon: true, tabs: true, status: true });
+
+	setActive(a.win);
+	run("toggle-focus-mode");
+	await wait(800);
+	check("focus mode hides them", parts(a.win), { ribbon: false, tabs: false, status: false });
+	check("and collapses its sidebars", sides(a), [true, true]);
+	check("the note is still there", shownNotes(a), ["Alpha/Alpha note.md"]);
+	check("the main window is not changed", parts(window).ribbon, true);
+	check("saved with the sidebars that were open", (await savedData()).prefs.focusMode, { [n]: { left: true, right: false } });
+
+	run("toggle-focus-mode");
+	await wait(800);
+	check("turned off, they come back", parts(a.win), { ribbon: true, tabs: true, status: true });
+	check("with only the sidebar that was open", sides(a), [false, true]);
+	check("and nothing saved", (await savedData()).prefs.focusMode, {});
+
+	// The main window.
+	const left = app.workspace.leftSplit;
+	if (left.collapsed) left.expand();
+	await wait(300);
+	setActive(window);
+	run("toggle-focus-mode");
+	await wait(800);
+	check("in the main window too", [parts(window).ribbon, left.collapsed], [false, true]);
+	check("pop-outs are not changed", parts(a.win).ribbon, true);
+	// Obsidian copies the main window's body classes into pop-outs: the main window's marks must not reach them.
+	await mw.persistence.updatePrefs((p) => {
+		p.readingWindow = 1;
+		p.linkedScroll = [1];
+	});
+	await wait(300);
+	check("nor marked as the reading window or linked when the main window is", ["mw-reading-window", "mw-scroll-linked"].map((c) => a.win.document.documentElement.hasClass(c) || a.win.document.body.hasClass(c)), [false, false]);
+	await mw.persistence.updatePrefs((p) => {
+		p.readingWindow = null;
+		p.linkedScroll = [];
+	});
+	run("toggle-focus-mode");
+	await wait(800);
+	check("and back", [parts(window).ribbon, left.collapsed], [true, false]);
+
+	// Kept by number: a window opened later with that number is in focus mode.
+	setActive(a.win);
+	run("toggle-focus-mode");
+	await wait(500);
+	await closeWindows();
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	check("a window with that number comes back in focus mode", [mw.groups.numberOf(b.win), parts(b.win).ribbon], [n, false]);
+	setActive(b.win);
+	run("toggle-focus-mode");
+	await wait(500);
+	check("and leaves it", parts(b.win).ribbon, true);
 	setActive(window);
 	await closeWindows();
 }

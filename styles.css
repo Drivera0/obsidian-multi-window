@@ -222,7 +222,7 @@ body:not(.is-mobile) .mw-vault-profile .workspace-drawer-vault-actions {
 }
 
 /* And a strip along the top of the window. */
-body.mw-colored-window::after {
+html.mw-colored-window body::after {
 	content: "";
 	position: fixed;
 	top: 0;
@@ -309,7 +309,7 @@ body.mw-colored-window::after {
 }
 
 /* The reading window (readingWindow.ts): a book mark above its number badge. */
-body.mw-reading-window .mw-window-badges::before {
+html.mw-reading-window .mw-window-badges::before {
 	content: "";
 	display: block;
 	width: 14px;
@@ -320,7 +320,7 @@ body.mw-reading-window .mw-window-badges::before {
 }
 
 /* Linked scrolling (linkedScroll.ts): a link mark above the number badge of a linked window. */
-body.mw-scroll-linked .mw-window-badges::after {
+html.mw-scroll-linked .mw-window-badges::after {
 	content: "";
 	display: block;
 	order: -1;
@@ -329,4 +329,13 @@ body.mw-scroll-linked .mw-window-badges::after {
 	margin: 0 auto var(--size-4-1);
 	background-color: var(--text-muted);
 	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Focus mode per window (windowFocus.ts): just the note. The tab bar's empty strip stays, as it is where a pop-out is dragged. */
+html.mw-focus .workspace-ribbon,
+html.mw-focus .status-bar,
+html.mw-focus .mod-root .workspace-tab-header-container-inner,
+html.mw-focus .mod-root .workspace-tab-header-new-tab,
+html.mw-focus .mod-root .workspace-tab-header-tab-list {
+	display: none;
 }
