@@ -30,7 +30,7 @@ Show just one folder in a window, locked or not (the main window too). In that w
 | Part | Covers |
 | --- | --- |
 | File explorer | only the folder, as if it were the whole vault |
-| Search, Graph, Tags, Bookmarks, Backlinks | only the folder; a bar in each panel has a button for the whole vault |
+| Search, Graph, Tags, Bookmarks, Backlinks, Bases | only the folder; a bar in each has a button for the whole vault |
 | Quick switcher (Ctrl/Cmd+O) | only the folder's notes; Ctrl/Cmd+Shift+A for the whole vault |
 | New notes | go into the folder, however they're made, with an optional template per folder |
 | Home note | opens when a window opens on the folder: one you choose, a note named like the folder, or its index or README |

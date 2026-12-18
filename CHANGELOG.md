@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Bases per window: a Base (`.base` file) open in a window that shows one folder lists notes from that folder only, with the same bar and whole-vault button as Search. Bases embedded in notes are not changed.
+
 ## [0.22.0] - 2026-12-17
 
 ### Added
