@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-17
+
 ### Added
 
 - Backlinks per window: the Backlinks panel in a window that shows one folder lists linked and unlinked mentions from that folder's notes only, so you see which Physics notes mention this one. The same bar and button as Search, Graph, Tags and Bookmarks show the folder and switch that panel to the whole vault and back. The backlinks shown at the bottom of a note are not changed.
@@ -311,7 +313,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.19.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...HEAD
+[0.20.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.16.0...0.17.0
