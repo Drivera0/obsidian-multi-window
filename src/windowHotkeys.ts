@@ -1,4 +1,4 @@
-import { App, Plugin, WorkspaceLeaf } from "obsidian";
+import { App, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { createTabNextTo } from "./internals";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
@@ -72,6 +72,17 @@ function movableLeaf(app: App, manager: WindowManager): WorkspaceLeaf | null {
 	if (!leaf || !isEditorLeaf(leaf) || leaf.view.getViewType() === "empty") return null;
 	if (leafWindow(leaf) === window) return leaf.getRoot() === app.workspace.rootSplit ? leaf : null;
 	return manager.isInSidebar(leaf) ? null : leaf;
+}
+
+/** Open `file` in window `n` (showing it first if it is combined), in its empty tab or a new tab next to its current one. */
+export async function openFileInWindow(app: App, manager: WindowManager, groups: WindowGroups, file: TFile, n: number): Promise<boolean> {
+	const win = await showWindow(groups, n);
+	const anchor = win && editorLeafOf(manager, win);
+	if (!win || !anchor) return false;
+	const target = anchor.view?.getViewType() === "empty" ? anchor : createTabNextTo(app.workspace, anchor);
+	await target.openFile(file, { active: true });
+	focus(app, win, target);
+	return true;
 }
 
 async function moveTabToWindow(app: App, manager: WindowManager, groups: WindowGroups, leaf: WorkspaceLeaf, n: number): Promise<void> {

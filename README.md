@@ -45,6 +45,7 @@ Links still reach the whole vault.
 - **Arrange:** put all windows side by side or in a grid on the current screen.
 - **Focus mode:** hide a window's sidebars, ribbon, tabs and status bar, leaving just the note.
 - **Go to window N / Move this tab to window N:** by command or your own hotkeys.
+- **Drop a note on a window:** drag a note from the file explorer, Search or a link onto a window's ribbon, or onto one of its numbers, to open it there.
 - **Sessions:** save every window at once (folders, tabs, places on screen, combined windows, zoom, reading window, linked scrolling) under a name like "Physics study", and reopen them all with one command.
 - **Saved layouts:** save a single window by name and open it again any time.
 
