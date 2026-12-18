@@ -1237,6 +1237,47 @@ export function refreshBacklinks(view: unknown): void {
 	}
 }
 
+interface BaseController {
+	ctx: unknown;
+	runQuery(ctx: unknown): void;
+	viewContainerEl?: unknown;
+}
+
+/** The query controller of a Base (`.base` file) view: it collects the notes the Base lists. */
+function baseControllerOf(view: unknown): BaseController | null {
+	const c = internal<Partial<BaseController>>(internal<{ controller: unknown }>(view)?.controller);
+	if (c && typeof c.runQuery === "function") return c as BaseController;
+	warnOnce("BasesView.controller");
+	return null;
+}
+
+/** Keep only notes that pass `keep` in a Base view. Returns an undo, or null. */
+export function filterBase(view: unknown, keep: (path: string) => boolean): (() => void) | null {
+	try {
+		const c = baseControllerOf(view);
+		return c ? filterResultDom(c, keep, "BasesView.controller.addResult") : null;
+	} catch (err) {
+		warnOnce("BasesView.controller", err);
+		return null;
+	}
+}
+
+/** Run a Base view's query again (after its filter changed). */
+export function refreshBase(view: unknown): void {
+	try {
+		const c = baseControllerOf(view);
+		if (c?.ctx) c.runQuery(c.ctx);
+	} catch (err) {
+		warnOnce("BasesView.controller", err);
+	}
+}
+
+/** Where a Base view shows its results, under its toolbar; null if unknown. */
+export function baseResultsEl(view: unknown): HTMLElement | null {
+	const el = internal<{ controller: { viewContainerEl: unknown } }>(view)?.controller?.viewContainerEl;
+	return el instanceof HTMLElement ? el : null;
+}
+
 /** Run a core Search view's query again (after its filter changed). */
 export function rerunSearch(view: unknown): void {
 	try {

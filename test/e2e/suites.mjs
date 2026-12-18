@@ -1761,3 +1761,45 @@ export async function dropOnWindow() {
 	check("something that isn't a note is not taken", plain.defaultPrevented, false);
 	await closeWindows();
 }
+
+/** Bases per window: a Base open in a window showing a folder lists that folder's notes only. */
+export async function scopedBases() {
+	await closeWindows();
+	const file = await app.vault.create("All notes.base", "views:\n  - type: table\n    name: Table\n");
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	mw.scope.set(a.win, folder("Alpha"), false);
+	const leaf = mw.manager.getEditorLeaf(a);
+	await leaf.openFile(file);
+	const mainLeaf = mw.manager.mainEditorLeaf();
+	await mainLeaf.openFile(file);
+	await wait(2500);
+	const listed = (v) => [...v.controller.results.keys()].map((f) => f.path).sort();
+	const view = leaf.view;
+	const all = listed(mainLeaf.view);
+	check("the main window's base lists the whole vault", all.includes("Root note.md") && all.includes("Alpha/Alpha note.md") && all.includes("Beta/Beta note.md"), true);
+	const inAlpha = all.filter((p) => p.startsWith("Alpha/"));
+	check("a window showing a folder lists that folder's notes only", listed(view), inAlpha);
+	const bar = view.containerEl.querySelector(".mw-bases-scope");
+	check("a bar says which folder", bar?.textContent, "Notes in Alpha");
+	check("the bar sits under the base's toolbar", bar?.nextElementSibling === view.controller.viewContainerEl, true);
+	const rows = (v) => v.containerEl.querySelectorAll(".bases-tr").length;
+	check("its table has that many fewer rows than the main window's", rows(mainLeaf.view) - rows(view), all.length - inAlpha.length);
+
+	bar.querySelector(".clickable-icon").click();
+	await wait(2000);
+	check("its button lists the whole vault", listed(view), all);
+	view.containerEl.querySelector(".mw-bases-scope .clickable-icon").click();
+	await wait(2000);
+	check("and back", listed(view), inAlpha);
+
+	mw.scope.set(a.win, folder("Beta"), false);
+	await wait(2000);
+	check("a new folder lists its notes", listed(view), all.filter((p) => p.startsWith("Beta/")));
+	mw.scope.set(a.win, null);
+	await wait(2000);
+	check("showing the whole vault, it lists them all, with no bar", [listed(view), !!view.containerEl.querySelector(".mw-bases-scope")?.isConnected], [all, false]);
+	await mainLeaf.setViewState({ type: "empty" });
+	await closeWindows();
+	await app.vault.delete(file);
+}

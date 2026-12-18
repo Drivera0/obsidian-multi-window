@@ -1,6 +1,6 @@
 import { App, getAllTags, View } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { BookmarkItem, filterBacklinks, filterBookmarks, filterTagPane, refilterBookmarks, refreshBacklinks, refreshTagPane } from "./internals";
+import { baseResultsEl, BookmarkItem, filterBacklinks, filterBase, filterBookmarks, filterTagPane, refilterBookmarks, refreshBacklinks, refreshBase, refreshTagPane } from "./internals";
 import { isSameOrInside } from "./paths";
 import { ScopedViews } from "./scopedViews";
 
@@ -136,5 +136,44 @@ export class ScopedBacklinks extends ScopedViews {
 
 	protected placeBar(view: View, bar: HTMLElement): void {
 		aboveContent(view, bar);
+	}
+}
+
+/**
+ * Bases per window: a Base (`.base` file) open in a window that shows only
+ * one folder lists notes from that folder only, with the same bar and button
+ * as Search. Bases embedded in notes are not changed.
+ */
+export class ScopedBases extends ScopedViews {
+	constructor(app: App, scope: FolderScope) {
+		super(app, scope, "bases", "mw-bases-scope", {
+			scoped: (name) => `Notes in ${name}`,
+			scopedTip: (path) => `This base lists notes in "${path}" only`,
+			wide: "Whole vault",
+			wideTip: "This base lists notes from the whole vault",
+			widen: "List notes from the whole vault",
+			narrow: (name) => `List only notes in "${name}"`,
+		});
+	}
+
+	protected limit(view: View, folderOf: () => string | null): (() => void) | null {
+		return filterBase(view, (path) => {
+			const folder = folderOf();
+			return !folder || isSameOrInside(path, folder);
+		});
+	}
+
+	protected refresh(view: View): void {
+		refreshBase(view);
+	}
+
+	protected placeBar(view: View, bar: HTMLElement): void {
+		const results = baseResultsEl(view);
+		const parent = results?.parentElement;
+		if (results && parent) {
+			if (bar.nextElementSibling !== results) parent.insertBefore(bar, results);
+		} else {
+			aboveContent(view, bar);
+		}
 	}
 }
