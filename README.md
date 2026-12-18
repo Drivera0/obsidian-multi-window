@@ -50,6 +50,7 @@ Links still reach the whole vault.
 
 - **Colors:** each window gets a color, as a strip along its top and on its badge, from its number or its folder.
 - **Zoom:** each window can be zoomed on its own and keeps its zoom.
+- **Light or dark:** each window can use the light or dark theme, whatever Obsidian uses.
 
 ## Commands
 
@@ -74,6 +75,8 @@ The plugin adds no hotkeys of its own. Add the ones you want in **Settings → H
 | Choose the color of this window's folder | A color for the folder's windows |
 | Turn automatic window colors on or off | Colors by window number |
 | Zoom in / Zoom out / Reset this window's zoom | Zoom one window, 50% to 300% |
+| Use the light / dark theme in this window | Light or dark for this window only |
+| Use Obsidian's theme in this window | Follow Obsidian's light or dark again |
 | Arrange windows side by side / in a grid | Tile all windows on this screen |
 | Open links from other windows in this window | Make this the reading window |
 | Open links in the window they're clicked in | Turn the reading window off |
@@ -108,7 +111,7 @@ Every release's files carry a [GitHub build attestation](https://docs.github.com
 
 The plugin makes no network requests and collects no data. It keeps its settings in its own `data.json` in your vault:
 
-- each window's folder, lock, sidebars, color, zoom and combined windows;
+- each window's folder, lock, sidebars, color, zoom, light or dark, and combined windows;
 - saved layouts, sessions and folder templates;
 - the reading window and linked windows.
 

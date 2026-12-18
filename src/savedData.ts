@@ -83,6 +83,8 @@ export interface SavedData {
 	prefs: SavedPrefs;
 }
 
+export type WindowTheme = "light" | "dark";
+
 /** Choices the user made with the plugin's commands. */
 export interface SavedPrefs {
 	/** Color each window by its number, unless its folder has a color. On by default. */
@@ -91,6 +93,8 @@ export interface SavedPrefs {
 	folderColors: Record<string, FolderColor>;
 	/** Zoom of a window number (1: the main window) other than 100%: number → zoom factor. */
 	windowZoom: Record<string, number>;
+	/** Light or dark per window number, where it differs from Obsidian's choice. */
+	windowTheme: Record<string, WindowTheme>;
 	/** The window number where links clicked in other windows open, or null. */
 	readingWindow: number | null;
 	/** Window numbers whose scrolling is linked. */
@@ -98,7 +102,7 @@ export interface SavedPrefs {
 }
 
 export function defaultPrefs(): SavedPrefs {
-	return { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] };
+	return { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, readingWindow: null, linkedScroll: [] };
 }
 
 function parsePrefs(x: unknown): SavedPrefs {
@@ -114,6 +118,9 @@ function parsePrefs(x: unknown): SavedPrefs {
 	}
 	for (const [n, zoom] of Object.entries(asRecord(p?.windowZoom) ?? {})) {
 		if (/^[1-9]\d*$/.test(n) && isZoom(zoom) && zoom !== 1) prefs.windowZoom[n] = zoom;
+	}
+	for (const [n, theme] of Object.entries(asRecord(p?.windowTheme) ?? {})) {
+		if (/^[1-9]\d*$/.test(n) && (theme === "light" || theme === "dark")) prefs.windowTheme[n] = theme;
 	}
 	return prefs;
 }

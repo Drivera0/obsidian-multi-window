@@ -14,6 +14,7 @@ import { ScopedSwitcher } from "./scopedSwitcher";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { WindowChrome } from "./windowChrome";
 import { addColorCommands, colorCss, WindowColors } from "./windowColors";
+import { addThemeCommands, WindowThemes } from "./windowTheme";
 import { addZoomCommands, WindowZoom } from "./windowZoom";
 import { addArrangeCommands } from "./windowArrange";
 import { addReadingCommands, ReadingWindow } from "./readingWindow";
@@ -162,6 +163,7 @@ export default class MultiWindowPlugin extends Plugin {
 		addColorCommands(this, this.scope, this.persistence);
 		// Each window's own zoom.
 		addZoomCommands(this, this.addChild(new WindowZoom(this.app, this.manager, this.groups, this.persistence)));
+		addThemeCommands(this, this.addChild(new WindowThemes(this.app, this.manager, this.groups, this.persistence)));
 
 		const chrome = new WindowChrome(this.app, this.manager);
 		this.addChild(
