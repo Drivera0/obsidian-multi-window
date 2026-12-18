@@ -14,6 +14,48 @@ export function confirm(app: App, title: string, message: string, cta = "Delete"
 	});
 }
 
+/** A choice between buttons. Resolves with the index of the one clicked, or null if cancelled. */
+export function choose(app: App, title: string, message: string, buttons: string[]): Promise<number | null> {
+	return new Promise((resolve) => {
+		new ChoiceModal(app, title, message, buttons, resolve).open();
+	});
+}
+
+class ChoiceModal extends Modal {
+	private done = false;
+
+	constructor(
+		app: App,
+		private title: string,
+		private message: string,
+		private buttons: string[],
+		private resolve: (v: number | null) => void,
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.setTitle(this.title);
+		this.contentEl.createEl("p", { text: this.message });
+		const row = new Setting(this.contentEl);
+		this.buttons.forEach((text, i) =>
+			row.addButton((b) => {
+				b.setButtonText(text).onClick(() => {
+					this.done = true;
+					this.resolve(i);
+					this.close();
+				});
+				if (i === 0) b.setCta();
+			}),
+		);
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+		if (!this.done) this.resolve(null);
+	}
+}
+
 class PromptModal extends Modal {
 	private value: string;
 	private done = false;

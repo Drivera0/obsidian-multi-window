@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] } };
+const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -16,6 +16,25 @@ describe("parseSavedData", () => {
 					scope: { path: "Physics", locked: true },
 					collapsed: { left: false, right: true },
 					size: { width: 1200, height: 800 },
+				},
+			],
+			sessions: [
+				{
+					name: "Study",
+					main: { scope: { path: "Physics", locked: false }, bounds: { x: 0, y: 0, width: 960, height: 1040 } },
+					windows: [
+						{
+							members: [
+								{ number: 2, layout: [{ type: "split" }], scope: null, collapsed: { left: false, right: true } },
+								{ number: 3, layout: [{ type: "split" }], scope: { path: "Chem", locked: true }, collapsed: { left: false, right: false } },
+							],
+							shown: 3,
+							bounds: { x: 960, y: 0, width: 960, height: 1040 },
+						},
+					],
+					zoom: { "2": 1.25 },
+					readingWindow: 3,
+					linkedScroll: [1, 2],
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
@@ -115,6 +134,39 @@ describe("folderTemplates", () => {
 		const data = { folderTemplates: { A: "T/a.md", "": "T/b.md", B: "", C: 3, D: null } };
 		assert.deepEqual(parseSavedData(data).folderTemplates, { A: "T/a.md" });
 		assert.deepEqual(parseSavedData({ folderTemplates: ["x"] }).folderTemplates, {});
+	});
+});
+
+describe("sessions", () => {
+	const member = (number: unknown) => ({ number, layout: [{ type: "split" }], scope: null, collapsed: { left: false, right: false } });
+	it("drops windows with no usable members and keeps the first session of each name", () => {
+		const sessions = parseSavedData({
+			sessions: [
+				{ name: " A ", windows: [{ members: [member(2), member(2), member(0), { number: 4 }], shown: 9 }, { members: [] }] },
+				{ name: "A", windows: [] },
+				{ name: "", windows: [] },
+			],
+		}).sessions;
+		assert.equal(sessions.length, 1);
+		assert.equal(sessions[0].name, "A");
+		assert.deepEqual(sessions[0].windows.map((w) => [w.members.map((m) => m.number), w.shown]), [[[2], 2]]);
+	});
+	it("keeps only sensible bounds, zooms and numbers", () => {
+		const [s] = parseSavedData({
+			sessions: [
+				{
+					name: "B",
+					main: { bounds: { x: -1920.4, y: 0, width: 800, height: 50 } },
+					windows: [{ members: [member(2)], bounds: { x: 10, y: 20, width: 800.6, height: 600 } }],
+					zoom: { "2": 1.5, "3": 1, x: 2 },
+					readingWindow: "2",
+					linkedScroll: [2, 2, -1],
+				},
+			],
+		}).sessions;
+		assert.equal(s.main.bounds, null);
+		assert.deepEqual(s.windows[0].bounds, { x: 10, y: 20, width: 801, height: 600 });
+		assert.deepEqual([s.zoom, s.readingWindow, s.linkedScroll], [{ "2": 1.5 }, null, [2]]);
 	});
 });
 

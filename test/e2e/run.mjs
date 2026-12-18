@@ -102,6 +102,7 @@ const PLAN = [
 	"arrangeWindows",
 	"readingWindow",
 	"linkedScroll",
+	"sessions",
 ];
 
 /** PLAN, or only the suites named in E2E_ONLY (and the restarts between them). */

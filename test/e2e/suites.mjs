@@ -1362,3 +1362,98 @@ export async function linkedScroll() {
 	await app.vault.delete(f1);
 	await app.vault.delete(f2);
 }
+
+/** Sessions: every window saved under a name and opened again in one go. */
+export async function sessions() {
+	await closeWindows();
+	await mw.persistence.updatePrefs((p) => {
+		p.windowZoom = {};
+		p.readingWindow = null;
+		p.linkedScroll = [];
+	});
+	const a = await mw.manager.openWindow();
+	const b = await mw.manager.openWindow();
+	const c = await mw.manager.openWindow();
+	await wait(1500);
+	const [na, nb, nc] = [a, b, c].map((m) => mw.groups.numberOf(m.win));
+	mw.scope.set(a.win, folder("Alpha"), true);
+	await mw.manager.getEditorLeaf(a).openFile(app.vault.getAbstractFileByPath("Alpha/Alpha note.md"));
+	mw.scope.set(b.win, folder("Beta"), false);
+	await mw.manager.getEditorLeaf(b).openFile(app.vault.getAbstractFileByPath("Beta/Beta note.md"));
+	mw.scope.set(window, folder("Alpha"), false);
+	await mw.groups.combine(c.win, nc, b.win);
+	await wait(1000);
+	const area = window.electron.remote.screen.getDisplayMatching(window.electronWindow.getBounds()).workArea;
+	const placed = { x: area.x + 40, y: area.y + 60, width: 700, height: 500 };
+	a.win.electronWindow.setBounds(placed);
+	await mw.persistence.updatePrefs((p) => {
+		p.windowZoom = { [na]: 1.25 };
+		p.readingWindow = nb;
+		p.linkedScroll = [1, na];
+	});
+	await wait(300);
+	const shown = mw.groups.membersOf(b.win).find((m) => m.shown).number;
+
+	app.commands.executeCommandById("multi-window:save-session");
+	await wait(300);
+	check("Save all windows as a session asks for a name", !!document.querySelector(".modal-container .modal input"), true);
+	document.querySelector(".modal-container .modal-close-button")?.click();
+	await mw.persistence.saveSession(mw.sessions.capture("Study"));
+	await wait(300);
+	const saved = (await savedData()).sessions?.[0];
+	check("it is in data.json", saved?.name, "Study");
+	check("with each window and the windows combined in one", saved?.windows.map((w) => w.members.map((m) => m.number)), [[na], [nb, nc]]);
+	check("which one is on screen", saved?.windows[1].shown, shown);
+	check("the main window's folder", saved?.main.scope, { path: "Alpha", locked: false });
+	check("and zoom, reading window and linked scrolling", [saved?.zoom, saved?.readingWindow, saved?.linkedScroll], [{ [na]: 1.25 }, nb, [1, na]]);
+
+	await closeWindows();
+	mw.scope.set(window, null);
+	await mw.persistence.updatePrefs((p) => {
+		p.windowZoom = {};
+		p.readingWindow = null;
+		p.linkedScroll = [];
+	});
+	const session = (await mw.persistence.sessions())[0];
+	check("opening it reports no failures", await mw.sessions.open(session, false), 0);
+	await wait(1500);
+	const a2 = byNumber(na);
+	const b2 = byNumber(shown);
+	check("its windows come back with their numbers", [!!a2, !!b2, mw.manager.getManagedWindows().length], [true, true, 2]);
+	check("with their folders and locks", { path: mw.scope.get(a2.win)?.folder.path, locked: mw.scope.get(a2.win)?.locked }, { path: "Alpha", locked: true });
+	check("windows combined in one keep their own folders", mw.groups.membersOf(b2.win).map((m) => [m.number, m.folder]), [
+		[nb, "Beta"],
+		[nc, null],
+	]);
+	check("and notes", shownNotes(a2), ["Alpha/Alpha note.md"]);
+	check("still combined, the same one on screen", badges(b2), [nb, nc].map((n) => (n === shown ? "*" : "") + n));
+	const got = a2.win.electronWindow.getBounds();
+	check("in the same place on screen", ["x", "y", "width", "height"].every((k) => Math.abs(got[k] - placed[k]) <= 2), true);
+	check("zoomed as before", a2.win.document.body.style.zoom, "1.25");
+	const prefs = (await savedData()).prefs;
+	check("reading window and linked scrolling back, the main window left as it is", [prefs.readingWindow, prefs.linkedScroll], [nb, [na]]);
+	check("kept, the main window's folder is left alone", mw.scope.get(window), null);
+
+	await mw.sessions.open(session, false);
+	await wait(1500);
+	const numbers = mw.manager.getManagedWindows().map((m) => mw.groups.numberOf(m.win));
+	check("opened again, it adds windows with new numbers", [numbers.length, new Set(numbers).size], [4, 4]);
+	const copy = mw.manager.getManagedWindows().find((m) => mw.scope.get(m.win)?.locked && m !== a2);
+	check("its zoom moves to the new number", copy?.win.document.body.style.zoom, "1.25");
+
+	await mw.sessions.open(session, true);
+	await wait(1500);
+	check("Replace closes the open windows first", mw.manager.getManagedWindows().map((m) => mw.groups.numberOf(m.win)).sort(), [na, shown].sort());
+	check("and gives the main window its folder", mw.scope.get(window)?.folder.path, "Alpha");
+
+	await mw.persistence.deleteSession("Study");
+	await wait(300);
+	check("a deleted session is gone", (await savedData()).sessions, []);
+	mw.scope.set(window, null);
+	await mw.persistence.updatePrefs((p) => {
+		p.windowZoom = {};
+		p.readingWindow = null;
+		p.linkedScroll = [];
+	});
+	await closeWindows();
+}

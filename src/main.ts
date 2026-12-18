@@ -3,6 +3,7 @@ import { FileTreeView } from "./fileTreeView";
 import { FolderFocusCompat } from "./folderFocus";
 import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { addLayoutCommands } from "./layouts";
+import { addSessionCommands, Sessions } from "./sessions";
 import { addTemplateCommand, NewNotesInFolder } from "./newNotes";
 import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
 import { Persistence } from "./persistence";
@@ -29,6 +30,7 @@ export default class MultiWindowPlugin extends Plugin {
 	scope!: FolderScope;
 	groups!: WindowGroups;
 	persistence!: Persistence;
+	sessions!: Sessions;
 
 	async onload(): Promise<void> {
 		this.manager = new WindowManager(this.app);
@@ -106,6 +108,8 @@ export default class MultiWindowPlugin extends Plugin {
 		addReadingCommands(this, this.addChild(new ReadingWindow(this.app, this.manager, this.groups, this.persistence)), this.groups);
 		// Save a window's layout by name; open it again in a new window.
 		addLayoutCommands(this, this.groups, this.scope, this.persistence);
+		this.sessions = new Sessions(this.app, this.manager, this.groups, this.scope, this.persistence);
+		addSessionCommands(this, this.sessions, this.persistence);
 		// New notes go into the folder of the window they are made in, with that folder's template.
 		this.addChild(new NewNotesInFolder(this.app, this.scope, this.persistence));
 		addTemplateCommand(this, this.scope, this.persistence);
