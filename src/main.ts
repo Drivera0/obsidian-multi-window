@@ -8,7 +8,7 @@ import { addTemplateCommand, NewNotesInFolder } from "./newNotes";
 import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
 import { Persistence } from "./persistence";
 import { ScopedGraph } from "./scopedGraph";
-import { ScopedBookmarks, ScopedTags } from "./scopedPanels";
+import { ScopedBacklinks, ScopedBookmarks, ScopedTags } from "./scopedPanels";
 import { ScopedSearch } from "./scopedSearch";
 import { ScopedSwitcher } from "./scopedSwitcher";
 import { SmartPluginsCompat } from "./smartPlugins";
@@ -146,6 +146,7 @@ export default class MultiWindowPlugin extends Plugin {
 		this.addChild(new ScopedGraph(this.app, this.scope));
 		// And the Tags and Bookmarks panels.
 		this.addChild(new ScopedTags(this.app, this.scope));
+		this.addChild(new ScopedBacklinks(this.app, this.scope));
 		this.addChild(new ScopedBookmarks(this.app, this.scope));
 		// And the quick switcher.
 		this.addChild(new ScopedSwitcher(this.app, this.scope));

@@ -1167,23 +1167,73 @@ interface SearchViewInternals {
  */
 export function filterSearchResults(view: unknown, keep: (path: string) => boolean): (() => void) | null {
 	try {
-		const dom = internal<SearchViewInternals>(view)?.dom;
-		const results = internal<{ removeResult: (file: unknown) => unknown }>(dom);
-		if (!dom || typeof results?.removeResult !== "function") {
-			warnOnce("SearchView.dom");
-			return null;
-		}
-		return wrapMethod(dom, "addResult", (call, _self, args) => {
-			const file = internal<{ path: unknown }>(args[0]);
-			if (file && typeof file.path === "string" && !keep(file.path)) {
-				results.removeResult?.(args[0]);
-				return undefined;
-			}
-			return call();
-		});
+		return filterResultDom(internal<SearchViewInternals>(view)?.dom, keep, "SearchView.dom");
 	} catch (err) {
 		warnOnce("SearchView.dom", err);
 		return null;
+	}
+}
+
+/** Keep only results whose file passes `keep` in a list of search results (Search, Backlinks). Returns an undo, or null. */
+function filterResultDom(dom: unknown, keep: (path: string) => boolean, name: string): (() => void) | null {
+	const results = internal<{ removeResult: unknown; addResult: unknown }>(dom);
+	const remove = results?.removeResult;
+	if (!dom || typeof remove !== "function" || typeof results?.addResult !== "function") {
+		warnOnce(name);
+		return null;
+	}
+	return wrapMethod(dom, "addResult", (call, _self, args) => {
+		const file = internal<{ path: unknown }>(args[0]);
+		if (file && typeof file.path === "string" && !keep(file.path)) {
+			(remove as (file: unknown) => unknown).call(dom, args[0]);
+			return undefined;
+		}
+		return call();
+	});
+}
+
+interface BacklinkInternals {
+	backlinkDom: unknown;
+	unlinkedDom: unknown;
+	file: unknown;
+	recomputeBacklink(file: unknown): void;
+	recomputeUnlinked(file: unknown): void;
+}
+
+function backlinkOf(view: unknown): BacklinkInternals | null {
+	const b = internal<Partial<BacklinkInternals>>(internal<{ backlink: unknown }>(view)?.backlink);
+	if (b && typeof b.recomputeBacklink === "function" && typeof b.recomputeUnlinked === "function") return b as BacklinkInternals;
+	warnOnce("BacklinkView.backlink");
+	return null;
+}
+
+/** Keep only backlinks (linked and unlinked mentions) from files that pass `keep` in a Backlinks panel. Returns an undo, or null. */
+export function filterBacklinks(view: unknown, keep: (path: string) => boolean): (() => void) | null {
+	try {
+		const b = backlinkOf(view);
+		if (!b) return null;
+		const linked = filterResultDom(b.backlinkDom, keep, "BacklinkView.backlinkDom");
+		if (!linked) return null;
+		const unlinked = filterResultDom(b.unlinkedDom, keep, "BacklinkView.unlinkedDom");
+		return () => {
+			linked();
+			unlinked?.();
+		};
+	} catch (err) {
+		warnOnce("BacklinkView.backlink", err);
+		return null;
+	}
+}
+
+/** Find a Backlinks panel's mentions again (after its filter changed). */
+export function refreshBacklinks(view: unknown): void {
+	try {
+		const b = backlinkOf(view);
+		if (!b) return;
+		b.recomputeBacklink(b.file);
+		b.recomputeUnlinked(b.file);
+	} catch (err) {
+		warnOnce("BacklinkView.backlink", err);
 	}
 }
 

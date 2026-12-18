@@ -1,6 +1,6 @@
 import { App, getAllTags, View } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { BookmarkItem, filterBookmarks, filterTagPane, refilterBookmarks, refreshTagPane } from "./internals";
+import { BookmarkItem, filterBacklinks, filterBookmarks, filterTagPane, refilterBookmarks, refreshBacklinks, refreshTagPane } from "./internals";
 import { isSameOrInside } from "./paths";
 import { ScopedViews } from "./scopedViews";
 
@@ -106,3 +106,35 @@ export class ScopedBookmarks extends ScopedViews {
 	}
 }
 
+/**
+ * Backlinks per window: a Backlinks panel in a window that shows only one
+ * folder lists mentions from notes in that folder only, linked and unlinked,
+ * with the same bar and button as Search.
+ */
+export class ScopedBacklinks extends ScopedViews {
+	constructor(app: App, scope: FolderScope) {
+		super(app, scope, "backlink", "mw-backlinks-scope", {
+			scoped: (name) => `From ${name}`,
+			scopedTip: (path) => `This panel lists mentions from notes in "${path}" only`,
+			wide: "Whole vault",
+			wideTip: "This panel lists mentions from the whole vault",
+			widen: "Show mentions from the whole vault",
+			narrow: (name) => `Show only mentions from "${name}"`,
+		});
+	}
+
+	protected limit(view: View, folderOf: () => string | null): (() => void) | null {
+		return filterBacklinks(view, (path) => {
+			const folder = folderOf();
+			return !folder || isSameOrInside(path, folder);
+		});
+	}
+
+	protected refresh(view: View): void {
+		refreshBacklinks(view);
+	}
+
+	protected placeBar(view: View, bar: HTMLElement): void {
+		aboveContent(view, bar);
+	}
+}
