@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-17
+
 ### Added
 
 - Focus mode per window: **Turn focus mode on or off in this window** hides that window's sidebars, ribbon, tabs and status bar, leaving just the note; running it again brings back what was there, including only the sidebars that were open. Kept per window number (the main window is 1), after a restart too.
@@ -305,7 +307,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.18.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.19.0...HEAD
+[0.19.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.16.0...0.17.0
 [0.16.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.15.0...0.16.0
