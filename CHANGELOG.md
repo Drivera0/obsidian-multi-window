@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-17
+
 ### Added
 
 - Drop a note on a window: drag a note from the file explorer, Search, Bookmarks or a link onto a pop-out's ribbon to open it there in a new tab (or its empty tab). Dropped on the number of a window combined into it, that window is shown with the note. The ribbon lights up while a note is over it. Tabs are moved with **Move this tab to window N** as before.
@@ -323,7 +325,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...HEAD
+[0.22.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.18.0...0.19.0
