@@ -1344,8 +1344,9 @@ export async function linkedScroll() {
 	run("toggle-linked-scroll");
 	await wait(300);
 	check("both windows can be linked", (await savedData()).prefs.linkedScroll.sort(), [1, mw.groups.numberOf(a.win)].sort());
-	await scrollTo(s1, 0.5);
-	check("scrolling one scrolls the other to the same place", Math.abs(share(s2) - 50) <= 2, true);
+	// Somewhere new: scrolling to where it already is fires no scroll event.
+	await scrollTo(s1, 0.6);
+	check("scrolling one scrolls the other to the same place", Math.abs(share(s2) - 60) <= 2, true);
 	await scrollTo(s2, 0.25);
 	check("and the other way round", Math.abs(share(s1) - 25) <= 2, true);
 
