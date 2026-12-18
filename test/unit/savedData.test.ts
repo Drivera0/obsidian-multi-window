@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { parseSavedData, withoutLeafIds } from "../../src/savedData";
 
-const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] } };
+const empty = { main: { scope: null }, windows: [], layouts: [], sessions: [], folderTemplates: {}, prefs: { autoColors: true, folderColors: {}, windowZoom: {}, windowTheme: {}, readingWindow: null, linkedScroll: [] } };
 
 describe("parseSavedData", () => {
 	it("reads back what the plugin saves", () => {
@@ -38,7 +38,7 @@ describe("parseSavedData", () => {
 				},
 			],
 			folderTemplates: { Physics: "Templates/Lecture.md" },
-			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, readingWindow: 3, linkedScroll: [1, 3] },
+			prefs: { autoColors: false, folderColors: { Physics: "blue", Chem: "none" }, windowZoom: { "1": 1.25, "3": 0.8 }, windowTheme: { "2": "light" }, readingWindow: 3, linkedScroll: [1, 3] },
 		};
 		assert.deepEqual(parseSavedData(data), data);
 	});
@@ -176,6 +176,7 @@ describe("prefs", () => {
 			autoColors: true,
 			folderColors: { A: "blue", C: "none" },
 			windowZoom: {},
+			windowTheme: {},
 			readingWindow: null,
 			linkedScroll: [],
 		});
@@ -191,6 +192,10 @@ describe("prefs", () => {
 	it("keeps zooms of real window numbers within the zoom steps, other than 100%", () => {
 		const windowZoom = { "1": 1.5, "2": 1, "3": 9, "4": 0.1, x: 1.25, "0": 1.25, "5": "2", "6": 0.75 };
 		assert.deepEqual(parseSavedData({ prefs: { windowZoom } }).prefs.windowZoom, { "1": 1.5, "6": 0.75 });
+	});
+	it("keeps light or dark for real window numbers only", () => {
+		const windowTheme = { "1": "dark", "2": "light", "3": "sepia", "0": "dark", x: "light", "4": true };
+		assert.deepEqual(parseSavedData({ prefs: { windowTheme } }).prefs.windowTheme, { "1": "dark", "2": "light" });
 	});
 });
 

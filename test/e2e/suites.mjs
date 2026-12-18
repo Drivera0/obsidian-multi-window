@@ -1003,7 +1003,7 @@ export async function windowColors() {
 	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
-	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, readingWindow: null, linkedScroll: [] });
+	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, windowTheme: {}, readingWindow: null, linkedScroll: [] });
 
 	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
@@ -1456,5 +1456,67 @@ export async function sessions() {
 		p.readingWindow = null;
 		p.linkedScroll = [];
 	});
+	await closeWindows();
+}
+
+/** Light or dark per window. */
+export async function windowTheme() {
+	await closeWindows();
+	await mw.persistence.updatePrefs((p) => {
+		p.windowTheme = {};
+	});
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	const n = mw.groups.numberOf(a.win);
+	const themeOf = (w) => (w.document.body.hasClass("theme-dark") ? "dark" : "light") + (w.document.body.hasClass("theme-dark") && w.document.body.hasClass("theme-light") ? "+both" : "");
+	const background = (w) => w.getComputedStyle(w.document.body).getPropertyValue("--background-primary").trim();
+	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
+	const own = themeOf(window);
+	const other = own === "dark" ? "light" : "dark";
+	check("a new window has Obsidian's theme", themeOf(a.win), own);
+
+	setActive(a.win);
+	run(other + "-theme-in-window");
+	await wait(300);
+	check("Use the " + other + " theme in this window changes it", themeOf(a.win), other);
+	check("and not the main window", themeOf(window), own);
+	check("its colors follow", background(a.win) !== background(window), true);
+	check("saved for its window number", (await savedData()).prefs.windowTheme, { [n]: other });
+	check("the command for its current theme is not offered", !!app.commands.findCommand("multi-window:" + other + "-theme-in-window").checkCallback(true), false);
+
+	// Obsidian copies the main window's classes into pop-outs when styles change.
+	a.win.document.body.className = document.body.className;
+	app.workspace.trigger("css-change");
+	await wait(300);
+	check("it stays when Obsidian copies the main window's classes over", themeOf(a.win), other);
+
+	// The main window can have its own too; windows without a choice keep Obsidian's.
+	const b = await mw.manager.openWindow();
+	await wait(1500);
+	setActive(window);
+	run(other + "-theme-in-window");
+	await wait(500);
+	check("the main window can change", themeOf(window), other);
+	check("a window without a choice keeps Obsidian's theme", themeOf(b.win), own);
+	run("obsidian-theme-in-window");
+	await wait(500);
+	check("Use Obsidian's theme gives it back", [themeOf(window), themeOf(b.win)], [own, own]);
+
+	setActive(a.win);
+	run("obsidian-theme-in-window");
+	await wait(300);
+	check("in a pop-out too", [themeOf(a.win), (await savedData()).prefs.windowTheme], [own, {}]);
+
+	// A window opened later with the same number gets its theme back.
+	setActive(a.win);
+	run(other + "-theme-in-window");
+	await closeWindows();
+	const c = await mw.manager.openWindow();
+	await wait(1500);
+	check("a window with that number comes back with its theme", [mw.groups.numberOf(c.win), themeOf(c.win)], [n, other]);
+	setActive(c.win);
+	run("obsidian-theme-in-window");
+	await wait(300);
+	setActive(window);
 	await closeWindows();
 }

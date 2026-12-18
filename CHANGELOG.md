@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Light or dark per window: **Use the light theme in this window**, **Use the dark theme in this window** and **Use Obsidian's theme in this window**, for example a light window on a projector next to a dark one to write in. Themes, CSS snippets and Style Settings follow it. Kept per window number (the main window is 1), after a restart too; a combined window takes the choice of the number on screen.
+
 ## [0.17.0] - 2026-12-17
 
 ### Added
