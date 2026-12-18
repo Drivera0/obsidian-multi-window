@@ -14,6 +14,10 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+### Added
+
+- Backlinks per window: the Backlinks panel in a window that shows one folder lists linked and unlinked mentions from that folder's notes only, so you see which Physics notes mention this one. The same bar and button as Search, Graph, Tags and Bookmarks show the folder and switch that panel to the whole vault and back. The backlinks shown at the bottom of a note are not changed.
+
 ## [0.19.0] - 2026-12-17
 
 ### Added

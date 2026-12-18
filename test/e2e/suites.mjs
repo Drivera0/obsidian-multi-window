@@ -1598,3 +1598,56 @@ export async function focusMode() {
 	setActive(window);
 	await closeWindows();
 }
+
+/** Backlinks per window: mentions from the window's folder only. */
+export async function scopedBacklinks() {
+	await closeWindows();
+	const fa = await app.vault.create("Alpha/Links root.md", "See [[Root note]].\n");
+	const fb = await app.vault.create("Beta/Links root.md", "See [[Root note]].\n");
+	const fc = await app.vault.create("Alpha/Mentions root.md", "Plain text about Root note here.\n");
+	await wait(1500);
+	const a = await mw.manager.openWindow();
+	await wait(1500);
+	if (mw.manager.isCollapsed(a, "right")) mw.manager.setCollapsed(a, "right", false, false);
+	mw.scope.set(a.win, folder("Alpha"), false);
+	await mw.manager.getEditorLeaf(a).openFile(app.vault.getAbstractFileByPath("Root note.md"));
+	const rootLeaf = mw.manager.mainEditorLeaf();
+	await rootLeaf.openFile(app.vault.getAbstractFileByPath("Root note.md"));
+	app.workspace.setActiveLeaf(rootLeaf, { focus: false });
+	setActive(window);
+	const panel = (w) => app.workspace.getLeavesOfType("backlink").find((l) => l.view.containerEl.win === w)?.view;
+	await until(() => panel(a.win)?.backlink?.file?.path === "Root note.md");
+	const view = panel(a.win);
+	for (const p of [view, panel(window)]) if (p?.backlink?.unlinkedCollapsed) p.backlink.unlinkedHeaderEl.click();
+	const listed = (dom) => [...dom.resultDomLookup.keys()].map((f) => f.path).sort();
+	const linked = (p) => listed(p.backlink.backlinkDom);
+	const unlinked = (p) => listed(p.backlink.unlinkedDom);
+	await wait(1500);
+	check("a window showing a folder lists backlinks from that folder only", linked(view), ["Alpha/Links root.md"]);
+	check("and unlinked mentions too", unlinked(view), ["Alpha/Mentions root.md"]);
+	check("its count says so", view.backlink.backlinkCountEl.textContent, "1");
+	const bar = view.containerEl.querySelector(".mw-backlinks-scope");
+	check("a bar says which folder", bar?.textContent, "From Alpha");
+	// Following the main window's note is covered by windowContext; here, only that its list is not limited.
+	const mainLeaf = app.workspace.getLeavesOfType("backlink").find((l) => l.view.containerEl.win === window);
+	if (mainLeaf) {
+		app.workspace.rightSplit.expand();
+		await app.workspace.revealLeaf(mainLeaf);
+		await mainLeaf.view.loadFile(app.vault.getAbstractFileByPath("Root note.md"));
+		await until(() => linked(mainLeaf.view).length === 2);
+	}
+	check("the main window lists them all", mainLeaf ? linked(mainLeaf.view) : null, ["Alpha/Links root.md", "Beta/Links root.md"]);
+
+	bar.querySelector(".clickable-icon").click();
+	await wait(1500);
+	check("its button shows the whole vault's", linked(view), ["Alpha/Links root.md", "Beta/Links root.md"]);
+	view.containerEl.querySelector(".mw-backlinks-scope .clickable-icon").click();
+	await wait(1500);
+	check("and back", linked(view), ["Alpha/Links root.md"]);
+
+	mw.scope.set(a.win, null);
+	await wait(1500);
+	check("showing the whole vault, the window lists them all", [linked(view), !!view.containerEl.querySelector(".mw-backlinks-scope")?.isConnected], [["Alpha/Links root.md", "Beta/Links root.md"], false]);
+	await closeWindows();
+	for (const f of [fa, fb, fc]) await app.vault.delete(f);
+}
