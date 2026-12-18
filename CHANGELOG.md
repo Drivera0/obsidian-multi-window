@@ -14,6 +14,8 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
 ### Added
 
 - Sessions: **Save all windows as a session** saves every window at once under a name: each window's tabs, sidebars, folder and lock, its place on screen, windows combined into one, and the zoom, reading window and linked scrolling of their numbers, plus the main window's folder and place. **Open a session** opens them all again; with windows already open, it asks whether to replace them or open the session's windows next to them (with new numbers where theirs are taken). **Delete a session** removes one. A window saved on a screen that is no longer there opens on the nearest one.
@@ -289,7 +291,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.16.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.17.0...HEAD
+[0.17.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.16.0...0.17.0
 [0.16.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.15.0...0.16.0
 [0.15.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.14.0...0.15.0
 [0.14.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.13.0...0.14.0
