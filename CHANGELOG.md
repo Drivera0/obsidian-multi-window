@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.3] - 2026-12-22
+
+### Changed
+
+- Each part of the plugin (linked scrolling, Search per window, window colors...) now loads on its own from one list. If one fails to load, for example after an Obsidian update, the others still work; a notice says how many failed and the developer console names them. Before, one failure stopped everything after it.
+
 ## [0.23.2] - 2026-12-22
 
 ### Changed
@@ -348,7 +354,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.3...HEAD
+[0.23.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...0.23.3
 [0.23.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.1...0.23.2
 [0.23.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...0.23.0

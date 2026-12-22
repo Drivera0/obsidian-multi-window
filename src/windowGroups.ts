@@ -1,4 +1,4 @@
-import { App, Component, Notice, TextFileView, TFolder, WorkspaceItem, WorkspaceLeaf } from "obsidian";
+import { App, Component, Notice, Plugin, TextFileView, TFolder, WorkspaceItem, WorkspaceLeaf } from "obsidian";
 import { GROUP_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { lowestFree, Member, neighborIndex, resolveNumbers, shownIndex } from "./groupModel";
@@ -626,4 +626,30 @@ function captureScrolls(items: WorkspaceItem[]): Snapshot["scrolls"] {
 /** Save notes with unsaved edits now, before their tabs go off screen. */
 function flushSaves(leaves: WorkspaceLeaf[]): void {
 	for (const leaf of leaves) if (leaf.view instanceof TextFileView) void leaf.view.save();
+}
+
+/** Commands for combined windows, acting on the window they are run in. */
+export function addGroupCommands(plugin: Plugin, groups: WindowGroups): void {
+	const combined = () => (groups.membersOf(activeWindow).length > 1 ? activeWindow : null);
+	plugin.addCommand({
+		id: "show-next-combined-window",
+		name: "Show the next window combined in this window",
+		checkCallback: (checking) => {
+			const win = combined();
+			if (!win) return false;
+			if (!checking) void groups.switchNext(win);
+			return true;
+		},
+	});
+	plugin.addCommand({
+		id: "separate-window",
+		name: "Move the window on screen to its own window",
+		checkCallback: (checking) => {
+			const win = combined();
+			const number = win ? groups.numberOf(win) : null;
+			if (!win || number === null) return false;
+			if (!checking) void groups.separate(win, number);
+			return true;
+		},
+	});
 }

@@ -18,7 +18,9 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 
 | Area | Files |
 | --- | --- |
-| Entry point: commands, menus, wiring | `main.ts` |
+| Entry point: builds the core, then loads every feature | `main.ts` |
+| The list of features, in load order; what a feature is | `features.ts`, `feature.ts` |
+| Opening windows, and files opened from a window's sidebars | `windowOpening.ts` |
 | Opening pop-outs and building their sidebars | `windowManager.ts`, `layout.ts`, `windows.ts` |
 | Ribbon, status bar, vault bar, number badge, title | `windowChrome.ts`, `statusBarMirror.ts`, `vaultProfile.ts`, `windowIndicator.ts` |
 | One folder per window and its file explorer | `folderScope.ts`, `fileTreeView.ts` |
