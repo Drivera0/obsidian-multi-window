@@ -68,6 +68,14 @@ jobs:
           gh release download "v$env:OBSIDIAN_VERSION" --repo obsidianmd/obsidian-releases --pattern $installer --dir $env:RUNNER_TEMP
           Start-Process -FilePath (Join-Path $env:RUNNER_TEMP $installer) -ArgumentList "/S" -Wait
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe")) { throw "Obsidian did not install" }
+      - name: Use a desktop-sized screen
+        # The runner's screen is 1024x768. Windows open smaller than the tests
+        # expect, and a zoomed window's editor is too narrow to click in.
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds | Format-List Width, Height
       - name: End-to-end tests
         run: npm run test:e2e
         env:
