@@ -53,7 +53,7 @@ export class WindowColors extends Component {
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const win of wins) {
 			const number = win === window ? 1 : this.groups.numberOf(win);
 			this.paint(win, this.colorOf(number, this.scope.get(win)?.folder.path ?? null));

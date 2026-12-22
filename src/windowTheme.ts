@@ -84,7 +84,7 @@ export class WindowThemes extends Component {
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const [win, observer] of [...this.watched]) {
 			if (wins.has(win) && !win.closed) continue;
 			observer.disconnect();

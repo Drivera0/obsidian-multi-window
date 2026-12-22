@@ -82,7 +82,7 @@ export class WindowIndicator extends Component {
 	}
 
 	private update(): void {
-		const managed = this.manager.getManagedWindows();
+		const managed = this.manager.windows.all();
 		const live = new Set(managed.map((m) => m.win));
 		for (const win of [...this.badgeBoxes.keys()]) if (!live.has(win)) this.forget(win);
 

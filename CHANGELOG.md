@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.6] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: code that asks which windows are the plugin's own now asks the window registry directly, instead of going through the window manager.
+
 ## [0.23.5] - 2026-12-22
 
 ### Changed
@@ -366,7 +372,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...HEAD
+[0.23.6]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...0.23.6
 [0.23.5]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...0.23.5
 [0.23.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.3...0.23.4
 [0.23.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...0.23.3

@@ -50,8 +50,8 @@ export async function showWindow(groups: WindowGroups, n: number): Promise<Windo
 
 /** The leaf that new tabs in `win` go next to: its current note tab. */
 export function editorLeafOf(manager: WindowManager, win: Window): WorkspaceLeaf | null {
-	if (win === window) return manager.mainEditorLeaf();
-	const m = manager.managedFor(win);
+	if (win === window) return manager.windows.mainEditorLeaf();
+	const m = manager.windows.of(win);
 	return m ? manager.getEditorLeaf(m) : null;
 }
 
@@ -71,7 +71,7 @@ function movableLeaf(app: App, manager: WindowManager): WorkspaceLeaf | null {
 	const leaf = activeLeaf(app);
 	if (!leaf || !isEditorLeaf(leaf) || leaf.view.getViewType() === "empty") return null;
 	if (leafWindow(leaf) === window) return leaf.getRoot() === app.workspace.rootSplit ? leaf : null;
-	return manager.isInSidebar(leaf) ? null : leaf;
+	return manager.windows.isInSidebar(leaf) ? null : leaf;
 }
 
 /** Open `file` in window `n` (showing it first if it is combined), in its empty tab or a new tab next to its current one. */

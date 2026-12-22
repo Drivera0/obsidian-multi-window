@@ -156,7 +156,6 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 ## Known limits
 
-- `WindowManager` still exposes the registry's lookups as one-line delegates, because the other modules and the end-to-end suite call them there.
 - `Persistence` owns several unrelated kinds of saved data (windows, layouts, sessions, templates, choices). Each could be its own slice over the store.
 - Events carry only the window that changed, so listeners re-read the state they care about.
 - Method patches are hand-written wrappers. They undo only their own layer, but have not been tested against another plugin patching the same method.

@@ -59,7 +59,7 @@ export class WindowZoom extends Component {
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const win of wins) {
 			const n = this.numberOf(win);
 			this.paint(win, n === null ? 1 : this.zoomOf(n));

@@ -13,7 +13,7 @@ export function arrangeWindows(app: App, manager: WindowManager, groups: WindowG
 	const wins = [
 		window,
 		...manager
-			.getManagedWindows()
+			.windows.all()
 			.map((m) => m.win)
 			.sort((a, b) => (groups.numberOf(a) ?? 99) - (groups.numberOf(b) ?? 99)),
 	];
@@ -37,7 +37,7 @@ export function addArrangeCommands(plugin: Plugin, manager: WindowManager, group
 			id,
 			name,
 			checkCallback: (checking) => {
-				if (manager.getManagedWindows().length === 0) return false;
+				if (manager.windows.all().length === 0) return false;
 				if (!checking && !arrangeWindows(plugin.app, manager, groups, arrangement, activeWindow)) {
 					new Notice("Multi Window: these windows can't be arranged here.");
 				}

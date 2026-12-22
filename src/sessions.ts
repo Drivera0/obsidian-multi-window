@@ -111,7 +111,7 @@ export class Sessions {
 
 	/** Close every pop-out of ours and wait until they are gone, so their numbers are free. */
 	private async closeAll(): Promise<void> {
-		for (const m of this.manager.getManagedWindows()) m.win.close();
+		for (const m of this.manager.windows.all()) m.win.close();
 		for (const end = Date.now() + CLOSE_WAIT_MS; Date.now() < end && this.groups.windows().length; ) {
 			await new Promise((r) => window.setTimeout(r, 100));
 		}

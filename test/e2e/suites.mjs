@@ -57,7 +57,7 @@ const menuTitles = (file) => {
 /** Make commands and menus act as if window w were focused. */
 const setActive = (w) => { window.activeWindow = w; window.activeDocument = w.document; };
 const closeWindows = async () => {
-	for (const m of mw.manager.getManagedWindows()) m.win.close();
+	for (const m of mw.manager.windows.all()) m.win.close();
 	await wait(1000);
 };
 const savedData = async () => JSON.parse(await app.vault.adapter.read(app.vault.configDir + "/plugins/" + ID + "/data.json"));
@@ -83,8 +83,8 @@ const dragBadge = async (from, number, to, endAt) => {
 	const [x, y] = endAt ?? [0, 0];
 	badge.dispatchEvent(new from.win.DragEvent("dragend", { dataTransfer: dt, bubbles: true, clientX: x, clientY: y, screenX: x, screenY: y }));
 };
-const byNumber = (n) => mw.manager.getManagedWindows().find((m) => mw.groups.numberOf(m.win) === n);
-const windowState = () => mw.manager.getManagedWindows().map((m) => ({
+const byNumber = (n) => mw.manager.windows.all().find((m) => mw.groups.numberOf(m.win) === n);
+const windowState = () => mw.manager.windows.all().map((m) => ({
 	scope: mw.scope.get(m.win)?.folder.path ?? null,
 	locked: !!mw.scope.get(m.win)?.locked,
 	right: mw.manager.isCollapsed(m, "right"),
@@ -101,7 +101,7 @@ export async function folderScope() {
 	const m = await mw.manager.openWindow();
 	await wait(1500);
 	check("new window is a pop-out", m.win !== window, true);
-	const exp = mw.manager.explorerLeaves(m)[0];
+	const exp = mw.manager.windows.explorerLeaves(m)[0];
 	check("pop-out has a core file explorer", exp?.view.getViewType(), "file-explorer");
 	check("pop-out explorer shows the whole vault", paths(exp), VAULT);
 
@@ -185,9 +185,9 @@ export async function folderScope() {
 	// Open folder in new window
 	await mw.openFolderWindow(folder("Beta"));
 	await wait(1500);
-	const ms = mw.manager.getManagedWindows();
+	const ms = mw.manager.windows.all();
 	const m3 = ms[ms.length - 1];
-	const exp3 = mw.manager.explorerLeaves(m3)[0];
+	const exp3 = mw.manager.windows.explorerLeaves(m3)[0];
 	check("folder window opens locked on the folder", { path: mw.scope.get(m3.win)?.folder.path, locked: mw.scope.get(m3.win)?.locked }, { path: "Beta", locked: true });
 	check("folder window explorer", paths(exp3), ["Beta/Beta note.md"]);
 	check("folder window title", m3.win.document.title.startsWith("Window 3 · Beta · "), true);
@@ -288,7 +288,7 @@ export async function persistenceSetup() {
 	const a = await mw.manager.openWindow();
 	await wait(1500);
 	await mw.openFolderWindow(folder("Beta"));
-	const b = await until(() => mw.manager.getManagedWindows().find((m) => m.win !== a.win));
+	const b = await until(() => mw.manager.windows.all().find((m) => m.win !== a.win));
 	await wait(1500);
 	mw.scope.set(a.win, folder("Alpha/Sub"));
 	mw.scope.set(window, folder("Alpha"), true);
@@ -314,7 +314,7 @@ export async function persistenceVerify() {
 	]);
 	check("main window kept its folder", { path: mw.scope.get(window)?.folder.path, locked: mw.scope.get(window)?.locked }, { path: "Alpha", locked: true });
 	// Flip the collapsed sidebars, so the other window has to restore one next time.
-	for (const m of mw.manager.getManagedWindows()) await mw.manager.toggle(m, "right");
+	for (const m of mw.manager.windows.all()) await mw.manager.toggle(m, "right");
 	await wait(2000);
 }
 
@@ -327,7 +327,7 @@ export async function persistenceVerifyFlipped() {
 		{ scope: "Alpha/Sub", locked: false, right: false },
 		{ scope: "Beta", locked: true, right: true },
 	]);
-	const beta = mw.manager.getManagedWindows().find((m) => mw.scope.get(m.win)?.folder.path === "Beta");
+	const beta = mw.manager.windows.all().find((m) => mw.scope.get(m.win)?.folder.path === "Beta");
 	beta.win.close();
 	await wait(4500);
 	check("a closed window is forgotten", (await savedData()).windows.map((w) => w.scope?.path ?? null), ["Alpha/Sub"]);
@@ -358,14 +358,14 @@ export async function windowGroups() {
 	check("windows are numbered 2 and 3", [mw.groups.numberOf(a.win), mw.groups.numberOf(b.win)], [2, 3]);
 
 	// Open folders are per window, and leave the main window alone.
-	const expA = () => mw.manager.explorerLeaves(mw.manager.managedFor(a.win))[0].view;
+	const expA = () => mw.manager.windows.explorerLeaves(mw.manager.windows.of(a.win))[0].view;
 	const open = (view, path) => view.fileItems[path] && !view.fileItems[path].collapsed;
 	const mainBefore = open(mainExplorer().view, "Beta");
 	expA().fileItems["Alpha"].setCollapsed(false);
-	mw.manager.explorerLeaves(b)[0].view.fileItems["Alpha"].setCollapsed(true);
-	mw.manager.explorerLeaves(b)[0].view.fileItems["Beta"].setCollapsed(!mainBefore);
+	mw.manager.windows.explorerLeaves(b)[0].view.fileItems["Alpha"].setCollapsed(true);
+	mw.manager.windows.explorerLeaves(b)[0].view.fileItems["Beta"].setCollapsed(!mainBefore);
 	await wait(800);
-	check("a folder opened in window 2 stays closed in window 3", [open(expA(), "Alpha"), open(mw.manager.explorerLeaves(b)[0].view, "Alpha")], [true, false]);
+	check("a folder opened in window 2 stays closed in window 3", [open(expA(), "Alpha"), open(mw.manager.windows.explorerLeaves(b)[0].view, "Alpha")], [true, false]);
 	check("opening folders in pop-outs leaves the main window alone", open(mainExplorer().view, "Beta"), mainBefore);
 	check("each window saves its own folders", [Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-2")), Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-3"))], [true, true]);
 	check("each window has one badge", [badges(a), badges(b)], [["*2"], ["*3"]]);
@@ -373,21 +373,21 @@ export async function windowGroups() {
 	await mw.groups.combine(b.win, 3, a.win);
 	await wait(800);
 	check("combining closes the dragged window", b.win.closed, true);
-	check("one window is left", mw.manager.getManagedWindows().length, 1);
+	check("one window is left", mw.manager.windows.all().length, 1);
 	check("combined window shows both numbers, 3 on screen", badges(a), ["2", "*3"]);
 	check("it shows window 3's note", shownNotes(a), ["Beta/Beta note.md"]);
 	check("with window 3's folder (none)", mw.scope.get(a.win) ?? null, null);
-	check("and window 3's collapsed right sidebar", mw.manager.isCollapsed(mw.manager.managedFor(a.win), "right"), true);
+	check("and window 3's collapsed right sidebar", mw.manager.isCollapsed(mw.manager.windows.of(a.win), "right"), true);
 	check("title says window 3", a.win.document.title.startsWith("Window 3 · "), true);
 
 	const t0 = performance.now();
 	await mw.groups.switchTo(a.win, 2);
 	const switchMs = performance.now() - t0;
-	const leaf2 = mw.manager.currentEditorLeaf(mw.manager.managedFor(a.win));
+	const leaf2 = mw.manager.windows.currentEditorLeaf(mw.manager.windows.of(a.win));
 	await wait(500);
 	check("switching shows window 2's note", shownNotes(a), ["Alpha/Alpha note.md"]);
 	check("and its folder", mw.scope.get(a.win)?.folder.path, "Alpha");
-	check("and its open right sidebar", mw.manager.isCollapsed(mw.manager.managedFor(a.win), "right"), false);
+	check("and its open right sidebar", mw.manager.isCollapsed(mw.manager.windows.of(a.win), "right"), false);
 	check("badges follow", badges(a), ["*2", "3"]);
 	check("switching back to a window it already showed is instant (under 50 ms)", switchMs < 50, true);
 	check("window 2's folders came back with it", open(expA(), "Alpha"), true);
@@ -396,7 +396,7 @@ export async function windowGroups() {
 	await wait(800);
 	check("clicking a badge switches", [badges(a), shownNotes(a)], [["2", "*3"], ["Beta/Beta note.md"]]);
 	await mw.groups.switchTo(a.win, 2);
-	check("the hidden window was kept loaded: same tab comes back", mw.manager.currentEditorLeaf(mw.manager.managedFor(a.win)) === leaf2, true);
+	check("the hidden window was kept loaded: same tab comes back", mw.manager.windows.currentEditorLeaf(mw.manager.windows.of(a.win)) === leaf2, true);
 	check("and the main window's folders are still untouched", open(mainExplorer().view, "Beta"), mainBefore);
 	await mw.groups.switchTo(a.win, 3);
 	await wait(300);
@@ -415,7 +415,7 @@ export async function windowGroups() {
 	check("dropping a badge on another ribbon combines", [c.win.closed, badges(a)], [true, ["2", "*3"]]);
 	await dragBadge(a, 2, a);
 	await wait(500);
-	check("dropping on its own ribbon does nothing", [mw.manager.getManagedWindows().length, badges(a)], [1, ["2", "*3"]]);
+	check("dropping on its own ribbon does nothing", [mw.manager.windows.all().length, badges(a)], [1, ["2", "*3"]]);
 	await dragBadge(a, 2, null, [600, 400]);
 	await wait(1500);
 	const d = byNumber(2);
@@ -441,7 +441,7 @@ export async function windowGroups() {
 
 /** Leaves a combined window (3 hidden, 2 on screen) for the restart. */
 export async function groupsPersistSetup() {
-	const m = mw.manager.getManagedWindows()[0];
+	const m = mw.manager.windows.all()[0];
 	check("set up: one window holding 2 and 3", m ? badges(m) : null, ["3", "*2"]);
 	await wait(1500); // let it save
 	const saved = (await savedData()).windows.find((w) => w.number === 2);
@@ -449,11 +449,11 @@ export async function groupsPersistSetup() {
 }
 
 export async function groupsPersistVerify() {
-	const m = await until(() => mw.manager.getManagedWindows()[0]);
+	const m = await until(() => mw.manager.windows.all()[0]);
 	await until(() => badges(m).length === 2);
 	check("combined window came back with both numbers", badges(m), ["3", "*2"]);
 	check("showing window 2", [shownNotes(m), mw.scope.get(m.win)?.folder.path], [["Alpha/Alpha note.md"], "Alpha"]);
-	const exp = mw.manager.explorerLeaves(m)[0]?.view;
+	const exp = mw.manager.windows.explorerLeaves(m)[0]?.view;
 	check("with the folders it had open", !!exp?.fileItems["Alpha/Sub"] || !exp?.fileItems["Alpha"]?.collapsed, true);
 	await mw.groups.switchTo(m.win, 3);
 	await wait(800);
@@ -469,7 +469,7 @@ export async function foldsForgotten() {
 	const a = await mw.manager.openWindow();
 	await wait(1500);
 	check("new window is number 2", mw.groups.numberOf(a.win), 2);
-	const view = () => mw.manager.explorerLeaves(mw.manager.getManagedWindows()[0])[0].view;
+	const view = () => mw.manager.windows.explorerLeaves(mw.manager.windows.all()[0])[0].view;
 	view().fileItems["Beta"].setCollapsed(mainOpen); // the opposite of the main window
 	await wait(800);
 	check("its folders are saved under its number", Array.isArray(app.loadLocalStorage("file-explorer-unfold-mw-2")), true);
@@ -489,7 +489,7 @@ export async function bugFixes() {
 	const a = await mw.manager.openWindow();
 	await wait(1500);
 	await mw.manager.getEditorLeaf(a).openFile(folder("Alpha/Alpha note.md"));
-	const fresh = () => mw.manager.managedFor(a.win);
+	const fresh = () => mw.manager.windows.of(a.win);
 	const width = (col) => col.containerEl.offsetWidth;
 	mw.manager.setCollapsed(fresh(), "right", false, false);
 	await wait(300);
@@ -520,12 +520,12 @@ export async function bugFixes() {
 	await wait(500);
 
 	// A missing right sidebar is built at the window's edge, not next to the focused editor.
-	for (const leaf of mw.manager.leavesIn(fresh().right)) leaf.detach();
+	for (const leaf of mw.manager.windows.leavesIn(fresh().right)) leaf.detach();
 	await wait(800);
 	check("right sidebar is gone", fresh()?.right ?? null, null);
 	const second = app.workspace.createLeafBySplit(mw.manager.getEditorLeaf(fresh()), "vertical", false);
 	await second.openFile(folder("Beta/Beta note.md"));
-	app.workspace.setActiveLeaf(mw.manager.leavesIn(fresh().container).find((l) => l.view.file?.path === "Alpha/Alpha note.md"), { focus: true });
+	app.workspace.setActiveLeaf(mw.manager.windows.leavesIn(fresh().container).find((l) => l.view.file?.path === "Alpha/Alpha note.md"), { focus: true });
 	await wait(500);
 	await mw.manager.toggle(fresh(), "right");
 	await wait(1000);
@@ -556,7 +556,7 @@ export async function bugFixes() {
 	// Closing the explorer of a combined window gives the hidden ones their own window.
 	await mw.groups.switchTo(b.win, 3);
 	await wait(800);
-	for (const leaf of mw.manager.explorerLeaves(mw.manager.managedFor(b.win))) leaf.detach();
+	for (const leaf of mw.manager.windows.explorerLeaves(mw.manager.windows.of(b.win))) leaf.detach();
 	await until(() => byNumber(2), 8000);
 	const c = byNumber(2);
 	check("the hidden window gets its own window again", !!c && c.win !== b.win, true);
@@ -577,7 +577,7 @@ export async function folderFocus() {
 
 	const m = await mw.manager.openWindow();
 	await wait(1500);
-	const exp = () => mw.manager.explorerLeaves(mw.manager.managedFor(m.win))[0];
+	const exp = () => mw.manager.windows.explorerLeaves(mw.manager.windows.of(m.win))[0];
 	check("a new window's explorer gets the focus button", button(exp()), "Focus on this file folder");
 
 	setActive(m.win);
@@ -608,7 +608,7 @@ export async function folderFocus() {
 	// A window opened while the main window is focused starts unfocused.
 	const n = await mw.manager.openWindow();
 	await wait(1500);
-	const exp2 = mw.manager.explorerLeaves(mw.manager.managedFor(n.win))[0];
+	const exp2 = mw.manager.windows.explorerLeaves(mw.manager.windows.of(n.win))[0];
 	check("a second window starts unfocused", hidden(exp2), []);
 	check("with one up-link handler per explorer", (() => {
 		const before = focus.upClicks;
@@ -651,15 +651,15 @@ export async function smartPlugins() {
 	await wait(1500);
 	for (const leaf of inWin(m.win)) leaf.detach();
 	await wait(300);
-	const editor = mw.manager.getEditorLeaf(mw.manager.managedFor(m.win));
+	const editor = mw.manager.getEditorLeaf(mw.manager.windows.of(m.win));
 	await editor.openFile(folder("Beta/Beta note.md"));
 	app.workspace.setActiveLeaf(editor, { focus: true });
 	setActive(m.win);
 	await sc.open_connections_view();
 	await wait(800);
-	const fresh = () => mw.manager.managedFor(m.win);
+	const fresh = () => mw.manager.windows.of(m.win);
 	check("window: panel opens in this window", inWin(m.win).length, 1);
-	check("in its sidebar", inWin(m.win).every((l) => mw.manager.isInSidebar(l, fresh())), true);
+	check("in its sidebar", inWin(m.win).every((l) => mw.manager.windows.isInSidebar(l, fresh())), true);
 	check("and the main window keeps its own", inWin(window).length, 1);
 	await sc.open_connections_view();
 	await wait(500);
@@ -687,10 +687,10 @@ export async function smartPlugins() {
 	setActive(m.win);
 	app.workspace.setActiveLeaf(inWin(m.win)[0], { focus: false });
 	const recent = app.workspace.getMostRecentLeaf();
-	check("most recent leaf, asked from the panel, is this window's editor", [recent?.view.containerEl.win === m.win, mw.manager.isInSidebar(recent, fresh())], [true, false]);
+	check("most recent leaf, asked from the panel, is this window's editor", [recent?.view.containerEl.win === m.win, mw.manager.windows.isInSidebar(recent, fresh())], [true, false]);
 	check("asked for the main window, still the main window", app.workspace.getMostRecentLeaf(app.workspace.rootSplit)?.view.containerEl.win === window, true);
 	const split = app.workspace.splitActiveLeaf("vertical");
-	check("splitting from the panel splits this window's editor", [split.getContainer().win === m.win, mw.manager.isInSidebar(split, fresh())], [true, false]);
+	check("splitting from the panel splits this window's editor", [split.getContainer().win === m.win, mw.manager.windows.isInSidebar(split, fresh())], [true, false]);
 	split.detach();
 
 	setActive(window);
@@ -772,7 +772,7 @@ export async function windowHotkeys() {
 	while (mw.groups.windowWith(free)) free++;
 	check("the new windows have numbers", na > 1 && nb > 1 && na !== nb, true);
 
-	const main = mw.manager.mainEditorLeaf();
+	const main = mw.manager.windows.mainEditorLeaf();
 	await main.openFile(app.vault.getAbstractFileByPath("Root note.md"));
 	app.workspace.setActiveLeaf(main, { focus: true });
 	await wait(300);
@@ -887,7 +887,7 @@ export async function savedLayouts() {
 	const layout = (await mw.persistence.layouts()).find((l) => l.name === "Study");
 	const w1 = await mw.groups.openLayout(layout);
 	await wait(2000);
-	const m1 = mw.manager.managedFor(w1);
+	const m1 = mw.manager.windows.of(w1);
 	check("it opens in a new window of ours", !!m1, true);
 	check("with its folder and lock", { path: mw.scope.get(w1)?.folder.path, locked: mw.scope.get(w1)?.locked }, { path: "Alpha", locked: true });
 	check("its note", shownNotes(m1), ["Alpha/Alpha note.md"]);
@@ -896,7 +896,7 @@ export async function savedLayouts() {
 
 	const w2 = await mw.groups.openLayout(layout);
 	await wait(2000);
-	const m2 = mw.manager.managedFor(w2);
+	const m2 = mw.manager.windows.of(w2);
 	check("it can be opened twice", !!m2 && w2 !== w1, true);
 	check("as separate windows", mw.groups.numberOf(w2) !== mw.groups.numberOf(w1), true);
 	const ids = [];
@@ -1269,7 +1269,7 @@ export async function readingWindow() {
 	await wait(1500);
 	const n = mw.groups.numberOf(a.win);
 	const readingLeaf = mw.manager.getEditorLeaf(a);
-	const mainLeaf = mw.manager.mainEditorLeaf();
+	const mainLeaf = mw.manager.windows.mainEditorLeaf();
 	await mainLeaf.openFile(app.vault.getAbstractFileByPath("Root note.md"));
 	const run = (id) => app.commands.executeCommandById("multi-window:" + id);
 	const available = (id) => !!app.commands.findCommand("multi-window:" + id).checkCallback(true);
@@ -1322,7 +1322,7 @@ export async function linkedScroll() {
 	const f2 = await app.vault.create("Long two.md", long + "\n" + long);
 	const a = await mw.manager.openWindow();
 	await wait(1500);
-	const mainLeaf = mw.manager.mainEditorLeaf();
+	const mainLeaf = mw.manager.windows.mainEditorLeaf();
 	await mainLeaf.openFile(f1);
 	await mw.manager.getEditorLeaf(a).openFile(f2);
 	await wait(800);
@@ -1420,7 +1420,7 @@ export async function sessions() {
 	await wait(1500);
 	const a2 = byNumber(na);
 	const b2 = byNumber(shown);
-	check("its windows come back with their numbers", [!!a2, !!b2, mw.manager.getManagedWindows().length], [true, true, 2]);
+	check("its windows come back with their numbers", [!!a2, !!b2, mw.manager.windows.all().length], [true, true, 2]);
 	check("with their folders and locks", { path: mw.scope.get(a2.win)?.folder.path, locked: mw.scope.get(a2.win)?.locked }, { path: "Alpha", locked: true });
 	check("windows combined in one keep their own folders", mw.groups.membersOf(b2.win).map((m) => [m.number, m.folder]), [
 		[nb, "Beta"],
@@ -1437,14 +1437,14 @@ export async function sessions() {
 
 	await mw.sessions.open(session, false);
 	await wait(1500);
-	const numbers = mw.manager.getManagedWindows().map((m) => mw.groups.numberOf(m.win));
+	const numbers = mw.manager.windows.all().map((m) => mw.groups.numberOf(m.win));
 	check("opened again, it adds windows with new numbers", [numbers.length, new Set(numbers).size], [4, 4]);
-	const copy = mw.manager.getManagedWindows().find((m) => mw.scope.get(m.win)?.locked && m !== a2);
+	const copy = mw.manager.windows.all().find((m) => mw.scope.get(m.win)?.locked && m !== a2);
 	check("its zoom moves to the new number", copy?.win.document.body.style.zoom, "1.25");
 
 	await mw.sessions.open(session, true);
 	await wait(1500);
-	check("Replace closes the open windows first", mw.manager.getManagedWindows().map((m) => mw.groups.numberOf(m.win)).sort(), [na, shown].sort());
+	check("Replace closes the open windows first", mw.manager.windows.all().map((m) => mw.groups.numberOf(m.win)).sort(), [na, shown].sort());
 	check("and gives the main window its folder", mw.scope.get(window)?.folder.path, "Alpha");
 
 	await mw.persistence.deleteSession("Study");
@@ -1611,7 +1611,7 @@ export async function scopedBacklinks() {
 	if (mw.manager.isCollapsed(a, "right")) mw.manager.setCollapsed(a, "right", false, false);
 	mw.scope.set(a.win, folder("Alpha"), false);
 	await mw.manager.getEditorLeaf(a).openFile(app.vault.getAbstractFileByPath("Root note.md"));
-	const rootLeaf = mw.manager.mainEditorLeaf();
+	const rootLeaf = mw.manager.windows.mainEditorLeaf();
 	await rootLeaf.openFile(app.vault.getAbstractFileByPath("Root note.md"));
 	app.workspace.setActiveLeaf(rootLeaf, { focus: false });
 	setActive(window);
@@ -1771,7 +1771,7 @@ export async function scopedBases() {
 	mw.scope.set(a.win, folder("Alpha"), false);
 	const leaf = mw.manager.getEditorLeaf(a);
 	await leaf.openFile(file);
-	const mainLeaf = mw.manager.mainEditorLeaf();
+	const mainLeaf = mw.manager.windows.mainEditorLeaf();
 	await mainLeaf.openFile(file);
 	await wait(2500);
 	const listed = (v) => [...v.controller.results.keys()].map((f) => f.path).sort();

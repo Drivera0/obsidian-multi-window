@@ -234,7 +234,7 @@ export class Persistence extends Component {
 	/** Give saved state back to windows Obsidian has restored. */
 	private matchPending(): void {
 		if (!this.pending.size || this.restoring) return;
-		for (const m of this.manager.getManagedWindows()) {
+		for (const m of this.manager.windows.all()) {
 			if (this.byWindow.has(m.win)) continue;
 			const ids = new Set(this.leafIds(m));
 			const entry = [...this.pending].find((e) => e.leafIds.some((id) => ids.has(id)));
@@ -269,7 +269,7 @@ export class Persistence extends Component {
 		if (this.restoring) return;
 		const main = this.scope.get(window);
 		this.store.data.main.scope = main ? { path: main.folder.path, locked: main.locked } : null;
-		for (const m of this.manager.getManagedWindows()) {
+		for (const m of this.manager.windows.all()) {
 			let entry = this.byWindow.get(m.win);
 			if (!entry) {
 				entry = { leafIds: [], scope: null, collapsed: { left: false, right: false } };
@@ -297,7 +297,7 @@ export class Persistence extends Component {
 
 	private leafIds(m: ManagedWindow): string[] {
 		return this.manager
-			.leavesIn(m.container)
+			.windows.leavesIn(m.container)
 			.map((l) => getLeafId(l))
 			.filter((id): id is string => !!id);
 	}

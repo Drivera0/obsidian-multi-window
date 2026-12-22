@@ -64,7 +64,7 @@ export class LinkedScroll extends Component {
 
 	/** The linked windows on screen now. */
 	private linkedWindows(): Window[] {
-		const wins = [window, ...this.manager.getManagedWindows().map((m) => m.win)];
+		const wins = [window, ...this.manager.windows.all().map((m) => m.win)];
 		return wins.filter((w) => {
 			const n = this.numberOf(w);
 			return n !== null && this.isLinked(n);

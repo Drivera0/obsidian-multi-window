@@ -80,7 +80,7 @@ export default class MultiWindowPlugin extends Plugin {
 	async openFileInWindow(file: TFile, treeLeaf: WorkspaceLeaf, newTab: boolean): Promise<void> {
 		const { workspace } = this.app;
 		const win = leafWindow(treeLeaf);
-		const m = this.manager.managedFor(treeLeaf);
+		const m = this.manager.windows.of(treeLeaf);
 		let leaf = m ? this.manager.getEditorLeaf(m) : workspace.getLeaf(false);
 
 		if (newTab) {

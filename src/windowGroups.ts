@@ -134,8 +134,8 @@ export class WindowGroups extends Component {
 
 	onunload(): void {
 		this.cancelForget();
-		for (const m of this.manager.getManagedWindows()) {
-			for (const leaf of this.manager.explorerLeaves(m)) restoreFoldKey(leaf.view);
+		for (const m of this.manager.windows.all()) {
+			for (const leaf of this.manager.windows.explorerLeaves(m)) restoreFoldKey(leaf.view);
 		}
 		// Hidden windows close with the plugin; they are saved, and come back
 		// when it is turned on again.
@@ -149,7 +149,7 @@ export class WindowGroups extends Component {
 	/** Give each managed pop-out a group of its own and a number, once; give its explorer its own folders. */
 	private sync(): void {
 		const added: Window[] = [];
-		for (const m of this.manager.getManagedWindows()) {
+		for (const m of this.manager.windows.all()) {
 			if (!this.groups.has(m.win)) {
 				this.groups.set(m.win, [{ number: lowestFree(this.allNumbers()), snapshot: null }]);
 				added.push(m.win);
@@ -161,7 +161,7 @@ export class WindowGroups extends Component {
 		for (const win of [...this.groups.keys()]) if (win.closed) this.groups.delete(win);
 		for (const win of added) this.changed(win);
 		for (const [win, members] of this.groups) {
-			if (members.length > 1 && !this.busy.has(win) && !this.rescuing.has(win) && !this.manager.managedFor(win)) void this.rescue(win);
+			if (members.length > 1 && !this.busy.has(win) && !this.rescuing.has(win) && !this.manager.windows.of(win)) void this.rescue(win);
 		}
 	}
 
@@ -206,7 +206,7 @@ export class WindowGroups extends Component {
 
 	/** Each window number remembers which folders are open in its explorer. */
 	private ownFolds(m: ManagedWindow): void {
-		for (const leaf of this.manager.explorerLeaves(m)) {
+		for (const leaf of this.manager.windows.explorerLeaves(m)) {
 			if (leaf.isDeferred || leaf.view.getViewType() !== "file-explorer") continue;
 			const view = leaf.view;
 			useOwnFoldKey(this.app, view, () => {
@@ -263,7 +263,7 @@ export class WindowGroups extends Component {
 	/** Show window `number` of the group in `win`. */
 	async switchTo(win: Window, number: number): Promise<void> {
 		const members = this.groups.get(win);
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		if (!members || !m || this.busy.has(win)) return;
 		const from = shownIndex(members);
 		const to = members.findIndex((x) => x.number === number);
@@ -277,7 +277,7 @@ export class WindowGroups extends Component {
 			// which window is on screen before the new one gets its folder and
 			// open folders, which are looked up by its number.
 			await this.showIn(m.container, win, target, () => {
-				const current = this.capture(this.manager.managedFor(win) ?? m);
+				const current = this.capture(this.manager.windows.of(win) ?? m);
 				if (from >= 0) members[from].snapshot = current;
 				members[to].snapshot = null;
 			});
@@ -313,7 +313,7 @@ export class WindowGroups extends Component {
 				// Either window may have closed or changed while that ran.
 				if (this.groups.get(from) !== source || this.groups.get(to) !== target || to.closed) return;
 			} else {
-				const m = this.manager.managedFor(from);
+				const m = this.manager.windows.of(from);
 				if (!m) return;
 				// Its window closes below and takes the columns with it: keep the layout only.
 				member.snapshot = { ...this.capture(m), items: null, layout: this.serialize(getChildren(m.container)) };
@@ -377,7 +377,7 @@ export class WindowGroups extends Component {
 
 	/** The window on screen in `win`, ready to save as a named layout. Null if it is not one of ours. */
 	layoutOf(win: Window): Omit<SavedLayout, "name"> | null {
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		if (!m) return null;
 		const snapshot = this.capture(m);
 		const layout = withoutLeafIds(this.serialize(snapshot.items ?? []));
@@ -397,7 +397,7 @@ export class WindowGroups extends Component {
 	 */
 	groupOf(win: Window): { members: SavedHidden[]; shown: number } | null {
 		const members = this.groups.get(win);
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		if (!members || !m) return null;
 		const out: SavedHidden[] = [];
 		let shown = 0;
@@ -460,7 +460,7 @@ export class WindowGroups extends Component {
 			scope: scope ? { path: scope.folder.path, locked: scope.locked } : null,
 			collapsed: { left: this.manager.isCollapsed(m, "left"), right: this.manager.isCollapsed(m, "right") },
 			scrolls: captureScrolls(items),
-			editor: this.manager.currentEditorLeaf(m),
+			editor: this.manager.windows.currentEditorLeaf(m),
 		};
 	}
 
@@ -541,7 +541,7 @@ export class WindowGroups extends Component {
 
 	/** Give a window put on screen its folder and collapsed sidebars. */
 	private applyState(win: Window, snapshot: Snapshot): void {
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		if (!m) return;
 		for (const side of SIDES) {
 			if (this.manager.isCollapsed(m, side) !== snapshot.collapsed[side]) this.manager.setCollapsed(m, side, snapshot.collapsed[side], false);
@@ -604,7 +604,7 @@ export class WindowGroups extends Component {
 		for (const [w, g] of this.groups) if (w !== win && g.some((x) => moved.includes(x))) this.changed(w);
 		// Their explorers loaded the open folders of the number they had until now.
 		for (const w of this.groups.keys()) {
-			const m = this.manager.managedFor(w);
+			const m = this.manager.windows.of(w);
 			if (m) this.ownFolds(m);
 		}
 	}

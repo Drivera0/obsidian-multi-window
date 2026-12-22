@@ -71,7 +71,7 @@ export class WindowFocus extends Component {
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const win of wins) {
 			const n = this.numberOf(win);
 			const on = n !== null && this.isFocused(n);
@@ -84,7 +84,7 @@ export class WindowFocus extends Component {
 
 	private isCollapsed(win: Window, side: Side): boolean {
 		if (win === window) return this.split(side).collapsed;
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		return !m || this.manager.isCollapsed(m, side);
 	}
 
@@ -95,7 +95,7 @@ export class WindowFocus extends Component {
 			else split.expand();
 			return;
 		}
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		if (m) this.manager.setCollapsed(m, side, collapsed);
 	}
 

@@ -139,7 +139,7 @@ export class FolderScope extends Component {
 		});
 		return [
 			{ win: window, explorers: main },
-			...this.manager.getManagedWindows().map((m) => ({ win: m.win, explorers: this.manager.explorerLeaves(m) })),
+			...this.manager.windows.all().map((m) => ({ win: m.win, explorers: this.manager.windows.explorerLeaves(m) })),
 		];
 	}
 
