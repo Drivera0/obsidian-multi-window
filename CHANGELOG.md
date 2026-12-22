@@ -14,6 +14,17 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-22
+
+### Fixed
+
+- Two changes saved at the same moment can no longer be written to `data.json` out of order: saves now run one at a time, and the last one always holds the latest choices.
+- `data.json` is read once at startup instead of twice.
+
+### Changed
+
+- `data.json` now records the version of its format (`version`), so later releases can convert older data instead of dropping what they don't recognize. Data from 0.23.0 and before is read as it was.
+
 ## [0.23.0] - 2026-12-17
 
 ### Added
@@ -331,7 +342,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.1...HEAD
+[0.23.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...0.21.0
