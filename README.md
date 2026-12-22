@@ -131,6 +131,8 @@ Each window's open folders are kept in Obsidian's local storage, as Obsidian doe
 
 ## Contributing
 
+How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for building, the tests, and how releases are made. Changes per version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## License

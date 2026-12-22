@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.5] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does. The end-to-end tests now also run on GitHub for every pull request, in a real Obsidian on Windows, and `ARCHITECTURE.md` explains how the plugin is built and why.
+
 ## [0.23.4] - 2026-12-22
 
 ### Changed
@@ -360,7 +366,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...HEAD
+[0.23.5]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...0.23.5
 [0.23.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.3...0.23.4
 [0.23.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...0.23.3
 [0.23.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.1...0.23.2
