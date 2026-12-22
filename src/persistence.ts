@@ -1,7 +1,7 @@
 import { App, Component, Plugin, TFolder } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
-import { getLeafId } from "./internals";
+import { getLeafId } from "./internals/workspace";
 import type { SavedLayout, SavedPrefs, SavedScope, SavedSession, SavedWindow, Side } from "./savedData";
 import { Store } from "./store";
 import type { WindowGroups } from "./windowGroups";

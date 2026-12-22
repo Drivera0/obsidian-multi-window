@@ -1,6 +1,7 @@
 import { App, Component, FuzzySuggestModal, moment, Notice, Plugin, TAbstractFile, TFile } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { getTemplateFormats, wrapMethod } from "./internals";
+import { getTemplateFormats } from "./internals/app";
+import { wrapMethod } from "./internals/patch";
 import { isSameOrInside, templateFor } from "./paths";
 import type { Persistence } from "./persistence";
 

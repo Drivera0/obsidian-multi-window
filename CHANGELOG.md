@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: the code that uses undocumented parts of Obsidian is split from one file into one per part (workspace, app, file explorer, sidebar views, other plugins, Electron), so an Obsidian update that breaks one is easier to find and fix.
+
 ## [0.23.1] - 2026-12-22
 
 ### Fixed
@@ -342,7 +348,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...HEAD
+[0.23.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.1...0.23.2
 [0.23.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...0.22.0

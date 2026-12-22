@@ -1,6 +1,6 @@
 import { App, Component, Notice, OpenViewState, parseLinktext, Plugin, TFile } from "obsidian";
 import { PREFS_CHANGE_EVENT } from "./events";
-import { wrapMethod } from "./internals";
+import { wrapMethod } from "./internals/patch";
 import type { Persistence } from "./persistence";
 import type { WindowGroups } from "./windowGroups";
 import { editorLeafOf, showWindow } from "./windowHotkeys";

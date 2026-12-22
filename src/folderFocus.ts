@@ -1,5 +1,5 @@
 import { App, Component, WorkspaceLeaf } from "obsidian";
-import { FocusState, FolderFocusMethod, getFolderFocusPlugin, patchFolderFocus, withExplorersOf } from "./internals";
+import { FocusState, FolderFocusMethod, getFolderFocusPlugin, patchFolderFocus, withExplorersOf } from "./internals/plugins";
 import { leafWindow } from "./windows";
 
 /**

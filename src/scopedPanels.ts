@@ -1,6 +1,6 @@
 import { App, getAllTags, View } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { baseResultsEl, BookmarkItem, filterBacklinks, filterBase, filterBookmarks, filterTagPane, refilterBookmarks, refreshBacklinks, refreshBase, refreshTagPane } from "./internals";
+import { baseResultsEl, BookmarkItem, filterBacklinks, filterBase, filterBookmarks, filterTagPane, refilterBookmarks, refreshBacklinks, refreshBase, refreshTagPane } from "./internals/views";
 import { isSameOrInside } from "./paths";
 import { ScopedViews } from "./scopedViews";
 

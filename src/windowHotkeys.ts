@@ -1,5 +1,5 @@
 import { App, Plugin, TFile, WorkspaceLeaf } from "obsidian";
-import { createTabNextTo } from "./internals";
+import { createTabNextTo } from "./internals/workspace";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
 import { activeLeaf, isEditorLeaf, leafWindow } from "./windows";

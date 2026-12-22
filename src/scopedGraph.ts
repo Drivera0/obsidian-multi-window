@@ -1,6 +1,6 @@
 import { App, View } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { filterGraph, refilterGraph } from "./internals";
+import { filterGraph, refilterGraph } from "./internals/views";
 import { folderQuery } from "./paths";
 import { ScopedViews } from "./scopedViews";
 

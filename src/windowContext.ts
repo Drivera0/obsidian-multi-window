@@ -1,5 +1,5 @@
 import { App, Component, FileView, TFile, View, WorkspaceLeaf } from "obsidian";
-import { followOwnWindow, showFileInView, unfollowOwnWindow } from "./internals";
+import { followOwnWindow, showFileInView, unfollowOwnWindow } from "./internals/views";
 import type { WindowManager } from "./windowManager";
 import { activeLeaf, leafWindow } from "./windows";
 

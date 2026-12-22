@@ -31,11 +31,11 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | Go to / move to window N | `windowHotkeys.ts` |
 | Other plugins | `folderFocus.ts` (Folder Focus Mode), `smartPlugins.ts` (Smart Connections, Smart Lookup) |
 | The shape of `data.json`, read back safely | `savedData.ts` |
-| Every use of undocumented Obsidian internals | `internals.ts` |
+| Every use of undocumented Obsidian internals | `internals/`, one file per part of Obsidian (listed in `internals/shared.ts`) |
 
 All files are in `src/`. Two rules keep it maintainable:
 
-- **Internals stay in `internals.ts`.** Anything that isn't public Obsidian API goes there. Each use checks its shape at runtime, warns once and returns a no-op instead of throwing, so an Obsidian update turns a feature off rather than breaking the plugin.
+- **Internals stay in `internals/`.** Anything that isn't public Obsidian API goes there, in the file for the part of Obsidian it touches. Each use checks its shape at runtime, warns once and returns a no-op instead of throwing, so an Obsidian update turns a feature off rather than breaking the plugin.
 - **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
 
 ## Tests

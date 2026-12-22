@@ -2,21 +2,8 @@ import { App, Component, Notice, TextFileView, TFolder, WorkspaceItem, Workspace
 import { GROUP_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { lowestFree, Member, neighborIndex, resolveNumbers, shownIndex } from "./groupModel";
-import {
-	deserializeItem,
-	forgetFoldKey,
-	getChildren,
-	getCurrentTabIndex,
-	getItemEl,
-	insertChild,
-	leavesUnder,
-	recomputeDimensions,
-	removeChild,
-	restoreFoldKey,
-	serializeItem,
-	setItemSize,
-	useOwnFoldKey,
-} from "./internals";
+import { forgetFoldKey, restoreFoldKey, useOwnFoldKey } from "./internals/explorer";
+import { deserializeItem, getChildren, getCurrentTabIndex, getItemEl, insertChild, leavesUnder, recomputeDimensions, removeChild, serializeItem, setItemSize } from "./internals/workspace";
 import { isSameOrInside, renameInLayout } from "./paths";
 import { SavedHidden, SavedLayout, SavedScope, Side, withoutLeafIds } from "./savedData";
 import type { ManagedWindow, WindowManager } from "./windowManager";

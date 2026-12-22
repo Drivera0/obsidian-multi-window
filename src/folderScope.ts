@@ -1,7 +1,7 @@
 import { App, Component, FuzzySuggestModal, Notice, setIcon, setTooltip, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
 import { SCOPE_CHANGE_EVENT } from "./events";
 import { FileTreeView } from "./fileTreeView";
-import { scopeFileExplorer } from "./internals";
+import { scopeFileExplorer } from "./internals/explorer";
 import { isSameOrInside } from "./paths";
 import type { WindowManager } from "./windowManager";
 

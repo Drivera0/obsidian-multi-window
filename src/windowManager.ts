@@ -7,16 +7,8 @@ import {
 	WorkspaceParent,
 	WorkspaceSidedock,
 } from "obsidian";
-import {
-	createTabNextTo,
-	getChildren,
-	getCurrentTabIndex,
-	getItemEl,
-	getSidedockWidth,
-	reapplyIconize,
-	selectTab,
-	setItemSize,
-} from "./internals";
+import { reapplyIconize } from "./internals/plugins";
+import { createTabNextTo, getChildren, getCurrentTabIndex, getItemEl, getSidedockWidth, selectTab, setItemSize } from "./internals/workspace";
 import { SIDEBAR_TOGGLE_EVENT } from "./events";
 import { columnWidths, toPercents } from "./layout";
 import type { Side } from "./savedData";

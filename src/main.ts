@@ -5,7 +5,7 @@ import { FolderScope, FolderSuggestModal } from "./folderScope";
 import { addLayoutCommands } from "./layouts";
 import { addSessionCommands, Sessions } from "./sessions";
 import { addTemplateCommand, NewNotesInFolder } from "./newNotes";
-import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals";
+import { beforeGetLeaf, insteadOfWorkspaceCall } from "./internals/workspace";
 import { Persistence } from "./persistence";
 import { ScopedGraph } from "./scopedGraph";
 import { ScopedBacklinks, ScopedBases, ScopedBookmarks, ScopedTags } from "./scopedPanels";

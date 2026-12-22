@@ -1,5 +1,5 @@
 import type { App } from "obsidian";
-import { getStatusBarEl } from "./internals";
+import { getStatusBarEl } from "./internals/app";
 
 const FORWARDED = ["click", "contextmenu", "auxclick", "dblclick"] as const;
 
