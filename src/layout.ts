@@ -36,3 +36,24 @@ export function toPercents(widths: number[]): (number | null)[] {
 	const sum = widths.reduce((a, b) => a + Math.max(b, 0), 0);
 	return widths.map((w) => (sum > 0 && w > 0 ? Math.min(Math.max((100 * w) / sum, 0.5), 99.5) : null));
 }
+
+/** One top-level column of a window, as telling our windows from others sees it. */
+export interface ColumnKind {
+	/** It holds sidebar-style views only (no note editors), and at least one. */
+	sidebarOnly: boolean;
+	/** One of its views is a file explorer. */
+	hasExplorer: boolean;
+}
+
+/**
+ * The sidebar columns of a window laid out like ours, as indexes into
+ * `columns`, or null if it is not ours. Ours has a first column of sidebar
+ * views with a file explorer among them; its last column is its right
+ * sidebar if that one too holds sidebar views only.
+ */
+export function sidebarColumns(columns: ColumnKind[]): { left: number; right: number | null } | null {
+	const first = columns[0];
+	if (!first || !first.sidebarOnly || !first.hasExplorer) return null;
+	const last = columns.length - 1;
+	return { left: 0, right: last > 0 && columns[last].sidebarOnly ? last : null };
+}

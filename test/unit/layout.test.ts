@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { columnWidths, toPercents } from "../../src/layout";
+import { columnWidths, toPercents, sidebarColumns } from "../../src/layout";
 import { isSameOrInside } from "../../src/paths";
 
 const sidebar = (width: number, shown = true) => ({ sidebar: true, shown, width });
@@ -55,5 +55,39 @@ describe("isSameOrInside", () => {
 		assert.equal(isSameOrInside("Alphabet", "Alpha"), false);
 		assert.equal(isSameOrInside("Alphabet/Sub", "Alpha"), false);
 		assert.equal(isSameOrInside("Beta", "Alpha"), false);
+	});
+});
+
+describe("sidebarColumns", () => {
+	const explorer = { sidebarOnly: true, hasExplorer: true };
+	const sidebar = { sidebarOnly: true, hasExplorer: false };
+	const editor = { sidebarOnly: false, hasExplorer: false };
+
+	it("finds both sidebars of a window laid out like ours", () => {
+		assert.deepEqual(sidebarColumns([explorer, editor, sidebar]), { left: 0, right: 2 });
+		assert.deepEqual(sidebarColumns([explorer, editor, editor, sidebar]), { left: 0, right: 3 });
+	});
+
+	it("has no right sidebar when the last column holds notes", () => {
+		assert.deepEqual(sidebarColumns([explorer, editor]), { left: 0, right: null });
+		assert.deepEqual(sidebarColumns([explorer, editor, sidebar, editor]), { left: 0, right: null });
+	});
+
+	it("does not count the only column as both sidebars", () => {
+		assert.deepEqual(sidebarColumns([explorer]), { left: 0, right: null });
+	});
+
+	it("takes a last column of sidebar views as the right sidebar, with or without an editor between", () => {
+		assert.deepEqual(sidebarColumns([explorer, sidebar]), { left: 0, right: 1 });
+		assert.deepEqual(sidebarColumns([explorer, explorer]), { left: 0, right: 1 });
+	});
+
+	it("is not ours without a first column of sidebar views that has a file explorer", () => {
+		assert.equal(sidebarColumns([]), null);
+		assert.equal(sidebarColumns([editor, sidebar]), null);
+		assert.equal(sidebarColumns([sidebar, editor, sidebar]), null);
+		assert.equal(sidebarColumns([editor, explorer]), null);
+		// A note and a file explorer in the same column: not a sidebar.
+		assert.equal(sidebarColumns([{ sidebarOnly: false, hasExplorer: true }, editor]), null);
 	});
 });

@@ -21,7 +21,8 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | Entry point: builds the core, then loads every feature | `main.ts` |
 | The list of features, in load order; what a feature is | `features.ts`, `feature.ts` |
 | Opening windows, and files opened from a window's sidebars | `windowOpening.ts` |
-| Opening pop-outs and building their sidebars | `windowManager.ts`, `layout.ts`, `windows.ts` |
+| Which windows are ours and what is in them (reads the layout only) | `windowRegistry.ts`, `layout.ts`, `windows.ts` |
+| Opening pop-outs and building, sizing and collapsing their sidebars | `windowManager.ts`, `layout.ts` |
 | Ribbon, status bar, vault bar, number badge, title | `windowChrome.ts`, `statusBarMirror.ts`, `vaultProfile.ts`, `windowIndicator.ts` |
 | One folder per window and its file explorer | `folderScope.ts`, `fileTreeView.ts` |
 | Panels that follow the window's folder | `scopedViews.ts` (shared bar), `scopedSearch.ts`, `scopedGraph.ts`, `scopedPanels.ts` (Tags, Bookmarks, Backlinks, Bases), `scopedSwitcher.ts` |

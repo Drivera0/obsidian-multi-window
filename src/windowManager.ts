@@ -1,7 +1,6 @@
 import {
 	App,
 	ViewState,
-	WorkspaceContainer,
 	WorkspaceItem,
 	WorkspaceLeaf,
 	WorkspaceParent,
@@ -12,24 +11,17 @@ import { createTabNextTo, getChildren, getCurrentTabIndex, getItemEl, getSidedoc
 import { SIDEBAR_TOGGLE_EVENT } from "./events";
 import { columnWidths, toPercents } from "./layout";
 import type { Side } from "./savedData";
-import { isEditorLeaf, isLeafAttached, leafWindow, VIEW_TYPE_FILE_TREE } from "./windows";
+import { isWithin, ManagedWindow, WindowRegistry } from "./windowRegistry";
+import { VIEW_TYPE_FILE_TREE } from "./windows";
 
 export type { Side } from "./savedData";
-
-/** A pop-out window this plugin manages: it has a sidebar column with a file explorer. */
-export interface ManagedWindow {
-	container: WorkspaceContainer;
-	win: Window;
-	left: WorkspaceItem | null;
-	right: WorkspaceItem | null;
-}
+export type { ManagedWindow } from "./windowRegistry";
 
 interface GroupSpec {
 	states: ViewState[];
 	active: number;
 }
 
-const EXPLORER_TYPES = new Set(["file-explorer", VIEW_TYPE_FILE_TREE]);
 const COLLAPSED_CLASS = "mw-collapsed";
 /** On the column just before a collapsed one, to hide its resize handle. */
 const BEFORE_COLLAPSED_CLASS = "mw-before-collapsed";
@@ -43,22 +35,9 @@ const MIN_SIDEBAR_PX = 60;
 /** Share of the window width for each part when a window opens. */
 const SIZE = { side: 18, editor: 64 };
 
-/** Sidebar-style views only (no note editors), and at least one. */
-function isSidebarLeaves(leaves: WorkspaceLeaf[]): boolean {
-	return leaves.length > 0 && leaves.every((l) => l.view?.navigation === false);
-}
-
-/** Is `item` the same as, or nested inside, `ancestor`? Public `parent` links only. */
-function isWithin(item: WorkspaceItem | null, ancestor: WorkspaceItem): boolean {
-	for (let p: WorkspaceItem | null = item; p; p = p.parent ?? null) {
-		if (p === ancestor) return true;
-	}
-	return false;
-}
-
 export class WindowManager {
-	/** Last editor leaf the user focused in each window. */
-	private lastEditorLeaf = new WeakMap<Window, WorkspaceLeaf>();
+	/** Which windows are ours and what is in them. */
+	readonly windows: WindowRegistry;
 	/** Width of each sidebar column just before it was collapsed. */
 	private lastWidth = new WeakMap<WorkspaceItem, number>();
 	/** Pixel width each sidebar column should keep when the window is resized. */
@@ -70,120 +49,49 @@ export class WindowManager {
 	/** Pending scheduleDecorationRefresh timers, cleared on unload. */
 	private decorationTimers = new Set<number>();
 
-	constructor(private app: App) {}
+	constructor(private app: App) {
+		this.windows = new WindowRegistry(app);
+	}
+
+	// ---- which windows are ours (see WindowRegistry) ------------------------------
 
 	rememberEditorLeaf(leaf: WorkspaceLeaf | null): void {
-		if (leaf && isEditorLeaf(leaf) && !this.isInSidebar(leaf)) {
-			this.lastEditorLeaf.set(leafWindow(leaf), leaf);
-		}
+		this.windows.rememberEditorLeaf(leaf);
 	}
-
-	// ---- discovery ------------------------------------------------------------
 
 	leavesIn(item: WorkspaceItem): WorkspaceLeaf[] {
-		const out: WorkspaceLeaf[] = [];
-		this.app.workspace.iterateAllLeaves((leaf) => {
-			if (isWithin(leaf, item)) out.push(leaf);
-		});
-		return out;
+		return this.windows.leavesIn(item);
 	}
 
-	/** Is this column made only of sidebar-style views (no note editors)? */
-	private isSidebarColumn(item: WorkspaceItem | undefined): boolean {
-		return !!item && isSidebarLeaves(this.leavesIn(item));
-	}
-
-	private describe(container: WorkspaceContainer): ManagedWindow | null {
-		const children = getChildren(container);
-		const first = children[0];
-		if (!first) return null;
-		const firstLeaves = this.leavesIn(first);
-		if (!isSidebarLeaves(firstLeaves)) return null;
-		if (!firstLeaves.some((l) => EXPLORER_TYPES.has(l.view.getViewType()))) return null;
-		const last = children.length > 1 ? children[children.length - 1] : undefined;
-		return {
-			container,
-			win: container.win,
-			left: first,
-			right: last && last !== first && this.isSidebarColumn(last) ? last : null,
-		};
-	}
-
-	/** All pop-out windows that have our layout. */
 	getManagedWindows(): ManagedWindow[] {
-		const seen = new Set<WorkspaceContainer>();
-		const out: ManagedWindow[] = [];
-		this.app.workspace.iterateAllLeaves((leaf) => {
-			const container = leaf.getContainer();
-			if (!container || seen.has(container) || container.win === window) return;
-			seen.add(container);
-			const m = this.describe(container);
-			if (m) out.push(m);
-		});
-		return out;
+		return this.windows.all();
 	}
 
-	/**
-	 * The managed window a leaf is in, or of a browser window. Only looks at
-	 * that window, not every window (this runs on each file open from a sidebar).
-	 */
 	managedFor(leafOrWin: WorkspaceLeaf | Window): ManagedWindow | null {
-		const container = leafOrWin instanceof WorkspaceLeaf ? leafOrWin.getContainer() : this.containerOf(leafOrWin);
-		if (!container || container.win === window) return null;
-		return this.describe(container);
-	}
-
-	/** The workspace container of a pop-out window, found through its leaves. */
-	private containerOf(win: Window): WorkspaceContainer | null {
-		let found: WorkspaceContainer | null = null;
-		this.app.workspace.iterateAllLeaves((leaf) => {
-			if (found) return;
-			const container = leaf.getContainer();
-			if (container?.win === win) found = container;
-		});
-		return found;
+		return this.windows.of(leafOrWin);
 	}
 
 	isInSidebar(leaf: WorkspaceLeaf, m = this.managedFor(leaf)): boolean {
-		if (!m) return false;
-		return (!!m.left && isWithin(leaf, m.left)) || (!!m.right && isWithin(leaf, m.right));
+		return this.windows.isInSidebar(leaf, m);
+	}
+
+	currentEditorLeaf(m: ManagedWindow): WorkspaceLeaf | null {
+		return this.windows.currentEditorLeaf(m);
+	}
+
+	mainEditorLeaf(): WorkspaceLeaf {
+		return this.windows.mainEditorLeaf();
+	}
+
+	sidebarLeaves(m: ManagedWindow): WorkspaceLeaf[] {
+		return this.windows.sidebarLeaves(m);
+	}
+
+	explorerLeaves(m: ManagedWindow): WorkspaceLeaf[] {
+		return this.windows.explorerLeaves(m);
 	}
 
 	// ---- editor leaves ----------------------------------------------------------
-
-	/**
-	 * The editor leaf the user last focused in `m`, or else any editor leaf
-	 * there. Never a sidebar leaf or a leaf in another window; never creates one.
-	 */
-	currentEditorLeaf(m: ManagedWindow): WorkspaceLeaf | null {
-		const remembered = this.lastEditorLeaf.get(m.win);
-		if (
-			remembered &&
-			isLeafAttached(this.app, remembered) &&
-			leafWindow(remembered) === m.win &&
-			// The remembered tab may have switched to a non-note view (graph, canvas settings...).
-			isEditorLeaf(remembered) &&
-			!this.isInSidebar(remembered, m)
-		) {
-			return remembered;
-		}
-		return this.leavesIn(m.container).find((l) => isEditorLeaf(l) && !this.isInSidebar(l, m)) ?? null;
-	}
-
-	/** The main window's current note tab, like currentEditorLeaf; a new tab in its main area if there is none. */
-	mainEditorLeaf(): WorkspaceLeaf {
-		const { workspace } = this.app;
-		const remembered = this.lastEditorLeaf.get(window);
-		if (remembered && isLeafAttached(this.app, remembered) && isEditorLeaf(remembered) && remembered.getRoot() === workspace.rootSplit) {
-			return remembered;
-		}
-		return workspace.getMostRecentLeaf(workspace.rootSplit) ?? workspace.createLeafInParent(workspace.rootSplit, 0);
-	}
-
-	/** Leaves in a window's left and right sidebar columns. */
-	sidebarLeaves(m: ManagedWindow): WorkspaceLeaf[] {
-		return [m.left, m.right].flatMap((col) => (col ? this.leavesIn(col) : []));
-	}
 
 	/**
 	 * The leaf a sidebar in `m` should open files into: the current editor
@@ -435,11 +343,6 @@ export class WindowManager {
 			.flatMap((m) => this.explorerLeaves(m))
 			.filter((l) => l.view?.getViewType() === "file-explorer");
 		if (explorers.length) reapplyIconize(this.app, explorers);
-	}
-
-	/** File explorer leaves (core or fallback) in a window's left sidebar. */
-	explorerLeaves(m: ManagedWindow): WorkspaceLeaf[] {
-		return m.left ? this.leavesIn(m.left).filter((l) => EXPLORER_TYPES.has(l.view?.getViewType())) : [];
 	}
 
 	// ---- collapse / expand ----------------------------------------------------------
