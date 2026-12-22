@@ -1,6 +1,6 @@
 import { App, View } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { filterSearchResults, rerunSearch } from "./internals";
+import { filterSearchResults, rerunSearch } from "./internals/views";
 import { isSameOrInside } from "./paths";
 import { ScopedViews } from "./scopedViews";
 

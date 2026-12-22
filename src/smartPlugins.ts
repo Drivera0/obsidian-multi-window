@@ -1,5 +1,7 @@
 import { App, Component, FileView, TFile, View, WorkspaceLeaf } from "obsidian";
-import { getCommunityPlugin, patchSmartView, SMART_PLUGIN_IDS, smartViewClasses, wrapMethod } from "./internals";
+import { getCommunityPlugin } from "./internals/app";
+import { wrapMethod } from "./internals/patch";
+import { patchSmartView, SMART_PLUGIN_IDS, smartViewClasses } from "./internals/plugins";
 import type { WindowManager } from "./windowManager";
 import { activeLeaf, leafWindow } from "./windows";
 

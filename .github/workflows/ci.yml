@@ -42,3 +42,41 @@ jobs:
         run: npm run build
       - name: "Obsidian: releases, network, behavior, CSS, obfuscation, dependencies"
         run: npm run check:release -- --audit
+
+  e2e:
+    # Every feature in a real Obsidian, across restarts (test/e2e). Windows,
+    # because that is where the suite is run before each release.
+    name: End-to-end tests (Obsidian on Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # The oldest Obsidian the suite is run on. Its installer is a public release asset.
+      OBSIDIAN_VERSION: "1.15.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Obsidian
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $installer = "Obsidian-$env:OBSIDIAN_VERSION.exe"
+          gh release download "v$env:OBSIDIAN_VERSION" --repo obsidianmd/obsidian-releases --pattern $installer --dir $env:RUNNER_TEMP
+          Start-Process -FilePath (Join-Path $env:RUNNER_TEMP $installer) -ArgumentList "/S" -Wait
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe")) { throw "Obsidian did not install" }
+      - name: Use a desktop-sized screen
+        # The runner's screen is 1024x768. Windows open smaller than the tests
+        # expect, and a zoomed window's editor is too narrow to click in.
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds | Format-List Width, Height
+      - name: End-to-end tests
+        run: npm run test:e2e
+        env:
+          E2E_APP: installer

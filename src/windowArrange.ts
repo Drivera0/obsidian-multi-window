@@ -1,6 +1,6 @@
 import { App, Notice, Plugin } from "obsidian";
 import { arrange, Arrangement } from "./arrange";
-import { electronWindowOf, NativeWindow, screenWorkArea } from "./internals";
+import { electronWindowOf, NativeWindow, screenWorkArea } from "./internals/electron";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
 

@@ -1,6 +1,7 @@
 import { App, Component, Modal, setIcon, setTooltip, TFile } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import { quickSwitcherPrototype, wrapMethod } from "./internals";
+import { quickSwitcherPrototype } from "./internals/app";
+import { wrapMethod } from "./internals/patch";
 import { isSameOrInside } from "./paths";
 
 /** A quick switcher modal, as far as we use it. */

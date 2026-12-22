@@ -16,10 +16,15 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 
 ## How the code is laid out
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the layers and the reasons behind them. This table says where things are.
+
 | Area | Files |
 | --- | --- |
-| Entry point: commands, menus, wiring | `main.ts` |
-| Opening pop-outs and building their sidebars | `windowManager.ts`, `layout.ts`, `windows.ts` |
+| Entry point: builds the core, then loads every feature | `main.ts` |
+| The list of features, in load order; what a feature is | `features.ts`, `feature.ts` |
+| Opening windows, and files opened from a window's sidebars | `windowOpening.ts` |
+| Which windows are ours and what is in them (reads the layout only) | `windowRegistry.ts`, `layout.ts`, `windows.ts` |
+| Opening pop-outs and building, sizing and collapsing their sidebars | `windowManager.ts`, `layout.ts` |
 | Ribbon, status bar, vault bar, number badge, title | `windowChrome.ts`, `statusBarMirror.ts`, `vaultProfile.ts`, `windowIndicator.ts` |
 | One folder per window and its file explorer | `folderScope.ts`, `fileTreeView.ts` |
 | Panels that follow the window's folder | `scopedViews.ts` (shared bar), `scopedSearch.ts`, `scopedGraph.ts`, `scopedPanels.ts` (Tags, Bookmarks, Backlinks, Bases), `scopedSwitcher.ts` |
@@ -30,13 +35,13 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | Colors, zoom, arrange, reading window, linked scrolling | `windowColors.ts`, `colors.ts`, `windowZoom.ts`, `windowArrange.ts`, `arrange.ts`, `readingWindow.ts`, `linkedScroll.ts` |
 | Go to / move to window N | `windowHotkeys.ts` |
 | Other plugins | `folderFocus.ts` (Folder Focus Mode), `smartPlugins.ts` (Smart Connections, Smart Lookup) |
-| The shape of `data.json`, read back safely | `savedData.ts` |
-| Every use of undocumented Obsidian internals | `internals.ts` |
+| The shape of `data.json`, read back safely; reading and writing it | `savedData.ts`, `store.ts` |
+| Every use of undocumented Obsidian internals | `internals/`, one file per part of Obsidian (listed in `internals/shared.ts`) |
 
 All files are in `src/`. Two rules keep it maintainable:
 
-- **Internals stay in `internals.ts`.** Anything that isn't public Obsidian API goes there. Each use checks its shape at runtime, warns once and returns a no-op instead of throwing, so an Obsidian update turns a feature off rather than breaking the plugin.
-- **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
+- **Internals stay in `internals/`.** Anything that isn't public Obsidian API goes there, in the file for the part of Obsidian it touches. Each use checks its shape at runtime, warns once and returns a no-op instead of throwing, so an Obsidian update turns a feature off rather than breaking the plugin.
+- **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `store.ts`, `feature.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
 
 ## Tests
 
@@ -69,7 +74,7 @@ Run one end-to-end test at a time: they share the port.
 
 Errors fail it; warnings don't.
 
-**CI** runs on every push to `main` and every pull request: type-check, build, unit tests, the obsidianmd lint and the release checks. The end-to-end tests need Obsidian, so they run locally before each release.
+**CI** runs on every push to `main` and every pull request: type-check, build, unit tests, the obsidianmd lint, the release checks, and the end-to-end tests on a Windows runner with Obsidian installed from its public release (the version is `OBSIDIAN_VERSION` in `.github/workflows/ci.yml`). They still run locally before each release, on the newest Obsidian.
 
 ## Releasing
 

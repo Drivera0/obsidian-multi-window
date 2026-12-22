@@ -1,6 +1,6 @@
 import { App, Component, setIcon, setTooltip } from "obsidian";
 import { GROUP_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
-import { getItemEl, getRibbonItems, getRibbonItemsEl } from "./internals";
+import { getItemEl, getRibbonItems, getRibbonItemsEl } from "./internals/workspace";
 import { StatusBarMirror } from "./statusBarMirror";
 import { createVaultProfile } from "./vaultProfile";
 import type { ManagedWindow, Side, WindowManager } from "./windowManager";

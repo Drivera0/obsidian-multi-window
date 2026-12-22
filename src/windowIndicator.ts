@@ -1,6 +1,7 @@
 import { App, Component, Menu, setTooltip, TFile } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT } from "./events";
-import { draggedPath, setMenuParent, type WindowConstructors } from "./internals";
+import { draggedPath, setMenuParent } from "./internals/app";
+import { type WindowConstructors } from "./internals/shared";
 import { openFileInWindow } from "./windowHotkeys";
 import type { WindowChrome } from "./windowChrome";
 import type { WindowGroups } from "./windowGroups";

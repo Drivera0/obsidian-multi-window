@@ -1,7 +1,7 @@
 import { App, FuzzySuggestModal, Notice, Plugin, TFolder } from "obsidian";
 import { clampRect } from "./arrange";
 import type { FolderScope } from "./folderScope";
-import { electronWindowOf, workAreaNear } from "./internals";
+import { electronWindowOf, workAreaNear } from "./internals/electron";
 import { choose, confirm, promptText } from "./modals";
 import type { Persistence } from "./persistence";
 import type { SavedBounds, SavedScope, SavedSession, SessionWindow } from "./savedData";

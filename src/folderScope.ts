@@ -1,7 +1,7 @@
-import { App, Component, FuzzySuggestModal, Notice, setIcon, setTooltip, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
+import { App, Component, FuzzySuggestModal, Notice, Plugin, setIcon, setTooltip, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
 import { SCOPE_CHANGE_EVENT } from "./events";
 import { FileTreeView } from "./fileTreeView";
-import { scopeFileExplorer } from "./internals";
+import { scopeFileExplorer } from "./internals/explorer";
 import { isSameOrInside } from "./paths";
 import type { WindowManager } from "./windowManager";
 
@@ -230,4 +230,31 @@ export class FolderSuggestModal extends FuzzySuggestModal<TFolder> {
 	onChooseItem(folder: TFolder): void {
 		this.onChoose(folder);
 	}
+}
+
+/** Commands that act on the folder of the window they are run in. */
+export function addScopeCommands(plugin: Plugin, scope: FolderScope): void {
+	const inWindow = (run: (win: Window) => void, when: (win: Window) => boolean) => (checking: boolean) => {
+		const win = activeWindow;
+		if (!scope.canScope(win) || !when(win)) return false;
+		if (!checking) run(win);
+		return true;
+	};
+	const unlocked = (win: Window) => !scope.get(win)?.locked;
+	const scoped = (win: Window) => !!scope.get(win);
+	plugin.addCommand({
+		id: "choose-window-folder",
+		name: "Show only one folder in this window",
+		checkCallback: inWindow((win) => scope.pick(win), unlocked),
+	});
+	plugin.addCommand({
+		id: "show-whole-vault",
+		name: "Show the whole vault in this window",
+		checkCallback: inWindow((win) => scope.set(win, null), (win) => scoped(win) && unlocked(win)),
+	});
+	plugin.addCommand({
+		id: "toggle-folder-lock",
+		name: "Lock or unlock this window's folder",
+		checkCallback: inWindow((win) => scope.setLocked(win, !scope.get(win)?.locked), scoped),
+	});
 }

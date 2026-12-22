@@ -14,6 +14,41 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.5] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does. The end-to-end tests now also run on GitHub for every pull request, in a real Obsidian on Windows, and `ARCHITECTURE.md` explains how the plugin is built and why.
+
+## [0.23.4] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: finding which windows are the plugin's own, and what is in them, is now separate from changing them (sidebars and their widths), and the list of windows is made in one pass over the open tabs instead of one pass per window.
+
+## [0.23.3] - 2026-12-22
+
+### Changed
+
+- Each part of the plugin (linked scrolling, Search per window, window colors...) now loads on its own from one list. If one fails to load, for example after an Obsidian update, the others still work; a notice says how many failed and the developer console names them. Before, one failure stopped everything after it.
+
+## [0.23.2] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: the code that uses undocumented parts of Obsidian is split from one file into one per part (workspace, app, file explorer, sidebar views, other plugins, Electron), so an Obsidian update that breaks one is easier to find and fix.
+
+## [0.23.1] - 2026-12-22
+
+### Fixed
+
+- Two changes saved at the same moment can no longer be written to `data.json` out of order: saves now run one at a time, and the last one always holds the latest choices.
+- `data.json` is read once at startup instead of twice.
+
+### Changed
+
+- `data.json` now records the version of its format (`version`), so later releases can convert older data instead of dropping what they don't recognize. Data from 0.23.0 and before is read as it was.
+
 ## [0.23.0] - 2026-12-17
 
 ### Added
@@ -331,7 +366,12 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...HEAD
+[0.23.5]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...0.23.5
+[0.23.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.3...0.23.4
+[0.23.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...0.23.3
+[0.23.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.1...0.23.2
+[0.23.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.20.0...0.21.0

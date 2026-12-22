@@ -1,8 +1,9 @@
 import { App, Component, Plugin, TFolder } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
-import { getLeafId } from "./internals";
-import { defaultPrefs, parseSavedData, SavedData, SavedLayout, SavedPrefs, SavedScope, SavedSession, SavedWindow, Side } from "./savedData";
+import { getLeafId } from "./internals/workspace";
+import type { SavedLayout, SavedPrefs, SavedScope, SavedSession, SavedWindow, Side } from "./savedData";
+import { Store } from "./store";
 import type { WindowGroups } from "./windowGroups";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 
@@ -15,22 +16,17 @@ const FORGET_CLOSED_MS = 3000;
  * Persistence across restarts. Obsidian already restores each pop-out's
  * position (display), size, tabs and sidebar columns from its layout. This
  * adds what only the plugin knows: the window's folder and lock, and which
- * sidebars are collapsed; and the main window's folder and lock. Saved in the plugin's data.json; each window is
- * found again by the ids of its leaves, which Obsidian keeps across restarts.
+ * sidebars are collapsed; and the main window's folder and lock. Saved in the plugin's data.json (read and
+ * written by the Store, see store.ts); each window is found again by the ids
+ * of its leaves, which Obsidian keeps across restarts.
  *
  * A window the user closes is forgotten a few seconds later. Windows closing
  * because Obsidian quits must not erase their entry; leftovers are dropped
  * at the next startup, for windows that did not come back.
  */
 export class Persistence extends Component {
-	private entries: SavedWindow[] = [];
-	/** Window layouts saved by name. Read with the rest of data.json (see layoutsLoaded). */
-	private savedLayouts: SavedLayout[] = [];
-	private savedSessions: SavedSession[] = [];
-	private folderTemplates: Record<string, string> = {};
-	private savedPrefs: SavedPrefs = defaultPrefs();
+	private store: Store;
 	private loaded: Promise<void> | null = null;
-	private mainScope: SavedScope = null;
 	private byWindow = new Map<Window, SavedWindow>();
 	/** Saved windows not matched to a live window yet (only during startup). */
 	private pending = new Set<SavedWindow>();
@@ -44,12 +40,18 @@ export class Persistence extends Component {
 
 	constructor(
 		private app: App,
-		private plugin: Plugin,
+		plugin: Plugin,
 		private manager: WindowManager,
 		private scope: FolderScope,
 		private groups: WindowGroups,
 	) {
 		super();
+		this.store = new Store({ load: () => plugin.loadData(), save: (data) => plugin.saveData(data) });
+	}
+
+	/** The saved windows; the same array until data.json is read, then the one read from it. */
+	private get entries(): SavedWindow[] {
+		return this.store.data.windows;
 	}
 
 	onload(): void {
@@ -104,14 +106,9 @@ export class Persistence extends Component {
 		if (this.pruneTimer !== null) window.clearTimeout(this.pruneTimer);
 	}
 
-	/** The saved layouts, read from data.json the first time they are needed. */
-	private layoutsLoaded(): Promise<void> {
-		this.loaded ??= this.plugin.loadData().then((d) => {
-			const data = parseSavedData(d);
-			this.savedLayouts = data.layouts;
-			this.savedSessions = data.sessions;
-			this.folderTemplates = data.folderTemplates;
-			this.savedPrefs = data.prefs;
+	/** data.json, read the first time it is needed; PREFS_CHANGE_EVENT follows, once. */
+	private dataLoaded(): Promise<void> {
+		this.loaded ??= this.store.load().then(() => {
 			this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
 		});
 		return this.loaded;
@@ -120,59 +117,62 @@ export class Persistence extends Component {
 	// ---- saved layouts ----------------------------------------------------------------------
 
 	async layouts(): Promise<readonly SavedLayout[]> {
-		await this.layoutsLoaded();
-		return this.savedLayouts;
+		await this.dataLoaded();
+		return this.store.data.layouts;
 	}
 
 	/** Save `layout`, in place of any saved one with the same name. */
 	async saveLayout(layout: SavedLayout): Promise<void> {
-		await this.layoutsLoaded();
-		const index = this.savedLayouts.findIndex((l) => l.name === layout.name);
-		if (index >= 0) this.savedLayouts[index] = layout;
-		else this.savedLayouts.push(layout);
+		await this.dataLoaded();
+		const { layouts } = this.store.data;
+		const index = layouts.findIndex((l) => l.name === layout.name);
+		if (index >= 0) layouts[index] = layout;
+		else layouts.push(layout);
 		await this.save();
 	}
 
 	async deleteLayout(name: string): Promise<void> {
-		await this.layoutsLoaded();
-		this.savedLayouts = this.savedLayouts.filter((l) => l.name !== name);
+		await this.dataLoaded();
+		this.store.data.layouts = this.store.data.layouts.filter((l) => l.name !== name);
 		await this.save();
 	}
 
 	// ---- sessions (every window at once) ----------------------------------------------------
 
 	async sessions(): Promise<readonly SavedSession[]> {
-		await this.layoutsLoaded();
-		return this.savedSessions;
+		await this.dataLoaded();
+		return this.store.data.sessions;
 	}
 
 	/** Save `session`, in place of any saved one with the same name. */
 	async saveSession(session: SavedSession): Promise<void> {
-		await this.layoutsLoaded();
-		const index = this.savedSessions.findIndex((s) => s.name === session.name);
-		if (index >= 0) this.savedSessions[index] = session;
-		else this.savedSessions.push(session);
+		await this.dataLoaded();
+		const { sessions } = this.store.data;
+		const index = sessions.findIndex((s) => s.name === session.name);
+		if (index >= 0) sessions[index] = session;
+		else sessions.push(session);
 		await this.save();
 	}
 
 	async deleteSession(name: string): Promise<void> {
-		await this.layoutsLoaded();
-		this.savedSessions = this.savedSessions.filter((s) => s.name !== name);
+		await this.dataLoaded();
+		this.store.data.sessions = this.store.data.sessions.filter((s) => s.name !== name);
 		await this.save();
 	}
 
 	// ---- new-note templates per folder --------------------------------------------------------
 
 	async templates(): Promise<Readonly<Record<string, string>>> {
-		await this.layoutsLoaded();
-		return this.folderTemplates;
+		await this.dataLoaded();
+		return this.store.data.folderTemplates;
 	}
 
 	/** Set (or with null, remove) the template for new notes in `folder`. */
 	async setTemplate(folder: string, template: string | null): Promise<void> {
-		await this.layoutsLoaded();
-		if (template) this.folderTemplates[folder] = template;
-		else delete this.folderTemplates[folder];
+		await this.dataLoaded();
+		const { folderTemplates } = this.store.data;
+		if (template) folderTemplates[folder] = template;
+		else delete folderTemplates[folder];
 		await this.save();
 	}
 
@@ -180,19 +180,19 @@ export class Persistence extends Component {
 
 	/** The saved choices as they are now (the defaults until data.json is read; PREFS_CHANGE_EVENT follows). */
 	prefs(): Readonly<SavedPrefs> {
-		return this.savedPrefs;
+		return this.store.data.prefs;
 	}
 
 	async updatePrefs(change: (prefs: SavedPrefs) => void): Promise<void> {
-		await this.layoutsLoaded();
-		change(this.savedPrefs);
+		await this.dataLoaded();
+		change(this.store.data.prefs);
 		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
 		await this.save();
 	}
 
 	/** Follow a renamed file or folder in folder templates, colors and home notes. */
 	async renamePaths(move: (path: string) => string): Promise<void> {
-		await this.layoutsLoaded();
+		await this.dataLoaded();
 		let changed = false;
 		const remap = <T>(map: Record<string, T>, value: (v: T) => T): Record<string, T> => {
 			const next: Record<string, T> = {};
@@ -204,24 +204,22 @@ export class Persistence extends Component {
 			}
 			return next;
 		};
-		const templates = remap(this.folderTemplates, (t) => move(t));
-		const colors = remap(this.savedPrefs.folderColors, (c) => c);
-		const homes = remap(this.savedPrefs.homeNotes, (h) => move(h));
+		const data = this.store.data;
+		const templates = remap(data.folderTemplates, (t) => move(t));
+		const colors = remap(data.prefs.folderColors, (c) => c);
+		const homes = remap(data.prefs.homeNotes, (h) => move(h));
 		if (!changed) return;
-		this.folderTemplates = templates;
-		this.savedPrefs.folderColors = colors;
-		this.savedPrefs.homeNotes = homes;
+		data.folderTemplates = templates;
+		data.prefs.folderColors = colors;
+		data.prefs.homeNotes = homes;
 		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
 		await this.save();
 	}
 
 	private async start(): Promise<void> {
-		const data = parseSavedData(await this.plugin.loadData());
-		await this.layoutsLoaded();
-		this.entries = data.windows;
+		await this.dataLoaded();
 		this.pending = new Set(this.entries);
-		this.mainScope = data.main.scope;
-		this.restoreScope(window, this.mainScope);
+		this.restoreScope(window, this.store.data.main.scope);
 		this.ready = true;
 		this.matchPending();
 		// Windows that have not come back by now were closed: forget them.
@@ -270,7 +268,7 @@ export class Persistence extends Component {
 	private snapshot(): void {
 		if (this.restoring) return;
 		const main = this.scope.get(window);
-		this.mainScope = main ? { path: main.folder.path, locked: main.locked } : null;
+		this.store.data.main.scope = main ? { path: main.folder.path, locked: main.locked } : null;
 		for (const m of this.manager.getManagedWindows()) {
 			let entry = this.byWindow.get(m.win);
 			if (!entry) {
@@ -319,15 +317,7 @@ export class Persistence extends Component {
 		}, 500);
 	}
 
-	private async save(): Promise<void> {
-		const data: SavedData = {
-			main: { scope: this.mainScope },
-			windows: this.entries,
-			layouts: this.savedLayouts,
-			sessions: this.savedSessions,
-			folderTemplates: this.folderTemplates,
-			prefs: this.savedPrefs,
-		};
-		await this.plugin.saveData(data);
+	private save(): Promise<void> {
+		return this.store.write();
 	}
 }

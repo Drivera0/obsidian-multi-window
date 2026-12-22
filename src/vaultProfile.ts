@@ -1,5 +1,5 @@
 import { App, FileSystemAdapter, Menu, Notice, Platform, setIcon, setTooltip, TFile, TFolder } from "obsidian";
-import { openHelp, openSettings, openVaultChooser, setMenuParent, showVaultInFolder } from "./internals";
+import { openHelp, openSettings, openVaultChooser, setMenuParent, showVaultInFolder } from "./internals/app";
 
 function plural(n: number, word: string): string {
 	return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
