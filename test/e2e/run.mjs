@@ -199,8 +199,9 @@ function makeVault(root) {
 let child = null;
 
 async function start(userData) {
-	// Open the test vault, not the vault picker. Obsidian 1.7 forgets that the
-	// vault was open when its main window is closed, which is how quit() leaves.
+	// Open the test vault, not the vault picker. Some older versions of Obsidian
+	// (1.7) forget that the vault was open when its main window is closed, which
+	// is how quit() leaves.
 	const list = join(userData, "obsidian.json");
 	const known = JSON.parse(readFileSync(list, "utf8"));
 	for (const v of Object.values(known.vaults ?? {})) v.open = true;
@@ -239,20 +240,21 @@ async function enablePlugin(session) {
 /**
  * Wait until Obsidian has written its window layout to disk: every pop-out
  * window that is open, and no other. Obsidian saves it a few seconds after a
- * change, and Obsidian 1.7 does not save it again when it quits, so quitting
+ * change, and not always again when it quits (not on 1.7), so quitting
  * straight after a suite would bring back the windows of a moment earlier.
  */
 const LAYOUT_SAVED = `(async () => {
-	const live = new Map();
-	app.workspace.iterateAllLeaves((l) => {
-		const c = l.getContainer();
-		if (c.win === window) return;
-		if (!live.has(c)) live.set(c, []);
-		if (l.id) live.get(c).push(l.id);
-	});
-	const ids = [...live.values()].flat();
 	app.workspace.requestSaveLayout();
 	for (const end = Date.now() + 10000; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) {
+		// Looked up each time: a window that was just closed leaves the layout a moment later.
+		const live = new Map();
+		app.workspace.iterateAllLeaves((l) => {
+			const c = l.getContainer();
+			if (c.win === window || c.win.closed) return;
+			if (!live.has(c)) live.set(c, []);
+			if (l.id) live.get(c).push(l.id);
+		});
+		const ids = [...live.values()].flat();
 		const text = await app.vault.adapter.read(app.vault.configDir + "/workspace.json").catch(() => "");
 		let saved = null;
 		try { saved = JSON.parse(text); } catch {}

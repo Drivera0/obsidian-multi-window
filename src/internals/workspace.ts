@@ -36,21 +36,6 @@ export function getLeafId(leaf: WorkspaceLeaf): string | null {
 	return null;
 }
 
-/**
- * Write Obsidian's layout (windows, tabs, sidebars) to disk now, with
- * `Workspace.saveLayout()`, instead of a few seconds from now as the public
- * `requestSaveLayout()` does.
- */
-export function saveLayoutNow(workspace: Workspace): void {
-	const save = internal<{ saveLayout: () => unknown }>(workspace)?.saveLayout;
-	if (typeof save !== "function") return warnOnce("Workspace.saveLayout");
-	try {
-		Promise.resolve(save.call(workspace)).catch((err) => warnOnce("Workspace.saveLayout", err));
-	} catch (err) {
-		warnOnce("Workspace.saveLayout", err);
-	}
-}
-
 /** DOM element of any workspace item (`WorkspaceItem.containerEl`). */
 export function getItemEl(item: WorkspaceItem | null | undefined): HTMLElement | null {
 	const el = asElement(internal<ItemInternals>(item)?.containerEl);

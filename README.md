@@ -6,7 +6,7 @@ Obsidian's pop-out windows show a note and nothing else. Multi Window turns them
 
 All windows share the same vault in the same Obsidian, so nothing is copied or synced: an edit in one window is the same file in every other.
 
-> Desktop only. Tested on Obsidian 1.15 and 1.16.
+> Desktop only: Windows, macOS and Linux. Needs Obsidian 1.12.7 or later; tested on 1.12, 1.15 and 1.16.
 
 ## Quick start
 

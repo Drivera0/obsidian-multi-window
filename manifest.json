@@ -1,8 +1,8 @@
 {
 	"id": "multi-window",
 	"name": "Multi Window",
-	"version": "0.25.2",
-	"minAppVersion": "1.7.2",
+	"version": "0.26.0",
+	"minAppVersion": "1.12.7",
 	"description": "Open multiple full windows of the same vault, each with its own sidebars and folder-scoped file explorer.",
 	"author": "Drivera0",
 	"authorUrl": "https://github.com/Drivera0",

@@ -331,7 +331,7 @@ export async function persistenceVerifyFlipped() {
 	const beta = mw.manager.windows.all().find((m) => mw.scope.get(m.win)?.folder.path === "Beta");
 	beta.win.close();
 	// Forgotten 3 seconds after Obsidian reports the window closed, which macOS does later than Windows.
-	await until(async () => (await savedData()).windows.length === 1, 15000);
+	await until(async () => (await savedData()).windows.length === 1 && mw.manager.windows.all().length === 1, 15000);
 	check("a closed window is forgotten", (await savedData()).windows.map((w) => w.scope?.path ?? null), ["Alpha/Sub"]);
 }
 
@@ -391,7 +391,7 @@ export async function windowGroups() {
 	check("and its folder", mw.scope.get(a.win)?.folder.path, "Alpha");
 	check("and its open right sidebar", mw.manager.isCollapsed(mw.manager.windows.of(a.win), "right"), false);
 	check("badges follow", badges(a), ["*2", "3"]);
-	// 100 ms is where a response stops feeling immediate. It takes 15 to 70 ms, the most on Obsidian 1.7 on a CI runner.
+	// 100 ms is where a response stops feeling immediate. It takes 15 to 70 ms, the most on an old Obsidian on a CI runner.
 	check("switching back to a window it already showed is instant (under 100 ms)", switchMs < 100 ? "instant" : Math.round(switchMs) + " ms", "instant");
 	check("window 2's folders came back with it", open(expA(), "Alpha"), true);
 
