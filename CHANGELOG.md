@@ -22,7 +22,7 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ### Fixed
 
-- On Obsidian 1.12 and earlier, the outline, backlinks and outgoing links panels of one window no longer switch to a note opened in another window.
+- On Obsidian 1.12, the outline, backlinks and outgoing links panels of one window no longer switch to a note opened in another window.
 
 ## [0.25.0] - 2026-12-22
 
