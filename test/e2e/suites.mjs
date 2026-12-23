@@ -7,7 +7,7 @@
 /** Helpers available to every suite. `ID` is the plugin id, set by the runner. */
 export const PRELUDE = `
 const mw = app.plugins.plugins[ID];
-const results = [];
+const results = (window.__e2eResults = []);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const isMac = navigator.platform.startsWith("Mac");
 /** Wait until fn() returns something truthy (polls; gives up after ms and returns the last value). */

@@ -18,6 +18,7 @@
 //                  profile, so the tests run on what you run.
 //   E2E_ARGS       extra arguments for Obsidian, separated by spaces
 //                  (e.g. --no-sandbox, on Linux machines that need it)
+//   E2E_SUITE_MS   how long one suite may take, in milliseconds (default 120000)
 //   E2E_SHOW=1     show the test Obsidian's windows. By default they are
 //                  invisible (fully transparent, off the taskbar, ignoring the
 //                  mouse and never taking focus), so you can keep working.
@@ -255,7 +256,32 @@ async function settle(session) {
 	await sleep(3000);
 }
 
+/** How long one suite may take. The slowest takes about 20 seconds. */
+const SUITE_MS = Number(process.env.E2E_SUITE_MS ?? 120000);
+/** After this many suites that did not finish, the run stops. */
+const MAX_STUCK = 3;
+let stuck = 0;
+
+const within = (promise, ms) => Promise.race([promise, sleep(ms).then(() => within.LATE)]);
+within.LATE = Symbol("late");
+
+/**
+ * Run one suite. A suite that does not finish in time is reported as failed,
+ * with the checks it did get through, instead of holding up the run forever.
+ */
 async function runSuite(session, name) {
+	const done = await within(evaluateSuite(session, name), SUITE_MS);
+	if (done !== within.LATE) return done;
+	stuck++;
+	// What it got through, if Obsidian still answers.
+	const partial = await within(session.evaluate(`JSON.parse(JSON.stringify(window.__e2eResults ?? [], (k, v) => (v && typeof v === "object" && "vault" in v && "path" in v ? v.path : v)))`).catch(() => null), 5000);
+	const got = Array.isArray(partial) ? partial : [];
+	const where = got.length ? `after "${got[got.length - 1].name}"` : "before its first check";
+	const answers = Array.isArray(partial) ? "Obsidian still answers" : "Obsidian stopped answering";
+	return [...got, { name: `did not finish in ${SUITE_MS / 1000} seconds: stopped ${where} (${answers})`, ok: false }];
+}
+
+async function evaluateSuite(session, name) {
 	const fn = suites[name];
 	const expression = `(async () => {
 		const ID = ${JSON.stringify(ID)};
@@ -297,6 +323,11 @@ async function main() {
 					console.log(`  ✗ ${r.name}`);
 					if ("expected" in r) console.log(`      expected ${JSON.stringify(r.expected)}\n      actual   ${JSON.stringify(r.actual)}`);
 				}
+			}
+			if (stuck >= MAX_STUCK) {
+				console.log(`\n${stuck} suites did not finish: stopping here.`);
+				failed++;
+				break;
 			}
 		}
 	} finally {
