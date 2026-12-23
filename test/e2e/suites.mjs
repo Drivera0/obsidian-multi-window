@@ -9,6 +9,7 @@ export const PRELUDE = `
 const mw = app.plugins.plugins[ID];
 const results = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const isMac = navigator.platform.startsWith("Mac");
 /** Wait until fn() returns something truthy (polls; gives up after ms and returns the last value). */
 const until = async (fn, ms = 10000) => {
 	let v;
@@ -247,6 +248,13 @@ export async function windowContext() {
 	for (const leaf of [...Object.values(followViews(window)), ...Object.values(followViews(m.win))]) await leaf.loadIfDeferred?.();
 	app.workspace.trigger("layout-change");
 	await wait(500);
+	{ // DEBUG-TEMP
+		const dv = followViews(window).outline?.view;
+		const chain = [];
+		for (let p = dv; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) chain.push(Object.getOwnPropertyNames(p).filter((n) => /bound|pin|file|open|follow|group/i.test(n)));
+		const src = (f) => (typeof f === "function" ? String(f).slice(0, 700) : typeof f);
+		results.push({ name: "DEBUG " + JSON.stringify({ chain, own: !!Object.getOwnPropertyDescriptor(dv, "isLeafBoundToFile"), onFileOpen: src(dv?.onFileOpen), onLoadFile: src(dv?.loadFile) }), ok: true });
+	}
 	const shown = (w) => Object.fromEntries(Object.entries(followViews(w)).map(([t, l]) => [t, l.view.file?.path ?? null]).sort());
 	const all = (path) => ({ backlink: path, "outgoing-link": path, outline: path });
 
@@ -1173,9 +1181,9 @@ export async function scopedSwitcher() {
 	await wait(400);
 	check("its button suggests the whole vault", notes(await type(p, "note")), ["Alpha note", "Beta note"]);
 	check("and the bar says so", p.querySelector(".mw-switcher-scope")?.textContent, "Whole vault");
-	p.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", ctrlKey: true, shiftKey: true, bubbles: true }));
+	p.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", ctrlKey: !isMac, metaKey: isMac, shiftKey: true, bubbles: true }));
 	await wait(400);
-	check("Ctrl+Shift+A goes back to the folder", notes(await type(p, "note")), ["Alpha note"]);
+	check("Ctrl+Shift+A (Cmd on macOS) goes back to the folder", notes(await type(p, "note")), ["Alpha note"]);
 	await close(p);
 
 	p = await open(window);
@@ -1214,6 +1222,7 @@ export async function windowZoom() {
 	const cm = leaf.view.editor.cm;
 	const pos = 5;
 	const at = cm.coordsAtPos(pos);
+	results.push({ name: "DEBUG " + JSON.stringify({ inner: [a.win.innerWidth, a.win.innerHeight], screen: [a.win.screen.width, a.win.screen.height], at, cm: cm.dom.getBoundingClientRect(), content: cm.contentDOM.getBoundingClientRect(), dpr: a.win.devicePixelRatio, len: cm.state.doc.length }), ok: true }); // DEBUG-TEMP
 	check("the editor still finds the text you click on", cm.posAtCoords({ x: at.left + 1, y: (at.top + at.bottom) / 2 }), pos);
 
 	setActive(window);

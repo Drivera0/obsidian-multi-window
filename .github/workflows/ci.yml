@@ -56,9 +56,9 @@ jobs:
         include:
           # 1.15.1: the oldest Obsidian the whole suite is run on.
           - { name: "Obsidian 1.15.1 on Windows", os: windows-latest, obsidian: "1.15.1" }
-          - { name: "Obsidian 1.15.1 on macOS", os: macos-latest, obsidian: "1.15.1" }
+          - { name: "Obsidian 1.15.1 on macOS", os: macos-latest, obsidian: "1.15.1", only: "scopedSwitcher,windowZoom" }
           - { name: "Obsidian 1.15.1 on Linux", os: ubuntu-latest, obsidian: "1.15.1" }
-          - { name: "Obsidian 1.12.7 on Windows", os: windows-latest, obsidian: "1.12.7" }
+          - { name: "Obsidian 1.12.7 on Windows", os: windows-latest, obsidian: "1.12.7", only: "windowContext" }
     env:
       # Installers are public release assets of obsidianmd/obsidian-releases.
       OBSIDIAN_VERSION: ${{ matrix.obsidian }}
