@@ -1,4 +1,4 @@
-import { App, Component, FuzzySuggestModal, moment, Notice, Plugin, TAbstractFile, TFile } from "obsidian";
+import { App, Component, FuzzySuggestModal, moment, Notice, Plugin, TAbstractFile, TFile, TFolder } from "obsidian";
 import type { FolderScope } from "./folderScope";
 import { getTemplateFormats } from "./internals/app";
 import { wrapMethod } from "./internals/patch";
@@ -76,6 +76,19 @@ function fillTemplate(text: string, title: string, formats: { date: string | nul
 	});
 }
 
+/** Ask for the template of new notes in `folder`, and save it. */
+export function chooseFolderTemplate(app: App, saved: Saved, folder: TFolder): void {
+	new TemplateSuggestModal(app, folder.path, (template) => {
+		void saved.templates.set(folder.path, template?.path ?? null).then(() => {
+			new Notice(
+				template
+					? `Multi Window: new notes in "${folder.name}" start from "${template.basename}".`
+					: `Multi Window: new notes in "${folder.name}" start empty.`,
+			);
+		});
+	}).open();
+}
+
 /** "Choose the new-note template for this window's folder." */
 export function addTemplateCommand(plugin: Plugin, scope: FolderScope, saved: Saved): void {
 	plugin.addCommand({
@@ -84,17 +97,7 @@ export function addTemplateCommand(plugin: Plugin, scope: FolderScope, saved: Sa
 		checkCallback: (checking) => {
 			const folder = scope.get(activeWindow)?.folder;
 			if (!folder) return false;
-			if (!checking) {
-				new TemplateSuggestModal(plugin.app, folder.path, (template) => {
-					void saved.templates.set(folder.path, template?.path ?? null).then(() => {
-						new Notice(
-							template
-								? `Multi Window: new notes in "${folder.name}" start from "${template.basename}".`
-								: `Multi Window: new notes in "${folder.name}" start empty.`,
-						);
-					});
-				}).open();
-			}
+			if (!checking) chooseFolderTemplate(plugin.app, saved, folder);
 			return true;
 		},
 	});

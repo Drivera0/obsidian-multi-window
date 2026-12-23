@@ -160,7 +160,8 @@ export function addSessionCommands(plugin: Plugin, sessions: Sessions, saved: Sa
 	});
 }
 
-async function saveSession(app: App, sessions: Sessions, saved: Saved): Promise<void> {
+/** Ask for a name and save every open window under it. */
+export async function saveSession(app: App, sessions: Sessions, saved: Saved): Promise<void> {
 	const name = (await promptText(app, "Save all windows as a session", ""))?.trim();
 	if (!name) return;
 	const existing = (await saved.sessions.all()).some((s) => s.name === name);

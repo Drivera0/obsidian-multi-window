@@ -161,7 +161,7 @@ export function features(): Feature[] {
 		{
 			// The plugin's page in Obsidian's settings.
 			id: "settings-tab",
-			load: ({ app, plugin, saved }) => plugin.addSettingTab(new MultiWindowSettingTab(app, plugin, saved)),
+			load: (core) => core.plugin.addSettingTab(new MultiWindowSettingTab(core)),
 		},
 	];
 }

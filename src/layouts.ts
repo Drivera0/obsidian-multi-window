@@ -4,6 +4,7 @@ import type { Saved } from "./saved";
 import type { SavedLayout } from "./savedData";
 import type { FolderScope } from "./folderScope";
 import type { WindowGroups } from "./windowGroups";
+import type { WindowManager } from "./windowManager";
 
 /**
  * Saved window layouts: save a window (its tabs, sidebars, folder, lock and
@@ -42,6 +43,48 @@ export function addLayoutCommands(plugin: Plugin, groups: WindowGroups, scope: F
 	});
 }
 
+/**
+ * Ask which of our open windows to save the layout of (the settings page is
+ * not in one of them), then for a name.
+ */
+export function chooseWindowToSave(app: App, manager: WindowManager, groups: WindowGroups, scope: FolderScope, saved: Saved): void {
+	const windows = manager.windows
+		.all()
+		.map((m) => m.win)
+		.filter((win) => win !== window && groups.numberOf(win) !== null);
+	if (!windows.length) {
+		new Notice("Multi Window: open a window first; its layout is what gets saved.");
+		return;
+	}
+	const label = (win: Window) => [`Window ${groups.numberOf(win) ?? ""}`, scope.label(win)].filter(Boolean).join(" · ");
+	new WindowSuggestModal(app, windows, label, (win) => void saveLayout(app, groups, scope, saved, win)).open();
+}
+
+class WindowSuggestModal extends FuzzySuggestModal<Window> {
+	constructor(
+		app: App,
+		private windows: Window[],
+		private label: (win: Window) => string,
+		private onChoose: (win: Window) => void,
+	) {
+		super(app);
+		this.setPlaceholder("Save the layout of which window…");
+	}
+
+	getItems(): Window[] {
+		return this.windows;
+	}
+
+	getItemText(win: Window): string {
+		return this.label(win);
+	}
+
+	onChooseItem(win: Window): void {
+		this.onChoose(win);
+	}
+}
+
+/** Ask for a name and save the layout of `win` under it. */
 async function saveLayout(app: App, groups: WindowGroups, scope: FolderScope, saved: Saved, win: Window): Promise<void> {
 	const layout = groups.layoutOf(win);
 	if (!layout) {

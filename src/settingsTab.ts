@@ -1,9 +1,14 @@
-import { App, Plugin, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian";
+import { PluginSettingTab, Setting, SettingDefinitionItem, TFolder } from "obsidian";
 import { COLORS, FolderColor } from "./colors";
-import { PREFS_CHANGE_EVENT } from "./events";
+import type { Core } from "./feature";
+import { FolderSuggestModal } from "./folderScope";
+import { chooseHomeNote } from "./homeNotes";
+import { chooseWindowToSave } from "./layouts";
 import { confirm } from "./modals";
+import { chooseFolderTemplate } from "./newNotes";
 import type { Saved } from "./saved";
-import { AUTO, COLOR_LABEL } from "./windowColors";
+import { saveSession } from "./sessions";
+import { AUTO, chooseFolderColor, COLOR_LABEL } from "./windowColors";
 
 /** One row of the page: a name, a line under it, and the controls `render` adds. */
 interface Row {
@@ -14,33 +19,35 @@ interface Row {
 	render: (setting: Setting) => void;
 }
 
-/** A heading with the rows under it, and what to say when there are none. */
+/** A heading with the rows under it, what to say when there are none, and how to add one. */
 interface Section {
 	heading: string;
 	empty: string;
+	/** The add button: its label, and what it does. */
+	add: { name: string; action: () => void };
 	rows: Row[];
 }
 
 /**
  * The plugin's page in Obsidian's settings: the two on/off choices, and what
- * has been saved with commands (folder colors, home notes, templates, layouts,
- * sessions), to look over, change or remove in one place. Everything here can
- * also be done with a command; the page saves nothing differently.
+ * has been saved (folder colors, home notes, templates, layouts, sessions), to
+ * look over, add to, change or remove in one place. Everything here can also
+ * be done with a command, and both go through the same code (`chooseHomeNote`
+ * and the like), so the page saves nothing differently.
  *
  * The page is described once (`choices()` and `sections()`), and drawn in two
  * ways: Obsidian 1.13 and later draws it from `getSettingDefinitions()`, which
  * also makes it show up in the settings search; older versions call `display()`.
  */
 export class MultiWindowSettingTab extends PluginSettingTab {
-	constructor(
-		app: App,
-		plugin: Plugin,
-		private saved: Saved,
-	) {
-		super(app, plugin);
-		// Read from data.json, or changed by a command while the page is open.
-		plugin.registerEvent(app.workspace.on(PREFS_CHANGE_EVENT, () => this.refresh()));
-		void saved.loaded();
+	private saved: Saved;
+
+	constructor(private core: Core) {
+		super(core.app, core.plugin);
+		this.saved = core.saved;
+		// Read from data.json, or changed here or by a command while the page is open.
+		core.plugin.register(this.saved.onChange(() => this.refresh()));
+		void this.saved.loaded();
 	}
 
 	// ---- what is on the page ----------------------------------------------------------
@@ -77,13 +84,15 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 				b
 					.setIcon("x")
 					.setTooltip(tooltip)
-					.onClick(() => void onClick().then(() => this.refresh())),
+					.onClick(() => void onClick()),
 			);
-		const none = (command: string) => `None yet. Add one with the command "${command}".`;
+		const { app, manager, groups, scope, sessions } = this.core;
+		const forFolder = (then: (folder: TFolder) => void) => () => new FolderSuggestModal(app, then).open();
 		return [
 			{
 				heading: "Folder colors",
-				empty: none("Choose the color of this window's folder"),
+				empty: "No folder has a color of its own.",
+				add: { name: "Choose a folder's color", action: forFolder((folder) => chooseFolderColor(app, this.saved, folder)) },
 				rows: Object.entries(prefs.folderColors).map(([folder, color]) => ({
 					id: `color:${folder}`,
 					name: folder || "/",
@@ -107,7 +116,8 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 			},
 			{
 				heading: "Home notes",
-				empty: none("Choose the home note of this window's folder"),
+				empty: "No folder has a home note chosen for it.",
+				add: { name: "Choose a folder's home note", action: forFolder((folder) => chooseHomeNote(app, this.saved, folder)) },
 				rows: Object.entries(prefs.homeNotes).map(([folder, note]) => ({
 					id: `home:${folder}`,
 					name: folder || "/",
@@ -121,7 +131,8 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 			},
 			{
 				heading: "Templates for new notes",
-				empty: none("Choose the template for new notes in this window's folder"),
+				empty: "No folder has a template for its new notes.",
+				add: { name: "Choose a folder's template", action: forFolder((folder) => chooseFolderTemplate(app, this.saved, folder)) },
 				rows: Object.entries(this.saved.templates.current()).map(([folder, template]) => ({
 					id: `template:${folder}`,
 					name: folder || "/",
@@ -131,7 +142,8 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 			},
 			{
 				heading: "Saved window layouts",
-				empty: none("Save this window's layout"),
+				empty: "No window layout is saved.",
+				add: { name: "Save the layout of an open window", action: () => chooseWindowToSave(app, manager, groups, scope, this.saved) },
 				rows: this.saved.layouts.current().map(({ name, scope }) => ({
 					id: `layout:${name}`,
 					name,
@@ -145,7 +157,8 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 			},
 			{
 				heading: "Sessions",
-				empty: none("Save all windows as a session"),
+				empty: "No session is saved.",
+				add: { name: "Save all windows as a session", action: () => void saveSession(app, sessions, this.saved) },
 				rows: this.saved.sessions.current().map(({ name, windows }) => ({
 					id: `session:${name}`,
 					name,
@@ -175,7 +188,7 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 		});
 		return [
 			...this.choices().map(item),
-			...this.sections().map((s) => ({ type: "list" as const, heading: s.heading, emptyState: s.empty, items: s.rows.map(item) })),
+			...this.sections().map((s) => ({ type: "list" as const, heading: s.heading, emptyState: s.empty, addItem: s.add, items: s.rows.map(item) })),
 		];
 	}
 
@@ -190,7 +203,10 @@ export class MultiWindowSettingTab extends PluginSettingTab {
 		};
 		this.choices().forEach(draw);
 		for (const section of this.sections()) {
-			new Setting(el).setName(section.heading).setHeading();
+			new Setting(el)
+				.setName(section.heading)
+				.setHeading()
+				.addExtraButton((b) => b.setIcon("plus").setTooltip(section.add.name).onClick(section.add.action));
 			if (section.rows.length) section.rows.forEach(draw);
 			else el.createEl("p", { cls: "setting-item-description", text: section.empty });
 		}

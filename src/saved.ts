@@ -9,6 +9,7 @@ export class NamedList<K extends "layouts" | "sessions"> {
 	constructor(
 		private store: Store,
 		private key: K,
+		private changed: () => void,
 	) {}
 
 	async all(): Promise<readonly SavedData[K][number][]> {
@@ -26,6 +27,7 @@ export class NamedList<K extends "layouts" | "sessions"> {
 		const index = list.findIndex((x) => x.name === item.name);
 		if (index >= 0) list[index] = item;
 		else list.push(item);
+		this.changed();
 		await this.store.write();
 	}
 
@@ -33,13 +35,17 @@ export class NamedList<K extends "layouts" | "sessions"> {
 		const list: { name: string }[] = (await this.store.load())[this.key];
 		const index = list.findIndex((x) => x.name === name);
 		if (index >= 0) list.splice(index, 1);
+		this.changed();
 		await this.store.write();
 	}
 }
 
 /** The template for new notes made in a window showing a folder: folder path → template note path. */
 export class FolderTemplates {
-	constructor(private store: Store) {}
+	constructor(
+		private store: Store,
+		private changed: () => void,
+	) {}
 
 	async all(): Promise<Readonly<Record<string, string>>> {
 		return (await this.store.load()).folderTemplates;
@@ -55,6 +61,7 @@ export class FolderTemplates {
 		const { folderTemplates } = await this.store.load();
 		if (template) folderTemplates[folder] = template;
 		else delete folderTemplates[folder];
+		this.changed();
 		await this.store.write();
 	}
 }
@@ -85,21 +92,39 @@ export class Saved {
 	readonly templates: FolderTemplates;
 	readonly prefs: Prefs;
 	private loading: Promise<void> | null = null;
+	private listeners = new Set<() => void>();
 
 	/** `prefsChanged` is called when the choices are read from data.json, and each time they change. */
 	constructor(
 		private store: Store,
 		private prefsChanged: () => void,
 	) {
-		this.layouts = new NamedList(store, "layouts");
-		this.sessions = new NamedList(store, "sessions");
-		this.templates = new FolderTemplates(store);
-		this.prefs = new Prefs(store, prefsChanged);
+		const any = () => this.listeners.forEach((listener) => listener());
+		this.layouts = new NamedList(store, "layouts", any);
+		this.sessions = new NamedList(store, "sessions", any);
+		this.templates = new FolderTemplates(store, any);
+		this.prefs = new Prefs(store, () => this.choicesChanged());
+	}
+
+	/**
+	 * Call `listener` after anything saved is read from data.json or changes
+	 * (for what shows all of it, like the settings page). Returns a function
+	 * that stops it. Features that depend on the choices listen for the
+	 * prefs-change event instead.
+	 */
+	onChange(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => void this.listeners.delete(listener);
+	}
+
+	private choicesChanged(): void {
+		this.prefsChanged();
+		this.listeners.forEach((listener) => listener());
 	}
 
 	/** Read data.json, once; `prefsChanged` follows, once. */
 	loaded(): Promise<void> {
-		this.loading ??= this.store.load().then(() => this.prefsChanged());
+		this.loading ??= this.store.load().then(() => this.choicesChanged());
 		return this.loading;
 	}
 
@@ -124,7 +149,7 @@ export class Saved {
 		data.folderTemplates = templates;
 		data.prefs.folderColors = colors;
 		data.prefs.homeNotes = homes;
-		this.prefsChanged();
+		this.choicesChanged();
 		await this.store.write();
 	}
 }

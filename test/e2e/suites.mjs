@@ -1881,7 +1881,57 @@ export async function settingsTab() {
 	await until(() => !row("session:Morning"));
 	check("layouts and sessions can be deleted", [(await mw.saved.layouts.all()).length, (await mw.saved.sessions.all()).length], [0, 0]);
 	check("what is left is the two switches", rows(), ["autoColors", "homeNotesOn"]);
-	check("an empty list says which command adds to it", (page().textContent.match(/None yet\. Add one with the command/g) ?? []).length, 5);
+	check("an empty list says so", ["No folder has a color of its own.", "No session is saved."].map((t) => page().textContent.includes(t)), [true, true]);
+
+	// Adding: each list has a button that asks the same questions as its command.
+	const add = (label) => page().querySelector('[aria-label="' + label + '"]').click();
+	const pick = async (text) => {
+		const item = await until(() => [...activeDocument.querySelectorAll(".modal-container .prompt .suggestion-item")].find((e) => e.textContent === text));
+		item.click();
+		await wait(300);
+	};
+	const name = async (text) => {
+		const input = await until(() => activeDocument.querySelector(".modal-container .mw-prompt-input"));
+		input.value = text;
+		input.dispatchEvent(new Event("input"));
+		await answer("Save");
+	};
+	add("Choose a folder's color");
+	await pick("Alpha");
+	await pick("Purple");
+	await until(() => row("color:Alpha"));
+	check("a folder's color can be added", [mw.saved.prefs.get().folderColors, !!row("color:Alpha")], [{ Alpha: "purple" }, true]);
+	add("Choose a folder's home note");
+	await pick("Alpha");
+	await pick("Alpha/Alpha note.md");
+	await until(() => row("home:Alpha"));
+	check("so can a home note", [mw.saved.prefs.get().homeNotes, !!row("home:Alpha")], [{ Alpha: "Alpha/Alpha note.md" }, true]);
+	add("Choose a folder's template");
+	await pick("Beta");
+	await pick("Alpha/Alpha note.md");
+	await until(() => row("template:Beta"));
+	check("and a template", [await mw.saved.templates.all(), !!row("template:Beta")], [{ Beta: "Alpha/Alpha note.md" }, true]);
+	add("Save all windows as a session");
+	await name("Evening");
+	await until(() => row("session:Evening"));
+	check("all windows can be saved as a session", [(await mw.saved.sessions.all()).map((s) => s.name), !!row("session:Evening")], [["Evening"], true]);
+	add("Save the layout of an open window");
+	await wait(300);
+	check("saving a layout needs an open window", [activeDocument.querySelector(".modal-container .prompt"), (await mw.saved.layouts.all()).length], [null, 0]);
+	const popout = await mw.manager.openWindow();
+	await wait(1500);
+	mw.scope.set(popout.win, folder("Beta"));
+	add("Save the layout of an open window");
+	await pick("Window " + mw.groups.numberOf(popout.win) + " · Beta");
+	await name("Reading");
+	await until(() => row("layout:Reading"));
+	check("a window's layout can be saved from the page", [(await mw.saved.layouts.all()).map((l) => [l.name, l.scope?.path]), !!row("layout:Reading")], [[["Reading", "Beta"]], true]);
+	await closeWindows();
+	await mw.saved.prefs.update((p) => { p.folderColors = {}; p.homeNotes = {}; });
+	await mw.saved.templates.set("Beta", null);
+	await mw.saved.layouts.delete("Reading");
+	await mw.saved.sessions.delete("Evening");
+	await until(() => rows().length === 2);
 
 	// Obsidian before 1.13 has no declarative settings: it calls display(), which draws the same page.
 	await mw.saved.templates.set("Alpha", "Templates/Lecture.md");
@@ -1892,7 +1942,10 @@ export async function settingsTab() {
 		row("template:Alpha").querySelector(".setting-item-description").textContent,
 		[...page().querySelectorAll(".setting-item-heading")].map((h) => h.textContent),
 		page().querySelectorAll("p.setting-item-description").length,
-	], ["Templates/Lecture.md", ["Folder colors", "Home notes", "Templates for new notes", "Saved window layouts", "Sessions"], 4]);
+		[...page().querySelectorAll(".setting-item-heading .extra-setting-button")].map((b) => b.getAttribute("aria-label")),
+	], ["Templates/Lecture.md", ["Folder colors", "Home notes", "Templates for new notes", "Saved window layouts", "Sessions"], 4, [
+		"Choose a folder's color", "Choose a folder's home note", "Choose a folder's template", "Save the layout of an open window", "Save all windows as a session",
+	]]);
 	row("template:Alpha").querySelector(".extra-setting-button").click();
 	await until(async () => !Object.keys(await mw.saved.templates.all()).length);
 	check("and its buttons work", await mw.saved.templates.all(), {});

@@ -49,6 +49,24 @@ export class HomeNotes extends Component {
 	}
 }
 
+/** Ask for the home note of `folder`, and save it. */
+export function chooseHomeNote(app: App, saved: Saved, folder: TFolder): void {
+	new HomeSuggestModal(app, folder.path, (note) => {
+		void saved.prefs
+			.update((p) => {
+				if (note) p.homeNotes[folder.path] = note.path;
+				else delete p.homeNotes[folder.path];
+			})
+			.then(() =>
+				new Notice(
+					note
+						? `Multi Window: windows opening on "${folder.name}" open "${note.basename}".`
+						: `Multi Window: "${folder.name}" uses a note named like it, or its index or README note, if there is one.`,
+				),
+			);
+	}).open();
+}
+
 export function addHomeNoteCommands(plugin: Plugin, scope: FolderScope, saved: Saved): void {
 	plugin.addCommand({
 		id: "choose-home-note",
@@ -56,22 +74,7 @@ export function addHomeNoteCommands(plugin: Plugin, scope: FolderScope, saved: S
 		checkCallback: (checking) => {
 			const folder = scope.get(activeWindow)?.folder;
 			if (!folder) return false;
-			if (!checking) {
-				new HomeSuggestModal(plugin.app, folder.path, (note) => {
-					void saved
-						.prefs.update((p) => {
-							if (note) p.homeNotes[folder.path] = note.path;
-							else delete p.homeNotes[folder.path];
-						})
-						.then(() =>
-							new Notice(
-								note
-									? `Multi Window: windows opening on "${folder.name}" open "${note.basename}".`
-									: `Multi Window: "${folder.name}" uses a note named like it, or its index or README note, if there is one.`,
-							),
-						);
-				}).open();
-			}
+			if (!checking) chooseHomeNote(plugin.app, saved, folder);
 			return true;
 		},
 	});
