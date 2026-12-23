@@ -199,6 +199,12 @@ function makeVault(root) {
 let child = null;
 
 async function start(userData) {
+	// Open the test vault, not the vault picker. Obsidian 1.7 forgets that the
+	// vault was open when its main window is closed, which is how quit() leaves.
+	const list = join(userData, "obsidian.json");
+	const known = JSON.parse(readFileSync(list, "utf8"));
+	for (const v of Object.values(known.vaults ?? {})) v.open = true;
+	writeFileSync(list, JSON.stringify(known));
 	const extra = (process.env.E2E_ARGS ?? "").split(" ").filter(Boolean);
 	child = spawn(obsidianPath(), [`--user-data-dir=${userData}`, `--remote-debugging-port=${PORT}`, ...extra], { stdio: "ignore" });
 	child.on("error", (err) => {
@@ -310,11 +316,8 @@ async function main() {
 			if (step === "restart") {
 				console.log("\n↻ restarting Obsidian");
 				await quit(session);
-				console.log("  quit"); // DEBUG-TEMP
 				session = await start(userData);
-				console.log("  started"); // DEBUG-TEMP
 				await settle(session);
-				console.log("  settled"); // DEBUG-TEMP
 				continue;
 			}
 			console.log(`\n${step}`);
