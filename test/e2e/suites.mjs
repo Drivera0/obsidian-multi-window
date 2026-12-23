@@ -248,13 +248,6 @@ export async function windowContext() {
 	for (const leaf of [...Object.values(followViews(window)), ...Object.values(followViews(m.win))]) await leaf.loadIfDeferred?.();
 	app.workspace.trigger("layout-change");
 	await wait(500);
-	{ // DEBUG-TEMP
-		const dv = followViews(window).outline?.view;
-		const chain = [];
-		for (let p = dv; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) chain.push(Object.getOwnPropertyNames(p).filter((n) => /bound|pin|file|open|follow|group/i.test(n)));
-		const src = (f) => (typeof f === "function" ? String(f).slice(0, 700) : typeof f);
-		results.push({ name: "DEBUG " + JSON.stringify({ chain, own: !!Object.getOwnPropertyDescriptor(dv, "isLeafBoundToFile"), onFileOpen: src(dv?.onFileOpen), onLoadFile: src(dv?.loadFile) }), ok: true });
-	}
 	const shown = (w) => Object.fromEntries(Object.entries(followViews(w)).map(([t, l]) => [t, l.view.file?.path ?? null]).sort());
 	const all = (path) => ({ backlink: path, "outgoing-link": path, outline: path });
 
@@ -1218,11 +1211,14 @@ export async function windowZoom() {
 	check("in steps", zoomOf(a.win), "1.5");
 	check("saved for its window number", (await savedData()).prefs.windowZoom, { [n]: 1.5 });
 
-	// Clicks still land where they should in a zoomed window.
+	// Clicks still land where they should in a zoomed window. Without its sidebars, so
+	// the editor has room on a small screen too (1024 wide at 150% leaves 680).
+	mw.manager.setCollapsed(a, "left", true, false);
+	mw.manager.setCollapsed(a, "right", true, false);
+	await wait(500);
 	const cm = leaf.view.editor.cm;
 	const pos = 5;
 	const at = cm.coordsAtPos(pos);
-	results.push({ name: "DEBUG " + JSON.stringify({ inner: [a.win.innerWidth, a.win.innerHeight], screen: [a.win.screen.width, a.win.screen.height], at, cm: cm.dom.getBoundingClientRect(), content: cm.contentDOM.getBoundingClientRect(), dpr: a.win.devicePixelRatio, len: cm.state.doc.length }), ok: true }); // DEBUG-TEMP
 	check("the editor still finds the text you click on", cm.posAtCoords({ x: at.left + 1, y: (at.top + at.bottom) / 2 }), pos);
 
 	setActive(window);

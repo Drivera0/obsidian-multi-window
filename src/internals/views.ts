@@ -9,9 +9,17 @@ import { internal, warnOnce } from "./shared";
 interface FollowingView {
 	file: TFile | null;
 	loadFile: (file: TFile | null) => unknown;
+	/** Obsidian 1.12 and earlier: called when a note is opened anywhere in the app. */
+	onFileOpen?: unknown;
 }
 
 type BoundGetter = (this: unknown) => boolean;
+
+/** Whether a view's leaf is pinned or linked, as Obsidian 1.12 and earlier check it. */
+function leafIsBound(view: object): boolean {
+	const leaf = internal<{ group?: unknown; pinned?: unknown }>((view as { leaf?: unknown }).leaf);
+	return !!(leaf?.group || leaf?.pinned);
+}
 
 const followPatches = new WeakMap<object, { originalBound: (view: object) => boolean; undo: () => void }>();
 
@@ -39,14 +47,23 @@ export function followOwnWindow(view: unknown, isForeign: () => boolean): boolea
 	if (!v) return false;
 	if (followPatches.has(v)) return true;
 	try {
+		if (typeof v.loadFile !== "function") return false;
 		const getter = boundGetter(v);
-		if (!getter || typeof v.loadFile !== "function") return false;
-		const undo = replaceProperty(v, "isLeafBoundToFile", (before) => ({
-			get: (self) => !!before.get(self) || isForeign(),
-			set: before.set,
-		}));
+		if (getter) {
+			const undo = replaceProperty(v, "isLeafBoundToFile", (before) => ({
+				get: (self) => !!before.get(self) || isForeign(),
+				set: before.set,
+			}));
+			if (!undo) return false;
+			followPatches.set(v, { originalBound: (x) => !!getter.call(x), undo: () => undo() });
+			return true;
+		}
+		// Obsidian 1.12 and earlier have no such getter: the view's `onFileOpen`
+		// checks its leaf itself (`leaf.group || leaf.pinned`), then loads the note.
+		if (typeof v.onFileOpen !== "function") return false;
+		const undo = wrapMethod(v, "onFileOpen", (call) => (isForeign() ? undefined : call()));
 		if (!undo) return false;
-		followPatches.set(v, { originalBound: (x) => !!getter.call(x), undo: () => undo() });
+		followPatches.set(v, { originalBound: leafIsBound, undo });
 		return true;
 	} catch (err) {
 		warnOnce("View.isLeafBoundToFile", err);
