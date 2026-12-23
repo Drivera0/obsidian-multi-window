@@ -258,11 +258,7 @@ const LAYOUT_SAVED = `(async () => {
 		try { saved = JSON.parse(text); } catch {}
 		if (saved && (saved.floating?.children?.length ?? 0) === live.size && ids.every((id) => text.includes(id))) return true;
 	}
-	const text = await app.vault.adapter.read(app.vault.configDir + "/workspace.json").catch((e) => "read failed: " + e);
-	let err = null;
-	try { await app.workspace.saveLayout(); } catch (e) { err = String(e && e.stack || e).slice(0, 600); }
-	const after = await app.vault.adapter.read(app.vault.configDir + "/workspace.json").catch((e) => "read failed: " + e);
-	return { live: [...live.values()], floating: (() => { try { return JSON.stringify(JSON.parse(text).floating).slice(0, 900); } catch (e) { return text.slice(0, 300); } })(), err, afterHas: ids.map((id) => after.includes(id)), layout: (() => { try { return JSON.stringify(app.workspace.getLayout().floating).slice(0, 900); } catch (e) { return "getLayout: " + e; } })() };
+	return false;
 })()`;
 
 /**
@@ -270,8 +266,8 @@ const LAYOUT_SAVED = `(async () => {
  * on macOS, where that leaves the app running, with its Quit command.
  */
 async function quit(session) {
-	const layoutSaved = await session.evaluate(LAYOUT_SAVED, 20000).catch((e) => String(e));
-	if (layoutSaved !== true) console.log("  DEBUG layout " + JSON.stringify(layoutSaved)); // DEBUG-TEMP
+	const layoutSaved = await session.evaluate(LAYOUT_SAVED, 15000).catch(() => false);
+	if (layoutSaved !== true) console.log("  (Obsidian had not saved its window layout before this restart)");
 	const exited = new Promise((r) => child.once("exit", r));
 	const leave = process.platform === "darwin" ? "window.electron.remote.app.quit()" : "window.close()";
 	await session.evaluate(`setTimeout(() => ${leave}, 100), true`, 5000).catch(() => undefined);
