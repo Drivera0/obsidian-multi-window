@@ -154,7 +154,7 @@ sequenceDiagram
 
 ### 7. The settings page is described once and drawn two ways
 
-Obsidian 1.13 added declarative settings (`getSettingDefinitions()`), which also puts a plugin's settings in the settings search. The plugin supports Obsidian from 1.7.2, where only the older `display()` exists.
+Obsidian 1.13 added declarative settings (`getSettingDefinitions()`), which also puts a plugin's settings in the settings search. The plugin supports Obsidian from 1.12.7, where only the older `display()` exists.
 
 `settingsTab.ts` builds one description of the page from `Saved` (rows with a name, a line of text and their controls). `getSettingDefinitions()` hands it to Obsidian 1.13 and later; `display()` draws the same rows itself on older versions. Each list has an add button, which runs the same function as the matching command (`chooseHomeNote`, `saveSession` and so on), asking first for the folder or window the command would take from the active window. The page redraws through `Saved.onChange`, so a change made by a command shows on the open page.
 
@@ -170,11 +170,12 @@ Trade-off: two short drawing paths instead of one. The end-to-end suite runs bot
 
 The split between pure logic and Obsidian code exists for the first row: anything that can be decided without Obsidian is a plain function, so it can be tested in milliseconds. The rest can only be trusted in the real app, which is what the end-to-end suite is for.
 
-CI runs the whole end-to-end suite five times: on Windows, macOS and Linux with Obsidian 1.15.1; on Windows with Obsidian 1.12.7, the last version from before declarative settings; and on Windows with Obsidian 1.7.7, the last release of the oldest version the manifest allows. Each has caught something the others did not: a small screen on the Windows and macOS runners, macOS reporting a closed window later than a test waited for, a bug on Obsidian 1.12, which loads a panel's note through a different method than later versions, and Obsidian 1.7 no longer saving its window layout once pop-out windows have been closed, which the plugin now does for it. Obsidian 1.8.10, 1.9.14, 1.10.6 and 1.11.7 passed the whole suite when the 1.7.7 run was added; they are not run on every change.
+CI runs the whole end-to-end suite four times: on Windows, macOS and Linux with Obsidian 1.15.1, and on Windows with Obsidian 1.12.7, the oldest version the plugin supports and the last from before declarative settings. Each has caught something the others did not: a small screen on the Windows and macOS runners, macOS reporting a closed window later than a test waited for, and a bug on Obsidian 1.12, which loads a panel's note through a different method than later versions.
+
+The minimum was 1.7.2 until 0.26.0. The suite was made to pass on 1.7.7 first (0.25.2), then the minimum was raised: Obsidian updates itself, so few people stay on a two-year-old version, and each old version supported is one more to keep working. Someone on an older Obsidian keeps the last plugin version that supports it.
 
 A suite that does not finish in two minutes is reported as failed, with the last check it passed, and so is a test Obsidian that does not start or quit: a run cannot hang.
 
 ## Known limits
 
-- Of Obsidian 1.7, only 1.7.7 is tested; the manifest allows 1.7.2 and later.
-- The end-to-end runs on Obsidian older than 1.15.1 are on Windows only.
+- The end-to-end run on the oldest supported Obsidian, 1.12.7, is on Windows only; macOS and Linux are tested on 1.15.1.

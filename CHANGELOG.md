@@ -14,6 +14,13 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-22
+
+### Changed
+
+- The plugin now needs Obsidian 1.12.7 or later (it was 1.7.2). On an older Obsidian you keep 0.25.2, the last version that supports it.
+- The fix for Obsidian 1.7 from 0.25.2 is removed, since that version is no longer supported, and the end-to-end tests no longer run on 1.7.7.
+
 ## [0.25.2] - 2026-12-22
 
 ### Changed
@@ -430,7 +437,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.2...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.26.0...HEAD
+[0.26.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.2...0.26.0
 [0.25.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.1...0.25.2
 [0.25.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.0...0.25.1
 [0.25.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.1...0.25.0
