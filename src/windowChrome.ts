@@ -94,7 +94,7 @@ export class WindowChrome extends Component {
 	// ---- per window ------------------------------------------------------------
 
 	private refreshAll(): void {
-		const managed = this.manager.getManagedWindows();
+		const managed = this.manager.windows.all();
 		const live = new Set(managed.map((m) => m.win));
 		for (const win of [...this.chrome.keys()]) if (!live.has(win)) this.remove(win);
 		managed.forEach((m) => {
@@ -198,7 +198,7 @@ export class WindowChrome extends Component {
 	}
 
 	private renderAllRibbons(): void {
-		for (const m of this.manager.getManagedWindows()) {
+		for (const m of this.manager.windows.all()) {
 			const chrome = this.chrome.get(m.win);
 			if (chrome) this.renderRibbon(m, chrome);
 		}
@@ -214,7 +214,7 @@ export class WindowChrome extends Component {
 			setTooltip(btn, item.title, { placement: "right" });
 			btn.addEventListener("click", (evt) => {
 				// Focus this window's editor first so the action targets THIS window.
-				const current = this.manager.managedFor(m.win);
+				const current = this.manager.windows.of(m.win);
 				if (current) this.app.workspace.setActiveLeaf(this.manager.getEditorLeaf(current), { focus: true });
 				item.callback(evt);
 			});
@@ -230,7 +230,7 @@ export class WindowChrome extends Component {
 		});
 		setIcon(el.createDiv({ cls: "clickable-icon" }), "sidebar-toggle-button-icon");
 		el.addEventListener("click", () => {
-			const m = this.manager.managedFor(win);
+			const m = this.manager.windows.of(win);
 			if (m) void this.manager.toggle(m, side);
 		});
 		return el;

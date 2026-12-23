@@ -51,9 +51,9 @@ export class WindowContext extends Component {
 		});
 		return [
 			{ leaves: mainLeaves, currentFile: () => fileOf(workspace.getMostRecentLeaf(workspace.rootSplit)) },
-			...this.manager.getManagedWindows().map((m) => ({
-				leaves: this.manager.sidebarLeaves(m),
-				currentFile: () => fileOf(this.manager.currentEditorLeaf(m)),
+			...this.manager.windows.all().map((m) => ({
+				leaves: this.manager.windows.sidebarLeaves(m),
+				currentFile: () => fileOf(this.manager.windows.currentEditorLeaf(m)),
 			})),
 		];
 	}

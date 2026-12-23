@@ -31,7 +31,9 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | New notes in the window's folder, templates, home notes | `newNotes.ts`, `homeNotes.ts` |
 | Outline, backlinks and similar follow their window | `windowContext.ts` |
 | Combined windows | `windowGroups.ts`, `groupModel.ts` |
-| Restoring windows after a restart; saved layouts | `persistence.ts`, `layouts.ts` |
+| Restoring windows after a restart | `persistence.ts` |
+| What the user saved or chose (layouts, sessions, templates, choices) | `saved.ts`; commands in `layouts.ts`, `sessions.ts` |
+| The page in Obsidian's settings | `settingsTab.ts` |
 | Colors, zoom, arrange, reading window, linked scrolling | `windowColors.ts`, `colors.ts`, `windowZoom.ts`, `windowArrange.ts`, `arrange.ts`, `readingWindow.ts`, `linkedScroll.ts` |
 | Go to / move to window N | `windowHotkeys.ts` |
 | Other plugins | `folderFocus.ts` (Folder Focus Mode), `smartPlugins.ts` (Smart Connections, Smart Lookup) |
@@ -41,7 +43,7 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 All files are in `src/`. Two rules keep it maintainable:
 
 - **Internals stay in `internals/`.** Anything that isn't public Obsidian API goes there, in the file for the part of Obsidian it touches. Each use checks its shape at runtime, warns once and returns a no-op instead of throwing, so an Obsidian update turns a feature off rather than breaking the plugin.
-- **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `store.ts`, `feature.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
+- **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `store.ts`, `saved.ts`, `feature.ts`, `internals/patch.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
 
 ## Tests
 

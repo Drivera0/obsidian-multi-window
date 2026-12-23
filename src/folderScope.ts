@@ -1,5 +1,5 @@
 import { App, Component, FuzzySuggestModal, Notice, Plugin, setIcon, setTooltip, TAbstractFile, TFolder, View, WorkspaceLeaf } from "obsidian";
-import { SCOPE_CHANGE_EVENT } from "./events";
+import { emit, MultiWindowEvents, SCOPE_CHANGE_EVENT } from "./events";
 import { FileTreeView } from "./fileTreeView";
 import { scopeFileExplorer } from "./internals/explorer";
 import { isSameOrInside } from "./paths";
@@ -65,14 +65,15 @@ export class FolderScope extends Component {
 		} else {
 			this.scopes.delete(win);
 		}
-		this.changed(win);
+		const same = (current?.folder ?? null) === (this.scopes.get(win)?.folder ?? null);
+		this.changed(win, same ? "lock" : "folder");
 	}
 
 	setLocked(win: Window, locked: boolean): void {
 		const scope = this.scopes.get(win);
 		if (!scope || scope.locked === locked) return;
 		scope.locked = locked;
-		this.changed(win);
+		this.changed(win, "lock");
 	}
 
 	/** Short label for the window title, or null when the window shows the whole vault. */
@@ -80,9 +81,13 @@ export class FolderScope extends Component {
 		return this.scopes.get(win)?.folder.name ?? null;
 	}
 
-	private changed(win: Window): void {
+	private changed(win: Window, reason: MultiWindowEvents[typeof SCOPE_CHANGE_EVENT]["reason"]): void {
 		this.refresh();
-		this.app.workspace.trigger(SCOPE_CHANGE_EVENT, win);
+		this.tell(win, reason);
+	}
+
+	private tell(win: Window, reason: MultiWindowEvents[typeof SCOPE_CHANGE_EVENT]["reason"]): void {
+		emit(this.app.workspace, SCOPE_CHANGE_EVENT, { win, scope: this.get(win), reason });
 	}
 
 	private forget(win: Window): void {
@@ -119,7 +124,7 @@ export class FolderScope extends Component {
 	/** Apply each window's scope to its explorers. `force` redraws the bars (after a rename). */
 	refresh(force = false): void {
 		for (const w of this.windows()) this.apply(w, this.scopes.get(w.win) ?? null, force);
-		if (force) for (const win of this.scopes.keys()) this.app.workspace.trigger(SCOPE_CHANGE_EVENT, win);
+		if (force) for (const win of this.scopes.keys()) this.tell(win, "redraw");
 	}
 
 	/** Does `win` have a file explorer we can scope (the main window, or one of ours)? */
@@ -139,7 +144,7 @@ export class FolderScope extends Component {
 		});
 		return [
 			{ win: window, explorers: main },
-			...this.manager.getManagedWindows().map((m) => ({ win: m.win, explorers: this.manager.explorerLeaves(m) })),
+			...this.manager.windows.all().map((m) => ({ win: m.win, explorers: this.manager.windows.explorerLeaves(m) })),
 		];
 	}
 

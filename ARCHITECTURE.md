@@ -14,7 +14,7 @@ The plugin makes each pop-out a full window (sidebars, explorer, ribbon, status 
 flowchart TD
     main["main.ts<br/>builds the core, loads the features"]
 
-    subgraph features["Features (features.ts: 26 entries, each loads on its own)"]
+    subgraph features["Features (features.ts: 27 entries, each loads on its own)"]
         direction LR
         f1["Scoped panels<br/>Search, graph, tags,<br/>backlinks, Bases, switcher"]
         f2["Per-window choices<br/>color, zoom, theme,<br/>focus mode"]
@@ -28,7 +28,8 @@ flowchart TD
         manager["WindowManager<br/>builds and sizes sidebars"]
         scope["FolderScope<br/>one folder per window"]
         groups["WindowGroups<br/>combined windows"]
-        persistence["Persistence<br/>what is remembered"]
+        persistence["Persistence<br/>windows after a restart"]
+        saved["Saved<br/>layouts, sessions,<br/>templates, choices"]
     end
 
     subgraph base["Foundations"]
@@ -58,6 +59,7 @@ Dependencies point down. A feature may use the core and the foundations; the cor
 | Core | Windows, their folders, combined windows, saved state | Knows nothing about features |
 | Pure logic | Math and parsing | No `obsidian` import at runtime, so Node can test it |
 | Store | `data.json` | The only code that reads or writes it |
+| `Saved` | What the user saved or chose, one class per kind: layouts, sessions, templates, choices | Features change saved data only through it |
 | `internals/` | Undocumented Obsidian and Electron APIs | The only place they are touched; never throws |
 
 ## Design decisions
@@ -114,12 +116,16 @@ A window the user closes is forgotten a few seconds later. Windows that close be
 
 The core triggers events on Obsidian's workspace, and features listen:
 
-| Event | Fired when |
-| --- | --- |
-| `multi-window:scope-change` | A window's folder or lock changes |
-| `multi-window:sidebar-toggle` | A sidebar of one of our windows is shown or hidden |
-| `multi-window:group-change` | Windows are combined, switched, separated or renumbered |
-| `multi-window:prefs-change` | Saved choices are loaded or changed |
+| Event | Fired when | Tells listeners |
+| --- | --- | --- |
+| `multi-window:scope-change` | A window's folder or lock changes | The window, its folder and lock now, and why: `folder`, `lock` or `redraw` (a folder was renamed) |
+| `multi-window:sidebar-toggle` | A sidebar of one of our windows is shown or hidden | The window, the side, and whether it is now collapsed |
+| `multi-window:group-change` | Windows are combined, switched, separated or renumbered | A window that changed |
+| `multi-window:prefs-change` | Saved choices are loaded or changed | Nothing: listeners redo what they show from all the choices |
+
+`events.ts` has one type, `MultiWindowEvents`, that maps each event name to what it tells. `emit()` and `workspace.on()` are typed from it, so a trigger that leaves a field out, or a listener that reads one that is not there, does not compile.
+
+Trade-off: `prefs-change` says nothing about which choice changed. Each listener rebuilds a few CSS classes or one status bar item, so telling them apart would save little, and a listener cannot miss a choice it depends on.
 
 Example: choosing a folder for a window.
 
@@ -144,6 +150,14 @@ sequenceDiagram
 
 `FolderScope` does not know which panels exist. A new scoped panel listens for the event and needs no change anywhere else.
 
+### 7. The settings page is described once and drawn two ways
+
+Obsidian 1.13 added declarative settings (`getSettingDefinitions()`), which also puts a plugin's settings in the settings search. The plugin supports Obsidian from 1.7.2, where only the older `display()` exists.
+
+`settingsTab.ts` builds one description of the page from `Saved` (rows with a name, a line of text and their controls). `getSettingDefinitions()` hands it to Obsidian 1.13 and later; `display()` draws the same rows itself on older versions. The page listens for `prefs-change`, so a choice changed by a command shows on the open page.
+
+Trade-off: two short drawing paths instead of one. The end-to-end suite runs both: the page as the app draws it, then `display()` called directly.
+
 ## Testing
 
 | Level | What | How |
@@ -156,8 +170,5 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 ## Known limits
 
-- `WindowManager` still exposes the registry's lookups as one-line delegates, because the other modules and the end-to-end suite call them there.
-- `Persistence` owns several unrelated kinds of saved data (windows, layouts, sessions, templates, choices). Each could be its own slice over the store.
-- Events carry only the window that changed, so listeners re-read the state they care about.
-- Method patches are hand-written wrappers. They undo only their own layer, but have not been tested against another plugin patching the same method.
-- There is no settings tab: every choice is a command.
+- Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
+- The settings page lists and removes what was saved, but adding (a color, a home note, a template, a layout) is still done with a command, in the window it is for.

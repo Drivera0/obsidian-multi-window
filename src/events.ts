@@ -1,20 +1,50 @@
-import type { EventRef } from "obsidian";
+import type { EventRef, TFolder, Workspace } from "obsidian";
 
-/** Triggered on the workspace when a window's folder or lock changes. Argument: that window. */
+/** A window's folder or lock changed. */
 export const SCOPE_CHANGE_EVENT = "multi-window:scope-change";
-/** Triggered on the workspace when a sidebar of a pop-out is shown or hidden. Argument: that window. */
+/** A sidebar of one of our windows was shown or hidden. */
 export const SIDEBAR_TOGGLE_EVENT = "multi-window:sidebar-toggle";
-
-/** Triggered on the workspace when windows are combined, switched or separated, or renumbered. Argument: a window that changed. */
+/** Windows were combined, switched, separated or renumbered. */
 export const GROUP_CHANGE_EVENT = "multi-window:group-change";
-
-/** Triggered on the workspace when the plugin's saved choices (window colors...) are loaded or change. Argument: the main window. */
+/** The saved choices (window colors, zoom...) were read from data.json, or changed. */
 export const PREFS_CHANGE_EVENT = "multi-window:prefs-change";
 
-export type MultiWindowEvent = typeof SCOPE_CHANGE_EVENT | typeof SIDEBAR_TOGGLE_EVENT | typeof GROUP_CHANGE_EVENT | typeof PREFS_CHANGE_EVENT;
+/**
+ * What each event tells its listeners. The events are triggered on Obsidian's
+ * workspace: the core says what happened, and features that care listen,
+ * without the core knowing which features there are.
+ */
+export interface MultiWindowEvents {
+	[SCOPE_CHANGE_EVENT]: {
+		win: Window;
+		/** The window's folder and lock now, or null when it shows the whole vault. */
+		scope: { folder: TFolder; locked: boolean } | null;
+		/**
+		 * "folder": the window shows another folder, or the whole vault.
+		 * "lock": only the lock changed.
+		 * "redraw": nothing changed for this window; a folder was renamed, so names shown need redoing.
+		 */
+		reason: "folder" | "lock" | "redraw";
+	};
+	[SIDEBAR_TOGGLE_EVENT]: { win: Window; side: "left" | "right"; collapsed: boolean };
+	/** `win`: a window that changed. */
+	[GROUP_CHANGE_EVENT]: { win: Window };
+	/**
+	 * No detail on purpose: every listener redoes what it shows from all the
+	 * choices, which is cheap, and cannot miss a choice it depends on.
+	 */
+	[PREFS_CHANGE_EVENT]: Record<string, never>;
+}
+
+export type MultiWindowEvent = keyof MultiWindowEvents;
+
+/** Trigger `name` on the workspace with what it tells listeners. */
+export function emit<K extends MultiWindowEvent>(workspace: Workspace, name: K, detail: MultiWindowEvents[K]): void {
+	workspace.trigger(name, detail);
+}
 
 declare module "obsidian" {
 	interface Workspace {
-		on(name: MultiWindowEvent, callback: (win: Window) => unknown, ctx?: unknown): EventRef;
+		on<K extends MultiWindowEvent>(name: K, callback: (detail: MultiWindowEvents[K]) => unknown, ctx?: unknown): EventRef;
 	}
 }

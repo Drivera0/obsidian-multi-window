@@ -1,6 +1,6 @@
 import { App, Component, Notice, Plugin } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT } from "./events";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { Side } from "./savedData";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
@@ -22,7 +22,7 @@ export class WindowFocus extends Component {
 		private app: App,
 		private manager: WindowManager,
 		private groups: WindowGroups,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -45,7 +45,7 @@ export class WindowFocus extends Component {
 	}
 
 	isFocused(number: number): boolean {
-		return !!this.persistence.prefs().focusMode[String(number)];
+		return !!this.saved.prefs.get().focusMode[String(number)];
 	}
 
 	/** Turn focus mode on or off in `win`. */
@@ -55,13 +55,13 @@ export class WindowFocus extends Component {
 		const on = !this.isFocused(n);
 		if (on) {
 			const open = { left: !this.isCollapsed(win, "left"), right: !this.isCollapsed(win, "right") };
-			await this.persistence.updatePrefs((p) => {
+			await this.saved.prefs.update((p) => {
 				p.focusMode[String(n)] = open;
 			});
 			for (const side of SIDES) if (open[side]) this.setCollapsed(win, side, true);
 		} else {
-			const open = this.persistence.prefs().focusMode[String(n)];
-			await this.persistence.updatePrefs((p) => {
+			const open = this.saved.prefs.get().focusMode[String(n)];
+			await this.saved.prefs.update((p) => {
 				delete p.focusMode[String(n)];
 			});
 			for (const side of SIDES) if (open?.[side]) this.setCollapsed(win, side, false);
@@ -71,7 +71,7 @@ export class WindowFocus extends Component {
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const win of wins) {
 			const n = this.numberOf(win);
 			const on = n !== null && this.isFocused(n);
@@ -84,7 +84,7 @@ export class WindowFocus extends Component {
 
 	private isCollapsed(win: Window, side: Side): boolean {
 		if (win === window) return this.split(side).collapsed;
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		return !m || this.manager.isCollapsed(m, side);
 	}
 
@@ -95,7 +95,7 @@ export class WindowFocus extends Component {
 			else split.expand();
 			return;
 		}
-		const m = this.manager.managedFor(win);
+		const m = this.manager.windows.of(win);
 		if (m) this.manager.setCollapsed(m, side, collapsed);
 	}
 

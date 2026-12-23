@@ -3,7 +3,7 @@ import type { FolderScope } from "./folderScope";
 import { getTemplateFormats } from "./internals/app";
 import { wrapMethod } from "./internals/patch";
 import { isSameOrInside, templateFor } from "./paths";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 
 /** A note made within this long after its folder was chosen counts as the new note. */
 const NEW_NOTE_MS = 5000;
@@ -24,7 +24,7 @@ export class NewNotesInFolder extends Component {
 	constructor(
 		private app: App,
 		private scope: FolderScope,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -45,7 +45,7 @@ export class NewNotesInFolder extends Component {
 		this.registerEvent(vault.on("create", (file) => void this.onCreate(file)));
 		this.registerEvent(
 			vault.on("rename", (file, oldPath) => {
-				void this.persistence.renamePaths((p) => (isSameOrInside(p, oldPath) ? file.path + p.slice(oldPath.length) : p));
+				void this.saved.renamePaths((p) => (isSameOrInside(p, oldPath) ? file.path + p.slice(oldPath.length) : p));
 			}),
 		);
 	}
@@ -56,7 +56,7 @@ export class NewNotesInFolder extends Component {
 		if (!(file instanceof TFile) || file.extension !== "md" || !pending || Date.now() > pending.until) return;
 		if (!isSameOrInside(file.path, pending.folder)) return;
 		this.pending = null;
-		const templatePath = templateFor(await this.persistence.templates(), file.path);
+		const templatePath = templateFor(await this.saved.templates.all(), file.path);
 		const template = templatePath ? this.app.vault.getAbstractFileByPath(templatePath) : null;
 		if (!(template instanceof TFile) || template === file) return;
 		await new Promise((r) => window.setTimeout(r, FILL_DELAY_MS));
@@ -77,7 +77,7 @@ function fillTemplate(text: string, title: string, formats: { date: string | nul
 }
 
 /** "Choose the new-note template for this window's folder." */
-export function addTemplateCommand(plugin: Plugin, scope: FolderScope, persistence: Persistence): void {
+export function addTemplateCommand(plugin: Plugin, scope: FolderScope, saved: Saved): void {
 	plugin.addCommand({
 		id: "set-folder-template",
 		name: "Choose the template for new notes in this window's folder",
@@ -86,7 +86,7 @@ export function addTemplateCommand(plugin: Plugin, scope: FolderScope, persisten
 			if (!folder) return false;
 			if (!checking) {
 				new TemplateSuggestModal(plugin.app, folder.path, (template) => {
-					void persistence.setTemplate(folder.path, template?.path ?? null).then(() => {
+					void saved.templates.set(folder.path, template?.path ?? null).then(() => {
 						new Notice(
 							template
 								? `Multi Window: new notes in "${folder.name}" start from "${template.basename}".`

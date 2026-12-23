@@ -2,7 +2,7 @@ import { App, Component, FuzzySuggestModal, Notice, Plugin } from "obsidian";
 import { ColorName, COLORS, FolderColor, windowColor } from "./colors";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
 
@@ -28,7 +28,7 @@ export class WindowColors extends Component {
 		private manager: WindowManager,
 		private groups: WindowGroups,
 		private scope: FolderScope,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -48,12 +48,12 @@ export class WindowColors extends Component {
 
 	/** The color of window `number` showing `folder`, or null. */
 	colorOf(number: number | null, folder: string | null): ColorName | null {
-		const prefs = this.persistence.prefs();
+		const prefs = this.saved.prefs.get();
 		return windowColor(number, folder, prefs.folderColors, prefs.autoColors);
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const win of wins) {
 			const number = win === window ? 1 : this.groups.numberOf(win);
 			this.paint(win, this.colorOf(number, this.scope.get(win)?.folder.path ?? null));
@@ -76,9 +76,9 @@ export class WindowColors extends Component {
 	}
 }
 
-const AUTO = "auto";
+export const AUTO = "auto";
 type Choice = FolderColor | typeof AUTO;
-const LABEL: Record<Choice, string> = {
+export const COLOR_LABEL: Record<Choice, string> = {
 	auto: "Automatic (by window number)",
 	none: "No color",
 	red: "Red",
@@ -91,7 +91,7 @@ const LABEL: Record<Choice, string> = {
 	pink: "Pink",
 };
 
-export function addColorCommands(plugin: Plugin, scope: FolderScope, persistence: Persistence): void {
+export function addColorCommands(plugin: Plugin, scope: FolderScope, saved: Saved): void {
 	plugin.addCommand({
 		id: "choose-window-color",
 		name: "Choose the color of this window's folder",
@@ -100,7 +100,7 @@ export function addColorCommands(plugin: Plugin, scope: FolderScope, persistence
 			if (!folder) return false;
 			if (!checking) {
 				new ColorSuggestModal(plugin.app, folder.name, (choice) => {
-					void persistence.updatePrefs((p) => {
+					void saved.prefs.update((p) => {
 						if (choice === AUTO) delete p.folderColors[folder.path];
 						else p.folderColors[folder.path] = choice;
 					});
@@ -113,8 +113,8 @@ export function addColorCommands(plugin: Plugin, scope: FolderScope, persistence
 		id: "toggle-window-colors",
 		name: "Turn automatic window colors on or off",
 		callback: () => {
-			const on = !persistence.prefs().autoColors;
-			void persistence.updatePrefs((p) => {
+			const on = !saved.prefs.get().autoColors;
+			void saved.prefs.update((p) => {
 				p.autoColors = on;
 			});
 			new Notice(
@@ -141,7 +141,7 @@ class ColorSuggestModal extends FuzzySuggestModal<Choice> {
 	}
 
 	getItemText(choice: Choice): string {
-		return LABEL[choice];
+		return COLOR_LABEL[choice];
 	}
 
 	onChooseItem(choice: Choice): void {

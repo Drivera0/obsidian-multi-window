@@ -1,6 +1,6 @@
 import { App, FuzzySuggestModal, Notice, Plugin } from "obsidian";
 import { confirm, promptText } from "./modals";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { SavedLayout } from "./savedData";
 import type { FolderScope } from "./folderScope";
 import type { WindowGroups } from "./windowGroups";
@@ -11,7 +11,7 @@ import type { WindowGroups } from "./windowGroups";
  * as you like. Works on our windows; Obsidian's Workspaces core plugin covers
  * the main window.
  */
-export function addLayoutCommands(plugin: Plugin, groups: WindowGroups, scope: FolderScope, persistence: Persistence): void {
+export function addLayoutCommands(plugin: Plugin, groups: WindowGroups, scope: FolderScope, saved: Saved): void {
 	const { app } = plugin;
 	plugin.addCommand({
 		id: "save-window-layout",
@@ -19,30 +19,30 @@ export function addLayoutCommands(plugin: Plugin, groups: WindowGroups, scope: F
 		checkCallback: (checking) => {
 			const win = activeWindow;
 			if (win === window || groups.numberOf(win) === null) return false;
-			if (!checking) void saveLayout(app, groups, scope, persistence, win);
+			if (!checking) void saveLayout(app, groups, scope, saved, win);
 			return true;
 		},
 	});
 	plugin.addCommand({
 		id: "open-window-layout",
 		name: "Open a saved window layout",
-		callback: () => void chooseLayout(app, persistence, "Open a saved window layout…", (l) => void openLayout(groups, l)),
+		callback: () => void chooseLayout(app, saved, "Open a saved window layout…", (l) => void openLayout(groups, l)),
 	});
 	plugin.addCommand({
 		id: "delete-window-layout",
 		name: "Delete a saved window layout",
 		callback: () =>
-			void chooseLayout(app, persistence, "Delete a saved window layout…", (l) => {
+			void chooseLayout(app, saved, "Delete a saved window layout…", (l) => {
 				void (async () => {
 					if (!(await confirm(app, "Delete window layout", `Delete the saved layout "${l.name}"? Open windows are not affected.`))) return;
-					await persistence.deleteLayout(l.name);
+					await saved.layouts.delete(l.name);
 					new Notice(`Multi Window: deleted the layout "${l.name}".`);
 				})();
 			}),
 	});
 }
 
-async function saveLayout(app: App, groups: WindowGroups, scope: FolderScope, persistence: Persistence, win: Window): Promise<void> {
+async function saveLayout(app: App, groups: WindowGroups, scope: FolderScope, saved: Saved, win: Window): Promise<void> {
 	const layout = groups.layoutOf(win);
 	if (!layout) {
 		new Notice("Multi Window: this window has nothing to save.");
@@ -51,9 +51,9 @@ async function saveLayout(app: App, groups: WindowGroups, scope: FolderScope, pe
 	const suggested = scope.label(win) ?? `Window ${groups.numberOf(win) ?? ""}`.trim();
 	const name = (await promptText(app, "Save window layout", suggested))?.trim();
 	if (!name) return;
-	const existing = (await persistence.layouts()).some((l) => l.name === name);
+	const existing = (await saved.layouts.all()).some((l) => l.name === name);
 	if (existing && !(await confirm(app, "Replace window layout", `A layout named "${name}" exists. Replace it?`, "Replace"))) return;
-	await persistence.saveLayout({ name, ...layout });
+	await saved.layouts.save({ name, ...layout });
 	new Notice(`Multi Window: saved the layout "${name}". Open it with "Open a saved window layout".`);
 }
 
@@ -66,8 +66,8 @@ async function openLayout(groups: WindowGroups, layout: SavedLayout): Promise<vo
 	}
 }
 
-async function chooseLayout(app: App, persistence: Persistence, placeholder: string, onChoose: (l: SavedLayout) => void): Promise<void> {
-	const layouts = await persistence.layouts();
+async function chooseLayout(app: App, saved: Saved, placeholder: string, onChoose: (l: SavedLayout) => void): Promise<void> {
+	const layouts = await saved.layouts.all();
 	if (!layouts.length) {
 		new Notice('Multi Window: no saved window layouts yet. Use "Save this window\'s layout" in a window first.');
 		return;

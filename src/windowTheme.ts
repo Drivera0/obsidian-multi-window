@@ -1,6 +1,6 @@
 import { App, Component, Notice, Plugin } from "obsidian";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT } from "./events";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { WindowTheme as Theme } from "./savedData";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
@@ -29,7 +29,7 @@ export class WindowThemes extends Component {
 		private app: App,
 		private manager: WindowManager,
 		private groups: WindowGroups,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -55,11 +55,11 @@ export class WindowThemes extends Component {
 	}
 
 	themeOf(number: number): Theme | null {
-		return this.persistence.prefs().windowTheme[String(number)] ?? null;
+		return this.saved.prefs.get().windowTheme[String(number)] ?? null;
 	}
 
 	async setTheme(number: number, theme: Theme | null): Promise<void> {
-		await this.persistence.updatePrefs((p) => {
+		await this.saved.prefs.update((p) => {
 			if (theme) p.windowTheme[String(number)] = theme;
 			else delete p.windowTheme[String(number)];
 		});
@@ -84,7 +84,7 @@ export class WindowThemes extends Component {
 	}
 
 	apply(): void {
-		const wins = new Set<Window>([window, ...this.manager.getManagedWindows().map((m) => m.win)]);
+		const wins = new Set<Window>([window, ...this.manager.windows.all().map((m) => m.win)]);
 		for (const [win, observer] of [...this.watched]) {
 			if (wins.has(win) && !win.closed) continue;
 			observer.disconnect();

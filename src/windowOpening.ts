@@ -22,7 +22,7 @@ export function addOpenCommands({ app, plugin, manager, scope, openNewWindow, op
 			id: `toggle-${side}-sidebar`,
 			name: `Toggle ${side} sidebar in this window`,
 			checkCallback: (checking) => {
-				const m = manager.managedFor(activeWindow);
+				const m = manager.windows.of(activeWindow);
 				if (!m) return false;
 				if (!checking) void manager.toggle(m, side);
 				return true;
@@ -59,7 +59,7 @@ export function addOpenCommands({ app, plugin, manager, scope, openNewWindow, op
 /** What a sidebar of one of our windows opens, opens in that window's editor. */
 export function openFromSidebarsInOwnWindow(app: App, plugin: Plugin, manager: WindowManager): void {
 	const { workspace } = app;
-	plugin.registerEvent(workspace.on("active-leaf-change", (leaf) => manager.rememberEditorLeaf(leaf)));
+	plugin.registerEvent(workspace.on("active-leaf-change", (leaf) => manager.windows.rememberEditorLeaf(leaf)));
 
 	// When a sidebar view in one of our windows opens something (the core
 	// file explorer, search results, bookmarks...), point Obsidian at that
@@ -67,8 +67,8 @@ export function openFromSidebarsInOwnWindow(app: App, plugin: Plugin, manager: W
 	const useWindowEditor = () => {
 		const active = activeLeaf(app);
 		if (!active) return;
-		const m = manager.managedFor(active);
-		if (!m || !manager.isInSidebar(active, m)) return;
+		const m = manager.windows.of(active);
+		if (!m || !manager.windows.isInSidebar(active, m)) return;
 		workspace.setActiveLeaf(manager.getEditorLeaf(m), { focus: false });
 	};
 	plugin.register(beforeGetLeaf(workspace, useWindowEditor));
@@ -77,8 +77,8 @@ export function openFromSidebarsInOwnWindow(app: App, plugin: Plugin, manager: W
 	// note...), use that window's editor instead.
 	const windowEditor = (): WorkspaceLeaf | null => {
 		const active = activeLeaf(app);
-		const m = active ? manager.managedFor(active) : null;
-		return active && m && manager.isInSidebar(active, m) ? manager.getEditorLeaf(m) : null;
+		const m = active ? manager.windows.of(active) : null;
+		return active && m && manager.windows.isInSidebar(active, m) ? manager.getEditorLeaf(m) : null;
 	};
 	plugin.register(insteadOfWorkspaceCall(workspace, "getMostRecentLeaf", (args) => (args[0] === undefined ? windowEditor() : null)));
 	plugin.register(

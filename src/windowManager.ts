@@ -8,7 +8,7 @@ import {
 } from "obsidian";
 import { reapplyIconize } from "./internals/plugins";
 import { createTabNextTo, getChildren, getCurrentTabIndex, getItemEl, getSidedockWidth, selectTab, setItemSize } from "./internals/workspace";
-import { SIDEBAR_TOGGLE_EVENT } from "./events";
+import { emit, SIDEBAR_TOGGLE_EVENT } from "./events";
 import { columnWidths, toPercents } from "./layout";
 import type { Side } from "./savedData";
 import { isWithin, ManagedWindow, WindowRegistry } from "./windowRegistry";
@@ -53,44 +53,6 @@ export class WindowManager {
 		this.windows = new WindowRegistry(app);
 	}
 
-	// ---- which windows are ours (see WindowRegistry) ------------------------------
-
-	rememberEditorLeaf(leaf: WorkspaceLeaf | null): void {
-		this.windows.rememberEditorLeaf(leaf);
-	}
-
-	leavesIn(item: WorkspaceItem): WorkspaceLeaf[] {
-		return this.windows.leavesIn(item);
-	}
-
-	getManagedWindows(): ManagedWindow[] {
-		return this.windows.all();
-	}
-
-	managedFor(leafOrWin: WorkspaceLeaf | Window): ManagedWindow | null {
-		return this.windows.of(leafOrWin);
-	}
-
-	isInSidebar(leaf: WorkspaceLeaf, m = this.managedFor(leaf)): boolean {
-		return this.windows.isInSidebar(leaf, m);
-	}
-
-	currentEditorLeaf(m: ManagedWindow): WorkspaceLeaf | null {
-		return this.windows.currentEditorLeaf(m);
-	}
-
-	mainEditorLeaf(): WorkspaceLeaf {
-		return this.windows.mainEditorLeaf();
-	}
-
-	sidebarLeaves(m: ManagedWindow): WorkspaceLeaf[] {
-		return this.windows.sidebarLeaves(m);
-	}
-
-	explorerLeaves(m: ManagedWindow): WorkspaceLeaf[] {
-		return this.windows.explorerLeaves(m);
-	}
-
 	// ---- editor leaves ----------------------------------------------------------
 
 	/**
@@ -98,7 +60,7 @@ export class WindowManager {
 	 * leaf (see currentEditorLeaf), else a new one placed right after the left column.
 	 */
 	getEditorLeaf(m: ManagedWindow): WorkspaceLeaf {
-		const current = this.currentEditorLeaf(m);
+		const current = this.windows.currentEditorLeaf(m);
 		if (current) return current;
 		const children = getChildren(m.container);
 		const index = m.left ? children.indexOf(m.left) + 1 : 0;
@@ -114,7 +76,7 @@ export class WindowManager {
 	 */
 	newSidebarLeaf(m: ManagedWindow, side: Side): WorkspaceLeaf {
 		const col = side === "left" ? m.left : m.right;
-		const last = col ? this.leavesIn(col).pop() : undefined;
+		const last = col ? this.windows.leavesIn(col).pop() : undefined;
 		if (col && last) {
 			const leaf = createTabNextTo(this.app.workspace, last);
 			if (this.isCollapsed(m, side)) this.setCollapsed(m, side, false);
@@ -127,7 +89,7 @@ export class WindowManager {
 
 	/** Expand the collapsed sidebar a leaf is in, so revealing it shows it. */
 	showSidebarOf(leaf: WorkspaceLeaf): void {
-		const m = this.managedFor(leaf);
+		const m = this.windows.of(leaf);
 		if (!m) return;
 		for (const side of ["left", "right"] as const) {
 			const col = side === "left" ? m.left : m.right;
@@ -222,7 +184,7 @@ export class WindowManager {
 		const left = await this.buildColumn("left", editor);
 		const right = await this.buildColumn("right", editor);
 
-		const m = this.managedFor(editor);
+		const m = this.windows.of(editor);
 		const rightCollapsed = workspace.rightSplit instanceof WorkspaceSidedock && workspace.rightSplit.collapsed;
 		this.matchSidebarWidths(m, left, right, editor);
 		if (m && right && rightCollapsed) this.setCollapsed(m, "right", true, false);
@@ -266,7 +228,7 @@ export class WindowManager {
 	 * Call on every layout change and window resize.
 	 */
 	syncWidths(): void {
-		for (const m of this.getManagedWindows()) {
+		for (const m of this.windows.all()) {
 			this.markBeforeCollapsed(m);
 			// A sliding column has an in-between width; the slide applies widths when it ends.
 			if (this.slides.has(m.win)) continue;
@@ -312,9 +274,9 @@ export class WindowManager {
 
 	/** Phase 1 windows used the plugin's own tree; switch them to the core explorer. */
 	async upgradeLegacyTrees(): Promise<void> {
-		for (const m of this.getManagedWindows()) {
+		for (const m of this.windows.all()) {
 			if (!m.left) continue;
-			for (const leaf of this.leavesIn(m.left)) {
+			for (const leaf of this.windows.leavesIn(m.left)) {
 				if (leaf.view.getViewType() !== VIEW_TYPE_FILE_TREE) continue;
 				await this.applyState(leaf, { type: "file-explorer" });
 			}
@@ -339,8 +301,8 @@ export class WindowManager {
 	}
 
 	private refreshDecorations(): void {
-		const explorers = this.getManagedWindows()
-			.flatMap((m) => this.explorerLeaves(m))
+		const explorers = this.windows.all()
+			.flatMap((m) => this.windows.explorerLeaves(m))
 			.filter((l) => l.view?.getViewType() === "file-explorer");
 		if (explorers.length) reapplyIconize(this.app, explorers);
 	}
@@ -375,9 +337,9 @@ export class WindowManager {
 			this.slide(m, col, before, from, to);
 		} else {
 			this.applyWidths(m, this.layoutWidth(m));
-			for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
+			for (const leaf of this.windows.leavesIn(m.container)) leaf.view?.onResize();
 		}
-		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
+		emit(this.app.workspace, SIDEBAR_TOGGLE_EVENT, { win: m.win, side, collapsed });
 	}
 
 	/** Show a column again that we hid, in a window we no longer manage (its explorer was closed). */
@@ -462,7 +424,7 @@ export class WindowManager {
 				p.el.setCssStyles({ flexGrow: p.grow, flexShrink: p.shrink, flexBasis: p.basis });
 			}
 			this.applyWidths(m, this.layoutWidth(m));
-			for (const leaf of this.leavesIn(m.container)) leaf.view?.onResize();
+			for (const leaf of this.windows.leavesIn(m.container)) leaf.view?.onResize();
 		};
 		const onEnd = (evt: TransitionEvent) => {
 			if (evt.target === el) finish();
@@ -494,7 +456,7 @@ export class WindowManager {
 			edge.detach();
 		}
 		if (built) setItemSize(built, SIZE.side);
-		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
+		emit(this.app.workspace, SIDEBAR_TOGGLE_EVENT, { win: m.win, side, collapsed: false });
 	}
 
 	/** Undo what the manager changed in open windows and stop its timers (on unload). */
@@ -506,7 +468,7 @@ export class WindowManager {
 
 	/** Show every collapsed column again. */
 	private expandAll(): void {
-		for (const m of this.getManagedWindows()) {
+		for (const m of this.windows.all()) {
 			this.slides.get(m.win)?.finish();
 			for (const col of [m.left, m.right]) {
 				const el = getItemEl(col);

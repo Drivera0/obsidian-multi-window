@@ -3,7 +3,7 @@
 import type { App, Workspace, WorkspaceLeaf } from "obsidian";
 import { getCommunityPlugin } from "./app";
 import type { ExplorerInternals } from "./explorer";
-import { setOwn } from "./patch";
+import { replaceMethod } from "./patch";
 import { asElement, internal, warnOnce } from "./shared";
 
 // ---- other plugins ------------------------------------------------------------
@@ -311,7 +311,8 @@ export function patchSmartView(cls: SmartViewClass, hooks: SmartViewHooks): (() 
 			["get_leaf", getLeaf],
 			["open", open],
 		] as const) {
-			undo.push(setOwn(c, name, fn));
+			const off = replaceMethod(c, name, () => fn as (this: unknown, ...args: unknown[]) => unknown);
+			if (off) undo.push(off);
 		}
 		return () => undo.forEach((u) => u());
 	} catch (err) {

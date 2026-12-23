@@ -90,6 +90,17 @@ The plugin adds no hotkeys of its own. Add the ones you want in **Settings → H
 
 Folders also have **Open in new window** and **Show only this folder in this window** in their right-click menu. Right-click a window's number for **Show**, **Move to its own window** and **Combine with window N**.
 
+## Settings
+
+**Settings → Multi Window** shows what you have set up with the commands, in one place:
+
+- turn automatic window colors and folder home notes on or off;
+- change or remove a folder's color;
+- remove a folder's home note or its template for new notes;
+- delete saved window layouts and sessions.
+
+Everything there can also be done with a command.
+
 ## Works with
 
 - **Folder Focus Mode:** each window has its own focused folder.

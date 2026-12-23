@@ -3,7 +3,7 @@ import { clampRect } from "./arrange";
 import type { FolderScope } from "./folderScope";
 import { electronWindowOf, workAreaNear } from "./internals/electron";
 import { choose, confirm, promptText } from "./modals";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { SavedBounds, SavedScope, SavedSession, SessionWindow } from "./savedData";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
@@ -25,7 +25,7 @@ export class Sessions {
 		private manager: WindowManager,
 		private groups: WindowGroups,
 		private scope: FolderScope,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {}
 
 	/** Every window as it is now, as a session named `name`. */
@@ -37,7 +37,7 @@ export class Sessions {
 			if (group) windows.push({ ...group, bounds: boundsOf(win) });
 		}
 		const numbers = new Set([1, ...windows.flatMap((w) => w.members.map((m) => m.number))]);
-		const prefs = this.persistence.prefs();
+		const prefs = this.saved.prefs.get();
 		const zoom: Record<string, number> = {};
 		for (const [n, z] of Object.entries(prefs.windowZoom)) if (numbers.has(Number(n))) zoom[n] = z;
 		const main = this.scope.get(window);
@@ -81,7 +81,7 @@ export class Sessions {
 			for (const [from, to] of opened.numbers) numbers.set(from, to);
 			if (w.bounds) placeWindow(opened.win, w.bounds);
 		}
-		await this.persistence.updatePrefs((prefs) => {
+		await this.saved.prefs.update((prefs) => {
 			for (const [from, to] of numbers) {
 				if (to === 1 && !replace) continue;
 				const zoom = session.zoom[from];
@@ -111,7 +111,7 @@ export class Sessions {
 
 	/** Close every pop-out of ours and wait until they are gone, so their numbers are free. */
 	private async closeAll(): Promise<void> {
-		for (const m of this.manager.getManagedWindows()) m.win.close();
+		for (const m of this.manager.windows.all()) m.win.close();
 		for (const end = Date.now() + CLOSE_WAIT_MS; Date.now() < end && this.groups.windows().length; ) {
 			await new Promise((r) => window.setTimeout(r, 100));
 		}
@@ -134,39 +134,39 @@ function placeWindow(win: Window, bounds: SavedBounds): void {
 	native.setBounds(area ? clampRect(bounds, area) : bounds);
 }
 
-export function addSessionCommands(plugin: Plugin, sessions: Sessions, persistence: Persistence): void {
+export function addSessionCommands(plugin: Plugin, sessions: Sessions, saved: Saved): void {
 	const { app } = plugin;
 	plugin.addCommand({
 		id: "save-session",
 		name: "Save all windows as a session",
-		callback: () => void saveSession(app, sessions, persistence),
+		callback: () => void saveSession(app, sessions, saved),
 	});
 	plugin.addCommand({
 		id: "open-session",
 		name: "Open a session",
-		callback: () => void chooseSession(app, persistence, "Open a session…", (s) => void openSession(app, sessions, s)),
+		callback: () => void chooseSession(app, saved, "Open a session…", (s) => void openSession(app, sessions, s)),
 	});
 	plugin.addCommand({
 		id: "delete-session",
 		name: "Delete a session",
 		callback: () =>
-			void chooseSession(app, persistence, "Delete a session…", (s) => {
+			void chooseSession(app, saved, "Delete a session…", (s) => {
 				void (async () => {
 					if (!(await confirm(app, "Delete session", `Delete the session "${s.name}"? Open windows are not affected.`))) return;
-					await persistence.deleteSession(s.name);
+					await saved.sessions.delete(s.name);
 					new Notice(`Multi Window: deleted the session "${s.name}".`);
 				})();
 			}),
 	});
 }
 
-async function saveSession(app: App, sessions: Sessions, persistence: Persistence): Promise<void> {
+async function saveSession(app: App, sessions: Sessions, saved: Saved): Promise<void> {
 	const name = (await promptText(app, "Save all windows as a session", ""))?.trim();
 	if (!name) return;
-	const existing = (await persistence.sessions()).some((s) => s.name === name);
+	const existing = (await saved.sessions.all()).some((s) => s.name === name);
 	if (existing && !(await confirm(app, "Replace session", `A session named "${name}" exists. Replace it?`, "Replace"))) return;
 	const session = sessions.capture(name);
-	await persistence.saveSession(session);
+	await saved.sessions.save(session);
 	const count = session.windows.length + 1;
 	new Notice(`Multi Window: saved ${count} window${count === 1 ? "" : "s"} as "${name}". Open them with "Open a session".`);
 }
@@ -190,8 +190,8 @@ async function openSession(app: App, sessions: Sessions, session: SavedSession):
 	}
 }
 
-async function chooseSession(app: App, persistence: Persistence, placeholder: string, onChoose: (s: SavedSession) => void): Promise<void> {
-	const list = await persistence.sessions();
+async function chooseSession(app: App, saved: Saved, placeholder: string, onChoose: (s: SavedSession) => void): Promise<void> {
+	const list = await saved.sessions.all();
 	if (!list.length) {
 		new Notice('Multi Window: no sessions yet. Use "Save all windows as a session" first.');
 		return;

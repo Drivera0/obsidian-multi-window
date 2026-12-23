@@ -1,9 +1,10 @@
-import { App, Component, Plugin, TFolder } from "obsidian";
-import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
+import { App, Component, TFolder } from "obsidian";
+import { GROUP_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { getLeafId } from "./internals/workspace";
-import type { SavedLayout, SavedPrefs, SavedScope, SavedSession, SavedWindow, Side } from "./savedData";
-import { Store } from "./store";
+import type { SavedScope, SavedWindow, Side } from "./savedData";
+import type { Saved } from "./saved";
+import type { Store } from "./store";
 import type { WindowGroups } from "./windowGroups";
 import type { ManagedWindow, WindowManager } from "./windowManager";
 
@@ -25,8 +26,6 @@ const FORGET_CLOSED_MS = 3000;
  * at the next startup, for windows that did not come back.
  */
 export class Persistence extends Component {
-	private store: Store;
-	private loaded: Promise<void> | null = null;
 	private byWindow = new Map<Window, SavedWindow>();
 	/** Saved windows not matched to a live window yet (only during startup). */
 	private pending = new Set<SavedWindow>();
@@ -40,13 +39,13 @@ export class Persistence extends Component {
 
 	constructor(
 		private app: App,
-		plugin: Plugin,
+		private store: Store,
+		private saved: Saved,
 		private manager: WindowManager,
 		private scope: FolderScope,
 		private groups: WindowGroups,
 	) {
 		super();
-		this.store = new Store({ load: () => plugin.loadData(), save: (data) => plugin.saveData(data) });
 	}
 
 	/** The saved windows; the same array until data.json is read, then the one read from it. */
@@ -106,118 +105,8 @@ export class Persistence extends Component {
 		if (this.pruneTimer !== null) window.clearTimeout(this.pruneTimer);
 	}
 
-	/** data.json, read the first time it is needed; PREFS_CHANGE_EVENT follows, once. */
-	private dataLoaded(): Promise<void> {
-		this.loaded ??= this.store.load().then(() => {
-			this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
-		});
-		return this.loaded;
-	}
-
-	// ---- saved layouts ----------------------------------------------------------------------
-
-	async layouts(): Promise<readonly SavedLayout[]> {
-		await this.dataLoaded();
-		return this.store.data.layouts;
-	}
-
-	/** Save `layout`, in place of any saved one with the same name. */
-	async saveLayout(layout: SavedLayout): Promise<void> {
-		await this.dataLoaded();
-		const { layouts } = this.store.data;
-		const index = layouts.findIndex((l) => l.name === layout.name);
-		if (index >= 0) layouts[index] = layout;
-		else layouts.push(layout);
-		await this.save();
-	}
-
-	async deleteLayout(name: string): Promise<void> {
-		await this.dataLoaded();
-		this.store.data.layouts = this.store.data.layouts.filter((l) => l.name !== name);
-		await this.save();
-	}
-
-	// ---- sessions (every window at once) ----------------------------------------------------
-
-	async sessions(): Promise<readonly SavedSession[]> {
-		await this.dataLoaded();
-		return this.store.data.sessions;
-	}
-
-	/** Save `session`, in place of any saved one with the same name. */
-	async saveSession(session: SavedSession): Promise<void> {
-		await this.dataLoaded();
-		const { sessions } = this.store.data;
-		const index = sessions.findIndex((s) => s.name === session.name);
-		if (index >= 0) sessions[index] = session;
-		else sessions.push(session);
-		await this.save();
-	}
-
-	async deleteSession(name: string): Promise<void> {
-		await this.dataLoaded();
-		this.store.data.sessions = this.store.data.sessions.filter((s) => s.name !== name);
-		await this.save();
-	}
-
-	// ---- new-note templates per folder --------------------------------------------------------
-
-	async templates(): Promise<Readonly<Record<string, string>>> {
-		await this.dataLoaded();
-		return this.store.data.folderTemplates;
-	}
-
-	/** Set (or with null, remove) the template for new notes in `folder`. */
-	async setTemplate(folder: string, template: string | null): Promise<void> {
-		await this.dataLoaded();
-		const { folderTemplates } = this.store.data;
-		if (template) folderTemplates[folder] = template;
-		else delete folderTemplates[folder];
-		await this.save();
-	}
-
-	// ---- choices made with commands -------------------------------------------------------------
-
-	/** The saved choices as they are now (the defaults until data.json is read; PREFS_CHANGE_EVENT follows). */
-	prefs(): Readonly<SavedPrefs> {
-		return this.store.data.prefs;
-	}
-
-	async updatePrefs(change: (prefs: SavedPrefs) => void): Promise<void> {
-		await this.dataLoaded();
-		change(this.store.data.prefs);
-		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
-		await this.save();
-	}
-
-	/** Follow a renamed file or folder in folder templates, colors and home notes. */
-	async renamePaths(move: (path: string) => string): Promise<void> {
-		await this.dataLoaded();
-		let changed = false;
-		const remap = <T>(map: Record<string, T>, value: (v: T) => T): Record<string, T> => {
-			const next: Record<string, T> = {};
-			for (const [key, v] of Object.entries(map)) {
-				const k = move(key);
-				const nv = value(v);
-				if (k !== key || nv !== v) changed = true;
-				next[k] = nv;
-			}
-			return next;
-		};
-		const data = this.store.data;
-		const templates = remap(data.folderTemplates, (t) => move(t));
-		const colors = remap(data.prefs.folderColors, (c) => c);
-		const homes = remap(data.prefs.homeNotes, (h) => move(h));
-		if (!changed) return;
-		data.folderTemplates = templates;
-		data.prefs.folderColors = colors;
-		data.prefs.homeNotes = homes;
-		this.app.workspace.trigger(PREFS_CHANGE_EVENT, window);
-		await this.save();
-	}
-
 	private async start(): Promise<void> {
-		await this.dataLoaded();
+		await this.saved.loaded();
 		this.pending = new Set(this.entries);
 		this.restoreScope(window, this.store.data.main.scope);
 		this.ready = true;
@@ -234,7 +123,7 @@ export class Persistence extends Component {
 	/** Give saved state back to windows Obsidian has restored. */
 	private matchPending(): void {
 		if (!this.pending.size || this.restoring) return;
-		for (const m of this.manager.getManagedWindows()) {
+		for (const m of this.manager.windows.all()) {
 			if (this.byWindow.has(m.win)) continue;
 			const ids = new Set(this.leafIds(m));
 			const entry = [...this.pending].find((e) => e.leafIds.some((id) => ids.has(id)));
@@ -269,7 +158,7 @@ export class Persistence extends Component {
 		if (this.restoring) return;
 		const main = this.scope.get(window);
 		this.store.data.main.scope = main ? { path: main.folder.path, locked: main.locked } : null;
-		for (const m of this.manager.getManagedWindows()) {
+		for (const m of this.manager.windows.all()) {
 			let entry = this.byWindow.get(m.win);
 			if (!entry) {
 				entry = { leafIds: [], scope: null, collapsed: { left: false, right: false } };
@@ -297,7 +186,7 @@ export class Persistence extends Component {
 
 	private leafIds(m: ManagedWindow): string[] {
 		return this.manager
-			.leavesIn(m.container)
+			.windows.leavesIn(m.container)
 			.map((l) => getLeafId(l))
 			.filter((id): id is string => !!id);
 	}

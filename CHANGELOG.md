@@ -14,6 +14,37 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-22
+
+### Added
+
+- A settings page (**Settings → Multi Window**): turn automatic window colors and folder home notes on or off, change or remove a folder's color, remove home notes and templates, and delete saved layouts and sessions. On Obsidian 1.13 and later it also shows up in the settings search.
+
+## [0.23.9] - 2026-12-22
+
+### Changed
+
+- A window's home note opens when the window starts showing a folder, and no longer also when that folder is locked or renamed.
+- Inside the plugin, each event now says what changed (the folder and lock, the sidebar and its state), and the compiler checks every sender and listener against it.
+
+## [0.23.8] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: saved layouts, sessions, folder templates and choices each have their own small piece of code, apart from the one that restores windows after a restart.
+
+## [0.23.7] - 2026-12-22
+
+### Fixed
+
+- When another plugin changes the same part of Obsidian after Multi Window did, turning Multi Window off no longer leaves its code running underneath: its layer stays in place but only passes calls through.
+
+## [0.23.6] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: code that asks which windows are the plugin's own now asks the window registry directly, instead of going through the window manager.
+
 ## [0.23.5] - 2026-12-22
 
 ### Changed
@@ -366,7 +397,12 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.0...HEAD
+[0.24.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.9...0.24.0
+[0.23.9]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.8...0.23.9
+[0.23.8]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...0.23.8
+[0.23.7]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...0.23.7
+[0.23.6]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...0.23.6
 [0.23.5]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...0.23.5
 [0.23.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.3...0.23.4
 [0.23.3]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.2...0.23.3

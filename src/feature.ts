@@ -3,7 +3,7 @@
 
 import type { App, Plugin, TFolder } from "obsidian";
 import type { FolderScope } from "./folderScope";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { Sessions } from "./sessions";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
@@ -16,7 +16,8 @@ export interface Core {
 	manager: WindowManager;
 	scope: FolderScope;
 	groups: WindowGroups;
-	persistence: Persistence;
+	/** What the user saved or chose: layouts, sessions, templates, choices. */
+	saved: Saved;
 	sessions: Sessions;
 	openNewWindow: () => Promise<void>;
 	/** Open a new window that shows only `folder`, locked. */

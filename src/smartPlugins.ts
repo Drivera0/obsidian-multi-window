@@ -81,9 +81,9 @@ export class SmartPluginsCompat extends Component {
 			add(
 				patchSmartView(cls, {
 					pick: (leaves) => this.pick(leaves),
-					ownSidebars: () => !!this.manager.managedFor(activeWindow),
+					ownSidebars: () => !!this.manager.windows.of(activeWindow),
 					newLeaf: (side) => {
-						const m = this.manager.managedFor(activeWindow);
+						const m = this.manager.windows.of(activeWindow);
 						return m ? this.manager.newSidebarLeaf(m, side) : null;
 					},
 					reuse: (leaf) => this.manager.showSidebarOf(leaf),
@@ -98,7 +98,7 @@ export class SmartPluginsCompat extends Component {
 			add(
 				wrapMethod(plugin, "ensure_connections_view_leaf_location", (call) => {
 					const leaf = this.connectionsLeaf();
-					if (leaf && this.manager.managedFor(leaf)) return undefined;
+					if (leaf && this.manager.windows.of(leaf)) return undefined;
 					return call();
 				}),
 			);
@@ -118,8 +118,8 @@ export class SmartPluginsCompat extends Component {
 	private pick(leaves: WorkspaceLeaf[]): WorkspaceLeaf | undefined {
 		const win = activeWindow;
 		const here = leaves.find((l) => leafWindow(l) === win);
-		if (here || this.manager.managedFor(win)) return here;
-		return leaves.find((l) => !this.manager.managedFor(l));
+		if (here || this.manager.windows.of(win)) return here;
+		return leaves.find((l) => !this.manager.windows.of(l));
 	}
 
 	/** Make each connections panel follow the note of its own window. */
@@ -154,8 +154,8 @@ export class SmartPluginsCompat extends Component {
 	/** The note window `win` is showing: its last used editor. */
 	private currentFileOf(win: Window): TFile | null {
 		const { workspace } = this.app;
-		const m = this.manager.managedFor(win);
-		const leaf = m ? this.manager.currentEditorLeaf(m) : win === window ? workspace.getMostRecentLeaf(workspace.rootSplit) : null;
+		const m = this.manager.windows.of(win);
+		const leaf = m ? this.manager.windows.currentEditorLeaf(m) : win === window ? workspace.getMostRecentLeaf(workspace.rootSplit) : null;
 		const view = leaf?.view;
 		return view instanceof FileView ? view.file : null;
 	}
