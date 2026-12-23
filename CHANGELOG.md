@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.7] - 2026-12-22
+
+### Fixed
+
+- When another plugin changes the same part of Obsidian after Multi Window did, turning Multi Window off no longer leaves its code running underneath: its layer stays in place but only passes calls through.
+
 ## [0.23.6] - 2026-12-22
 
 ### Changed
@@ -372,7 +378,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...HEAD
+[0.23.7]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...0.23.7
 [0.23.6]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...0.23.6
 [0.23.5]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...0.23.5
 [0.23.4]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.3...0.23.4

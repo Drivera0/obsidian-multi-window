@@ -1,6 +1,7 @@
 // The layout tree, tabs, the ribbon, and hooks on workspace methods. See shared.ts.
 
 import type { Workspace, WorkspaceItem, WorkspaceLeaf, WorkspaceParent } from "obsidian";
+import { wrapMethod } from "./patch";
 import { asElement, internal, warnOnce } from "./shared";
 
 // ---- layout tree ------------------------------------------------------------
@@ -158,32 +159,21 @@ export function getSidedockWidth(dock: WorkspaceItem | null | undefined): number
 
 // ---- method wrapping ----------------------------------------------------------
 
-type WorkspaceMethod = (this: unknown, ...args: unknown[]) => unknown;
-
 /**
  * Run `before(args)` every time `workspace[name](...)` is called. Returns an
  * uninstaller. The methods are public; replacing them on the instance is the
- * internal part. If another plugin wraps one later, we only unwrap our layer.
+ * internal part (see replaceMethod for other plugins doing the same).
  */
 export function beforeWorkspaceCall(workspace: Workspace, name: "getLeaf" | "splitActiveLeaf", before: (args: unknown[]) => void): () => void {
-	const ws = workspace as unknown as Record<string, WorkspaceMethod>;
-	const original = ws[name];
-	if (typeof original !== "function") {
-		warnOnce(`Workspace.${name}`);
-		return () => undefined;
-	}
-	const wrapped: WorkspaceMethod = function (this: unknown, ...args: unknown[]) {
+	const undo = wrapMethod(workspace, name, (call, _self, args) => {
 		try {
 			before(args);
 		} catch (err) {
 			warnOnce(`${name} hook`, err);
 		}
-		return original.apply(this, args);
-	};
-	ws[name] = wrapped;
-	return () => {
-		if (ws[name] === wrapped) ws[name] = original;
-	};
+		return call();
+	});
+	return undo ?? (() => undefined);
 }
 
 /** `beforeWorkspaceCall` for `workspace.getLeaf`. */
@@ -201,25 +191,16 @@ export function insteadOfWorkspaceCall(
 	name: "getMostRecentLeaf" | "splitActiveLeaf",
 	instead: (args: unknown[]) => WorkspaceLeaf | null,
 ): () => void {
-	const ws = workspace as unknown as Record<string, WorkspaceMethod>;
-	const original = ws[name];
-	if (typeof original !== "function") {
-		warnOnce(`Workspace.${name}`);
-		return () => undefined;
-	}
-	const wrapped: WorkspaceMethod = function (this: unknown, ...args: unknown[]) {
+	const undo = wrapMethod(workspace, name, (call, _self, args) => {
 		try {
 			const leaf = instead(args);
 			if (leaf) return leaf;
 		} catch (err) {
 			warnOnce(`${name} hook`, err);
 		}
-		return original.apply(this, args);
-	};
-	ws[name] = wrapped;
-	return () => {
-		if (ws[name] === wrapped) ws[name] = original;
-	};
+		return call();
+	});
+	return undo ?? (() => undefined);
 }
 
 // ---- saving and rebuilding part of a layout (window groups) -----------------

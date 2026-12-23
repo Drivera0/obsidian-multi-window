@@ -41,7 +41,7 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 All files are in `src/`. Two rules keep it maintainable:
 
 - **Internals stay in `internals/`.** Anything that isn't public Obsidian API goes there, in the file for the part of Obsidian it touches. Each use checks its shape at runtime, warns once and returns a no-op instead of throwing, so an Obsidian update turns a feature off rather than breaking the plugin.
-- **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `store.ts`, `feature.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
+- **Pure logic stays out of Obsidian.** Logic that can be tested without Obsidian (`savedData.ts`, `store.ts`, `feature.ts`, `internals/patch.ts`, `paths.ts`, `layout.ts`, `groupModel.ts`, `colors.ts`, `arrange.ts`) must not import `obsidian` at runtime, so the unit tests can run it.
 
 ## Tests
 

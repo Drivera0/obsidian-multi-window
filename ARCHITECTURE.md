@@ -158,5 +158,5 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 - `Persistence` owns several unrelated kinds of saved data (windows, layouts, sessions, templates, choices). Each could be its own slice over the store.
 - Events carry only the window that changed, so listeners re-read the state they care about.
-- Method patches are hand-written wrappers. They undo only their own layer, but have not been tested against another plugin patching the same method.
+- Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
 - There is no settings tab: every choice is a command.

@@ -1,6 +1,7 @@
 // The core file explorer: showing one folder only, and open folders per window. See shared.ts.
 
 import type { App, TAbstractFile, TFolder } from "obsidian";
+import { replaceMethod } from "./patch";
 import { asElement, internal, warnOnce, type WindowConstructors } from "./shared";
 
 // ---- file explorer scoping ------------------------------------------------------
@@ -96,15 +97,9 @@ function patchExplorer(v: ExplorerInternals): ScopePatch {
 		name: K,
 		make: (original: ExplorerInternals[K]) => ExplorerInternals[K],
 	) => {
-		const hadOwn = Object.prototype.hasOwnProperty.call(v, name);
-		const original = v[name];
-		const wrapped = make(original);
-		v[name] = wrapped;
-		undos.push(() => {
-			if (v[name] !== wrapped) return; // someone wrapped us: leave theirs alone
-			if (hadOwn) v[name] = original;
-			else Reflect.deleteProperty(v, name);
-		});
+		type Any = (this: unknown, ...args: unknown[]) => unknown;
+		const undo = replaceMethod(v, name, (original) => make(original) as Any);
+		if (undo) undos.push(undo);
 	};
 
 	wrap(
