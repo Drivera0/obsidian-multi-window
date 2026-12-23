@@ -209,12 +209,13 @@ async function start(userData) {
 		await sleep(500);
 		const session = await connectMain(PORT).catch(() => null);
 		if (!session) continue;
-		await session.evaluate(QUIET).catch(() => undefined);
-		const ready = await session.evaluate("!!(app.workspace && app.workspace.layoutReady)").catch(() => false);
+		await session.evaluate(QUIET, 5000).catch(() => undefined);
+		const ready = await session.evaluate("!!(app.workspace && app.workspace.layoutReady)", 5000).catch(() => false);
 		if (ready) return session;
 		session.close();
 	}
-	throw new Error("Obsidian did not start");
+	const targets = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json(), () => null);
+	throw new Error(`Obsidian did not start. Its windows: ${JSON.stringify(targets?.map((t) => ({ type: t.type, url: t.url, title: t.title })))}`);
 }
 
 async function enablePlugin(session) {
@@ -226,7 +227,7 @@ async function enablePlugin(session) {
 	})()`);
 	if (!ok) throw new Error(`plugin ${ID} did not load`);
 	// The trust dialog may have opened while we were connecting.
-	await session.evaluate(QUIET).catch(() => undefined);
+	await session.evaluate(QUIET, 5000).catch(() => undefined);
 }
 
 /**
@@ -236,7 +237,7 @@ async function enablePlugin(session) {
 async function quit(session) {
 	const exited = new Promise((r) => child.once("exit", r));
 	const leave = process.platform === "darwin" ? "window.electron.remote.app.quit()" : "window.close()";
-	await session.evaluate(`setTimeout(() => ${leave}, 100), true`).catch(() => undefined);
+	await session.evaluate(`setTimeout(() => ${leave}, 100), true`, 5000).catch(() => undefined);
 	session.close();
 	const timedOut = await Promise.race([exited.then(() => false), sleep(15000).then(() => true)]);
 	if (timedOut) child.kill();
@@ -250,7 +251,7 @@ async function quit(session) {
 /** Wait until the plugin has loaded and restored its windows after a start. */
 async function settle(session) {
 	for (let i = 0; i < 40; i++) {
-		if (await session.evaluate(`!!app.plugins.plugins[${JSON.stringify(ID)}]`).catch(() => false)) break;
+		if (await session.evaluate(`!!app.plugins.plugins[${JSON.stringify(ID)}]`, 5000).catch(() => false)) break;
 		await sleep(250);
 	}
 	await sleep(3000);
@@ -309,8 +310,11 @@ async function main() {
 			if (step === "restart") {
 				console.log("\n↻ restarting Obsidian");
 				await quit(session);
+				console.log("  quit"); // DEBUG-TEMP
 				session = await start(userData);
+				console.log("  started"); // DEBUG-TEMP
 				await settle(session);
+				console.log("  settled"); // DEBUG-TEMP
 				continue;
 			}
 			console.log(`\n${step}`);
