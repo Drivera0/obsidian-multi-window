@@ -306,6 +306,7 @@ export async function persistenceSetup() {
 
 /** Phase 5, after a restart: each window got its folder, lock and sidebars back. */
 export async function persistenceVerify() {
+	results.push({ name: "DEBUG " + JSON.stringify({ saved: (await savedData()).windows.map((w) => [w.scope?.path ?? null, w.leafIds]), live: mw.manager.windows.all().map((m) => mw.manager.windows.leavesIn(m.container).map((l) => l.id)), wins: mw.manager.windows.all().length }), ok: true }); // DEBUG-TEMP
 	await until(() => windowState().length === 2 && windowState().every((w) => w.scope));
 	await wait(1000);
 	const state = windowState().sort((x, y) => String(x.scope).localeCompare(String(y.scope)));

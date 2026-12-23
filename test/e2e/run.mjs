@@ -198,7 +198,9 @@ function makeVault(root) {
 
 let child = null;
 
+let userDataDir = null; // DEBUG-TEMP
 async function start(userData) {
+	userDataDir = userData; // DEBUG-TEMP
 	// Open the test vault, not the vault picker. Obsidian 1.7 forgets that the
 	// vault was open when its main window is closed, which is how quit() leaves.
 	const list = join(userData, "obsidian.json");
@@ -245,8 +247,10 @@ async function quit(session) {
 	const leave = process.platform === "darwin" ? "window.electron.remote.app.quit()" : "window.close()";
 	await session.evaluate(`setTimeout(() => ${leave}, 100), true`, 5000).catch(() => undefined);
 	session.close();
+	const t0 = Date.now(); // DEBUG-TEMP
 	const timedOut = await Promise.race([exited.then(() => false), sleep(15000).then(() => true)]);
 	if (timedOut) child.kill();
+	try { const dj = JSON.parse(readFileSync(join(dirname(userDataDir), "vault/.obsidian/plugins", ID, "data.json"), "utf8")); console.log("  DEBUG quit " + JSON.stringify({ ms: Date.now() - t0, killed: timedOut, windows: dj.windows?.map((w) => [w.scope?.path ?? null, w.leafIds]) })); } catch (e) { console.log("  DEBUG quit " + e.message); } // DEBUG-TEMP
 	// Wait until the DevTools port is free again.
 	for (let i = 0; i < 40; i++) {
 		if (!(await fetch(`http://127.0.0.1:${PORT}/json`).then(() => true, () => false))) break;
