@@ -76,7 +76,7 @@ Run one end-to-end test at a time: they share the port.
 
 Errors fail it; warnings don't.
 
-**CI** runs on every push to `main` and every pull request: type-check, build, unit tests, the obsidianmd lint, the release checks, and the end-to-end tests on a Windows runner with Obsidian installed from its public release (the version is `OBSIDIAN_VERSION` in `.github/workflows/ci.yml`). They still run locally before each release, on the newest Obsidian.
+**CI** runs on every push to `main` and every pull request: type-check, build, unit tests, the obsidianmd lint, the release checks, and the end-to-end tests on Windows, macOS and Linux runners with Obsidian installed from its public release, plus once on an older Obsidian (the systems and versions are the `matrix` of the `e2e` job in `.github/workflows/ci.yml`). They still run locally before each release, on the newest Obsidian.
 
 ## Releasing
 

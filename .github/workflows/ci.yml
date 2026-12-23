@@ -59,6 +59,7 @@ jobs:
           - { name: "Obsidian 1.15.1 on macOS", os: macos-latest, obsidian: "1.15.1" }
           - { name: "Obsidian 1.15.1 on Linux", os: ubuntu-latest, obsidian: "1.15.1" }
           - { name: "Obsidian 1.12.7 on Windows", os: windows-latest, obsidian: "1.12.7" }
+          - { name: "Obsidian 1.7.7 on Windows", os: windows-latest, obsidian: "1.7.7" }
     env:
       # Installers are public release assets of obsidianmd/obsidian-releases.
       OBSIDIAN_VERSION: ${{ matrix.obsidian }}
