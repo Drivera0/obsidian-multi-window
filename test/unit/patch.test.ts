@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { replaceMethod, wrapMethod } from "../../src/internals/patch";
+import { replaceMethod, replaceProperty, wrapMethod } from "../../src/internals/patch";
 
 class Greeter {
 	name = "Ada";
@@ -143,5 +143,130 @@ describe("replaceMethod", () => {
 		assert.equal(g.greet(), "replaced");
 		undo?.();
 		assert.equal(g.greet(), "Hello Ada");
+	});
+});
+
+class Panel {
+	pinned = false;
+	get bound(): boolean {
+		return this.pinned;
+	}
+}
+
+/** What another plugin does to a property: redefine it over what it saw, and put that back. */
+function otherPluginProperty(target: object, name: string, change: (v: unknown) => unknown): () => void {
+	const seen = Object.getOwnPropertyDescriptor(target, name);
+	const read = (self: unknown) => (seen ? (seen.get ? seen.get.call(self) : seen.value) : Reflect.get(Object.getPrototypeOf(target) as object, name, self));
+	const get = function (this: unknown) {
+		return change(read(this));
+	};
+	Object.defineProperty(target, name, { configurable: true, get, set: (v) => seen?.set?.call(target, v) });
+	return () => {
+		if (Object.getOwnPropertyDescriptor(target, name)?.get !== get) return;
+		if (seen) Object.defineProperty(target, name, seen);
+		else Reflect.deleteProperty(target, name);
+	};
+}
+
+describe("replaceProperty on a getter of the class", () => {
+	const alsoWhen = (p: Panel, on: () => boolean) => replaceProperty(p, "bound", (before) => ({ get: (self) => !!before.get(self) || on(), set: before.set }));
+
+	it("reads through ours, which can read what was there", () => {
+		const p = new Panel();
+		let foreign = false;
+		alsoWhen(p, () => foreign);
+		assert.equal(p.bound, false);
+		foreign = true;
+		assert.equal(p.bound, true);
+		foreign = false;
+		p.pinned = true;
+		assert.equal(p.bound, true);
+	});
+
+	it("is removed again: the class's getter is back, and no own property is left", () => {
+		const p = new Panel();
+		const undo = alsoWhen(p, () => true);
+		undo?.();
+		assert.equal(p.bound, false);
+		assert.equal(Object.prototype.hasOwnProperty.call(p, "bound"), false);
+	});
+
+	it("undone while another plugin's is on top, ours only passes reads through", () => {
+		const p = new Panel();
+		const undoOurs = alsoWhen(p, () => true);
+		const undoTheirs = otherPluginProperty(p, "bound", (v) => (v ? "yes" : "no"));
+		assert.equal(p.bound as unknown, "yes");
+		undoOurs?.();
+		assert.equal(p.bound as unknown, "no");
+		p.pinned = true;
+		assert.equal(p.bound as unknown, "yes");
+		undoTheirs();
+		// They put ours back; it still only passes through.
+		assert.equal(p.bound, true);
+		p.pinned = false;
+		assert.equal(p.bound, false);
+	});
+
+	it("undone in reverse order, everything is put back", () => {
+		const p = new Panel();
+		const undoOurs = alsoWhen(p, () => true);
+		const undoTheirs = otherPluginProperty(p, "bound", (v) => !v);
+		undoTheirs();
+		assert.equal(p.bound, true);
+		undoOurs?.();
+		assert.equal(Object.prototype.hasOwnProperty.call(p, "bound"), false);
+	});
+});
+
+describe("replaceProperty on a field", () => {
+	const redirect = (o: object, cell: { v: unknown }) => replaceProperty(o, "mode", () => ({ get: () => cell.v, set: (_s, v) => void (cell.v = v) }), true);
+
+	it("reads and writes go to ours", () => {
+		const o = { mode: "a" as unknown };
+		const cell = { v: "ours" as unknown };
+		redirect(o, cell);
+		assert.equal(o.mode, "ours");
+		o.mode = "set";
+		assert.equal(cell.v, "set");
+		assert.deepEqual(Object.keys(o), ["mode"]);
+	});
+
+	it("is a plain field again, with the value it had or the final one given", () => {
+		const o = { mode: "a" as unknown };
+		redirect(o, { v: "ours" })?.();
+		assert.deepEqual(Object.getOwnPropertyDescriptor(o, "mode"), { value: "a", writable: true, enumerable: true, configurable: true });
+		redirect(o, { v: "ours" })?.({ value: "final" });
+		assert.deepEqual(Object.getOwnPropertyDescriptor(o, "mode"), { value: "final", writable: true, enumerable: true, configurable: true });
+	});
+
+	it("a field that was not there is made to hold the final value", () => {
+		const o: { mode?: unknown } = {};
+		const undo = redirect(o, { v: "ours" });
+		assert.equal(o.mode, "ours");
+		undo?.({ value: "final" });
+		assert.deepEqual(Object.getOwnPropertyDescriptor(o, "mode"), { value: "final", writable: true, enumerable: true, configurable: true });
+	});
+
+	it("undone under another plugin's, theirs reads and writes the field through ours", () => {
+		for (const o of [{ mode: "a" as unknown }, {} as { mode?: unknown }]) {
+			const cell = { v: "ours" as unknown };
+			const undoOurs = redirect(o, cell);
+			const undoTheirs = otherPluginProperty(o, "mode", (v) => `<${String(v)}>`);
+			assert.equal(o.mode, "<ours>");
+			undoOurs?.({ value: "final" });
+			assert.equal(o.mode, "<final>");
+			assert.equal(cell.v, "ours");
+			undoTheirs();
+			assert.equal(o.mode, "final");
+			o.mode = "later";
+			assert.equal(o.mode, "later");
+			assert.equal(cell.v, "ours");
+		}
+	});
+
+	it("is null for a property that cannot be redefined", () => {
+		const o = Object.freeze({ mode: "a" });
+		assert.equal(redirect(o, { v: 1 }), null);
+		assert.equal(o.mode, "a");
 	});
 });

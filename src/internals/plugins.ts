@@ -3,7 +3,7 @@
 import type { App, Workspace, WorkspaceLeaf } from "obsidian";
 import { getCommunityPlugin } from "./app";
 import type { ExplorerInternals } from "./explorer";
-import { replaceMethod } from "./patch";
+import { replaceMethod, replaceProperty } from "./patch";
 import { asElement, internal, warnOnce } from "./shared";
 
 // ---- other plugins ------------------------------------------------------------
@@ -167,30 +167,16 @@ export function patchFolderFocus(plugin: object, hooks: FolderFocusHooks): ((fin
 			if (d && (!d.configurable || !("value" in d))) return warnFocus();
 		}
 
-		Object.defineProperty(p, "focusModeEnabled", {
-			configurable: true,
-			enumerable: true,
-			get: hooks.getEnabled,
-			set: (v: unknown) => hooks.setEnabled(!!v),
-		});
-		Object.defineProperty(p, "focusModePath", {
-			configurable: true,
-			enumerable: true,
-			get: hooks.getPath,
-			set: (v: unknown) => hooks.setPath(typeof v === "string" ? v : null),
-		});
-		const wrapped = new Map<FolderFocusMethod, unknown>();
-		for (const name of FOLDER_FOCUS_METHODS) {
-			const original = p[name] as (...args: unknown[]) => unknown;
-			const fn = (...args: unknown[]) => hooks.around(name, (...a: unknown[]) => original.apply(p, a), args);
-			wrapped.set(name, fn);
-			p[name] = fn;
-		}
+		const undoEnabled = replaceProperty(p, "focusModeEnabled", () => ({ get: hooks.getEnabled, set: (_self, v) => hooks.setEnabled(!!v) }), true);
+		const undoPath = replaceProperty(p, "focusModePath", () => ({ get: hooks.getPath, set: (_self, v) => hooks.setPath(typeof v === "string" ? v : null) }), true);
+		const undoMethods = FOLDER_FOCUS_METHODS.map((name) =>
+			replaceMethod(p, name, (original) => (...args: unknown[]) => hooks.around(name, (...a: unknown[]) => original.apply(p, a), args)),
+		);
+		// Its fields are back, holding `final`; its methods are its class's again.
 		return (final) => {
-			// Our wrappers are own properties over its prototype's methods: deleting them restores those.
-			for (const [name, fn] of wrapped) if (p[name] === fn) delete p[name];
-			Object.defineProperty(p, "focusModeEnabled", { configurable: true, enumerable: true, writable: true, value: final.enabled });
-			Object.defineProperty(p, "focusModePath", { configurable: true, enumerable: true, writable: true, value: final.path });
+			for (const undo of undoMethods) undo?.();
+			undoEnabled?.({ value: final.enabled });
+			undoPath?.({ value: final.path });
 		};
 	} catch (err) {
 		warnOnce("Folder Focus Mode", err);

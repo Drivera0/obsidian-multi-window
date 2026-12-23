@@ -95,9 +95,9 @@ Folders also have **Open in new window** and **Show only this folder in this win
 **Settings → Multi Window** shows what you have set up with the commands, in one place:
 
 - turn automatic window colors and folder home notes on or off;
-- change or remove a folder's color;
-- remove a folder's home note or its template for new notes;
-- delete saved window layouts and sessions.
+- choose, change or remove a folder's color;
+- choose or remove a folder's home note and its template for new notes;
+- save the layout of an open window or all windows as a session, and delete saved ones.
 
 Everything there can also be done with a command.
 

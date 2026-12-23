@@ -74,6 +74,8 @@ All of that access is in `src/internals/`, one file per part of Obsidian. Every 
 - catches its own errors and warns once in the console, naming the missing API;
 - returns a neutral value (`null`, `false`, `[]`) so the caller falls back to public-API behaviour.
 
+Where the plugin has to change what Obsidian or another plugin does, it replaces a method or a property through `internals/patch.ts` (`replaceMethod`, `replaceProperty`). Other plugins patch the same things, and plugins unload in any order. So each replacement keeps a switch: if it is still on top when the plugin unloads, what was there is put back; if another plugin has patched on top since, theirs is left alone and ours stays in the chain, passing every call straight through. Nothing of the plugin runs after it has unloaded.
+
 **Trade-off.** It costs a wrapper function per internal, and callers must handle "not available". In return, an Obsidian update that breaks an internal turns one feature off instead of breaking the plugin, and the console says which API went missing.
 
 ### 2. A window is ours by what its layout looks like now
@@ -154,7 +156,7 @@ sequenceDiagram
 
 Obsidian 1.13 added declarative settings (`getSettingDefinitions()`), which also puts a plugin's settings in the settings search. The plugin supports Obsidian from 1.7.2, where only the older `display()` exists.
 
-`settingsTab.ts` builds one description of the page from `Saved` (rows with a name, a line of text and their controls). `getSettingDefinitions()` hands it to Obsidian 1.13 and later; `display()` draws the same rows itself on older versions. The page listens for `prefs-change`, so a choice changed by a command shows on the open page.
+`settingsTab.ts` builds one description of the page from `Saved` (rows with a name, a line of text and their controls). `getSettingDefinitions()` hands it to Obsidian 1.13 and later; `display()` draws the same rows itself on older versions. Each list has an add button, which runs the same function as the matching command (`chooseHomeNote`, `saveSession` and so on), asking first for the folder or window the command would take from the active window. The page redraws through `Saved.onChange`, so a change made by a command shows on the open page.
 
 Trade-off: two short drawing paths instead of one. The end-to-end suite runs both: the page as the app draws it, then `display()` called directly.
 
@@ -170,5 +172,5 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 ## Known limits
 
-- Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
-- The settings page lists and removes what was saved, but adding (a color, a home note, a template, a layout) is still done with a command, in the window it is for.
+- The end-to-end tests run on Windows only, in CI and locally. macOS and Linux are covered by the unit tests and by hand.
+- The settings page's `display()` path, for Obsidian before 1.13, is tested by calling it on a newer Obsidian, not on an old one.

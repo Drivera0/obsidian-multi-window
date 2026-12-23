@@ -1,4 +1,4 @@
-import { App, Component, FuzzySuggestModal, Notice, Plugin } from "obsidian";
+import { App, Component, FuzzySuggestModal, Notice, Plugin, TFolder } from "obsidian";
 import { ColorName, COLORS, FolderColor, windowColor } from "./colors";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT, SCOPE_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
@@ -91,6 +91,16 @@ export const COLOR_LABEL: Record<Choice, string> = {
 	pink: "Pink",
 };
 
+/** Ask for the color of windows showing `folder`, and save it. */
+export function chooseFolderColor(app: App, saved: Saved, folder: TFolder): void {
+	new ColorSuggestModal(app, folder.name, (choice) => {
+		void saved.prefs.update((p) => {
+			if (choice === AUTO) delete p.folderColors[folder.path];
+			else p.folderColors[folder.path] = choice;
+		});
+	}).open();
+}
+
 export function addColorCommands(plugin: Plugin, scope: FolderScope, saved: Saved): void {
 	plugin.addCommand({
 		id: "choose-window-color",
@@ -98,14 +108,7 @@ export function addColorCommands(plugin: Plugin, scope: FolderScope, saved: Save
 		checkCallback: (checking) => {
 			const folder = scope.get(activeWindow)?.folder;
 			if (!folder) return false;
-			if (!checking) {
-				new ColorSuggestModal(plugin.app, folder.name, (choice) => {
-					void saved.prefs.update((p) => {
-						if (choice === AUTO) delete p.folderColors[folder.path];
-						else p.folderColors[folder.path] = choice;
-					});
-				}).open();
-			}
+			if (!checking) chooseFolderColor(plugin.app, saved, folder);
 			return true;
 		},
 	});

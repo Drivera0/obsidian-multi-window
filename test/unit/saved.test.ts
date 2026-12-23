@@ -115,6 +115,34 @@ describe("Saved prefs", () => {
 	});
 });
 
+describe("Saved.onChange", () => {
+	it("tells of the first read and of every kind of change, until stopped", async () => {
+		const { saved } = setup();
+		let told = 0;
+		const stop = saved.onChange(() => told++);
+		await saved.loaded();
+		assert.equal(told, 1);
+		await saved.layouts.save(layout("Study"));
+		await saved.layouts.delete("Study");
+		await saved.templates.set("Physics", "T.md");
+		await saved.prefs.update((p) => {
+			p.autoColors = false;
+		});
+		assert.equal(told, 5);
+		stop();
+		await saved.templates.set("Physics", null);
+		assert.equal(told, 5);
+	});
+
+	it("only the choices raise the prefs change", async () => {
+		const { saved, changes } = setup();
+		await saved.loaded();
+		await saved.layouts.save(layout("Study"));
+		await saved.templates.set("Physics", "T.md");
+		assert.equal(changes(), 1);
+	});
+});
+
 describe("Saved.renamePaths", () => {
 	const initial = {
 		folderTemplates: { Physics: "Templates/Lecture.md", Chem: "Physics/Template.md" },

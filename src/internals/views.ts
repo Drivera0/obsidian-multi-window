@@ -1,7 +1,7 @@
 // Core sidebar views: the ones that follow the active note, Search, backlinks, Bases, graph, tags and bookmarks. See shared.ts.
 
 import type { App, TFile } from "obsidian";
-import { wrapMethod } from "./patch";
+import { replaceProperty, wrapMethod } from "./patch";
 import { internal, warnOnce } from "./shared";
 
 // ---- sidebar views that follow the active note -------------------------------------
@@ -41,16 +41,12 @@ export function followOwnWindow(view: unknown, isForeign: () => boolean): boolea
 	try {
 		const getter = boundGetter(v);
 		if (!getter || typeof v.loadFile !== "function") return false;
-		Object.defineProperty(v, "isLeafBoundToFile", {
-			configurable: true,
-			get(this: unknown) {
-				return getter.call(this) || isForeign();
-			},
-		});
-		followPatches.set(v, {
-			originalBound: (x) => !!getter.call(x),
-			undo: () => Reflect.deleteProperty(v, "isLeafBoundToFile"),
-		});
+		const undo = replaceProperty(v, "isLeafBoundToFile", (before) => ({
+			get: (self) => !!before.get(self) || isForeign(),
+			set: before.set,
+		}));
+		if (!undo) return false;
+		followPatches.set(v, { originalBound: (x) => !!getter.call(x), undo: () => undo() });
 		return true;
 	} catch (err) {
 		warnOnce("View.isLeafBoundToFile", err);
