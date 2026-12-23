@@ -16,6 +16,8 @@
 //                  installer. By default the newest version your own Obsidian
 //                  downloaded (early access included) is copied into the test
 //                  profile, so the tests run on what you run.
+//   E2E_ARGS       extra arguments for Obsidian, separated by spaces
+//                  (e.g. --no-sandbox, on Linux machines that need it)
 //   E2E_SHOW=1     show the test Obsidian's windows. By default they are
 //                  invisible (fully transparent, off the taskbar, ignoring the
 //                  mouse and never taking focus), so you can keep working.
@@ -196,7 +198,8 @@ function makeVault(root) {
 let child = null;
 
 async function start(userData) {
-	child = spawn(obsidianPath(), [`--user-data-dir=${userData}`, `--remote-debugging-port=${PORT}`], { stdio: "ignore" });
+	const extra = (process.env.E2E_ARGS ?? "").split(" ").filter(Boolean);
+	child = spawn(obsidianPath(), [`--user-data-dir=${userData}`, `--remote-debugging-port=${PORT}`, ...extra], { stdio: "ignore" });
 	child.on("error", (err) => {
 		console.error(`Could not start Obsidian (${obsidianPath()}): ${err.message}. Set OBSIDIAN_PATH.`);
 		process.exit(2);
@@ -225,10 +228,14 @@ async function enablePlugin(session) {
 	await session.evaluate(QUIET).catch(() => undefined);
 }
 
-/** Quit the test Obsidian by closing its main window, like a user would. */
+/**
+ * Quit the test Obsidian like a user would: by closing its main window, or
+ * on macOS, where that leaves the app running, with its Quit command.
+ */
 async function quit(session) {
 	const exited = new Promise((r) => child.once("exit", r));
-	await session.evaluate("setTimeout(() => window.close(), 100), true").catch(() => undefined);
+	const leave = process.platform === "darwin" ? "window.electron.remote.app.quit()" : "window.close()";
+	await session.evaluate(`setTimeout(() => ${leave}, 100), true`).catch(() => undefined);
 	session.close();
 	const timedOut = await Promise.race([exited.then(() => false), sleep(15000).then(() => true)]);
 	if (timedOut) child.kill();
