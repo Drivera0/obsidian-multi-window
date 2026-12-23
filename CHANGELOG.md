@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.8] - 2026-12-22
+
+### Changed
+
+- No change in what the plugin does: saved layouts, sessions, folder templates and choices each have their own small piece of code, apart from the one that restores windows after a restart.
+
 ## [0.23.7] - 2026-12-22
 
 ### Fixed
@@ -378,7 +384,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.8...HEAD
+[0.23.8]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...0.23.8
 [0.23.7]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...0.23.7
 [0.23.6]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...0.23.6
 [0.23.5]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.4...0.23.5

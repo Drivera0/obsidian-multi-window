@@ -38,9 +38,9 @@ export interface MemberInfo {
 type GroupMember = Member<Snapshot>;
 
 const SIDES: Side[] = ["left", "right"];
-/** How long after a window closes to forget its open folders, unless Obsidian is quitting. Same as persistence.ts. */
+/** How long after a window closes to forget its open folders, unless Obsidian is quitting. Same as saved.ts. */
 const FORGET_CLOSED_MS = 3000;
-/** After startup, windows still not back by now are gone: drop their open folders. Longer than persistence.ts's wait. */
+/** After startup, windows still not back by now are gone: drop their open folders. Longer than saved.ts's wait. */
 const CLEANUP_AFTER_MS = 20000;
 /** Window numbers checked for leftover open folders at startup. */
 const MAX_NUMBER_CLEANED = 64;
@@ -572,7 +572,7 @@ export class WindowGroups extends Component {
 		snapshot.editor = null;
 	}
 
-	// ---- persistence -----------------------------------------------------------------------
+	// ---- saved -----------------------------------------------------------------------
 
 	/** What to save for the group in `win`: its number and the windows combined into it. */
 	export(win: Window): { number: number; hidden: SavedHidden[]; shownIndex: number } | null {

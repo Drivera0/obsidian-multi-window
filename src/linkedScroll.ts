@@ -1,6 +1,6 @@
 import { App, Component, Notice, Plugin } from "obsidian";
 import { PREFS_CHANGE_EVENT } from "./events";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { WindowGroups } from "./windowGroups";
 import { editorLeafOf } from "./windowHotkeys";
 import type { WindowManager } from "./windowManager";
@@ -26,7 +26,7 @@ export class LinkedScroll extends Component {
 		private app: App,
 		private manager: WindowManager,
 		private groups: WindowGroups,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -52,11 +52,11 @@ export class LinkedScroll extends Component {
 	}
 
 	isLinked(number: number): boolean {
-		return this.persistence.prefs().linkedScroll.includes(number);
+		return this.saved.prefs.get().linkedScroll.includes(number);
 	}
 
 	async setLinked(number: number, linked: boolean): Promise<void> {
-		await this.persistence.updatePrefs((p) => {
+		await this.saved.prefs.update((p) => {
 			p.linkedScroll = p.linkedScroll.filter((n) => n !== number);
 			if (linked) p.linkedScroll.push(number);
 		});

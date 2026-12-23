@@ -53,38 +53,38 @@ export function features(): Feature[] {
 		{
 			// Windows that scroll together.
 			id: "linked-scroll",
-			load: ({ app, plugin, manager, groups, persistence }) =>
-				addLinkedScrollCommands(plugin, plugin.addChild(new LinkedScroll(app, manager, groups, persistence))),
+			load: ({ app, plugin, manager, groups, saved }) =>
+				addLinkedScrollCommands(plugin, plugin.addChild(new LinkedScroll(app, manager, groups, saved))),
 		},
 		{
 			// Links clicked in other windows open in the reading window.
 			id: "reading-window",
-			load: ({ app, plugin, manager, groups, persistence }) =>
-				addReadingCommands(plugin, plugin.addChild(new ReadingWindow(app, manager, groups, persistence)), groups),
+			load: ({ app, plugin, manager, groups, saved }) =>
+				addReadingCommands(plugin, plugin.addChild(new ReadingWindow(app, manager, groups, saved)), groups),
 		},
 		{
 			// Save a window's layout by name; open it again in a new window.
 			id: "saved-layouts",
-			load: ({ plugin, groups, scope, persistence }) => addLayoutCommands(plugin, groups, scope, persistence),
+			load: ({ plugin, groups, scope, saved }) => addLayoutCommands(plugin, groups, scope, saved),
 		},
 		{
 			// Save and reopen every window at once.
 			id: "sessions",
-			load: ({ plugin, sessions, persistence }) => addSessionCommands(plugin, sessions, persistence),
+			load: ({ plugin, sessions, saved }) => addSessionCommands(plugin, sessions, saved),
 		},
 		{
 			// New notes go into the folder of the window they are made in, with that folder's template.
 			id: "new-notes-in-folder",
-			load: ({ app, plugin, scope, persistence }) => {
-				plugin.addChild(new NewNotesInFolder(app, scope, persistence));
-				addTemplateCommand(plugin, scope, persistence);
+			load: ({ app, plugin, scope, saved }) => {
+				plugin.addChild(new NewNotesInFolder(app, scope, saved));
+				addTemplateCommand(plugin, scope, saved);
 			},
 		},
 		{
 			id: "home-notes",
-			load: ({ app, plugin, manager, scope, persistence }) => {
-				plugin.addChild(new HomeNotes(app, manager, scope, persistence));
-				addHomeNoteCommands(plugin, scope, persistence);
+			load: ({ app, plugin, manager, scope, saved }) => {
+				plugin.addChild(new HomeNotes(app, manager, scope, saved));
+				addHomeNoteCommands(plugin, scope, saved);
 			},
 		},
 		{
@@ -119,22 +119,22 @@ export function features(): Feature[] {
 		{
 			// Each window's color: a strip along its top and its number badge.
 			id: "window-colors",
-			load: ({ app, plugin, manager, groups, scope, persistence }) => {
-				colors = plugin.addChild(new WindowColors(app, manager, groups, scope, persistence));
-				addColorCommands(plugin, scope, persistence);
+			load: ({ app, plugin, manager, groups, scope, saved }) => {
+				colors = plugin.addChild(new WindowColors(app, manager, groups, scope, saved));
+				addColorCommands(plugin, scope, saved);
 			},
 		},
 		{
 			id: "window-zoom",
-			load: ({ app, plugin, manager, groups, persistence }) => addZoomCommands(plugin, plugin.addChild(new WindowZoom(app, manager, groups, persistence))),
+			load: ({ app, plugin, manager, groups, saved }) => addZoomCommands(plugin, plugin.addChild(new WindowZoom(app, manager, groups, saved))),
 		},
 		{
 			id: "window-theme",
-			load: ({ app, plugin, manager, groups, persistence }) => addThemeCommands(plugin, plugin.addChild(new WindowThemes(app, manager, groups, persistence))),
+			load: ({ app, plugin, manager, groups, saved }) => addThemeCommands(plugin, plugin.addChild(new WindowThemes(app, manager, groups, saved))),
 		},
 		{
 			id: "focus-mode",
-			load: ({ app, plugin, manager, groups, persistence }) => addFocusCommand(plugin, plugin.addChild(new WindowFocus(app, manager, groups, persistence))),
+			load: ({ app, plugin, manager, groups, saved }) => addFocusCommand(plugin, plugin.addChild(new WindowFocus(app, manager, groups, saved))),
 		},
 		{
 			// The ribbon and the window numbers in each of our windows.

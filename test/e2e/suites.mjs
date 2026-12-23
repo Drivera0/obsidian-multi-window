@@ -879,12 +879,12 @@ export async function savedLayouts() {
 	const saved = mw.groups.layoutOf(a.win);
 	check("a window's layout can be saved", !!saved && saved.layout.length > 0, true);
 	check("without leaf ids", JSON.stringify(saved.layout).includes('"id"'), false);
-	await mw.persistence.saveLayout({ name: "Study", ...saved });
+	await mw.saved.layouts.save({ name: "Study", ...saved });
 	await wait(300);
 	check("it is in data.json", (await savedData()).layouts?.map((l) => l.name), ["Study"]);
 	await closeWindows();
 
-	const layout = (await mw.persistence.layouts()).find((l) => l.name === "Study");
+	const layout = (await mw.saved.layouts.all()).find((l) => l.name === "Study");
 	const w1 = await mw.groups.openLayout(layout);
 	await wait(2000);
 	const m1 = mw.manager.windows.of(w1);
@@ -903,25 +903,25 @@ export async function savedLayouts() {
 	app.workspace.iterateAllLeaves((l) => ids.push(l.id));
 	check("with no tab ids shared", new Set(ids).size, ids.length);
 
-	await mw.persistence.deleteLayout("Study");
+	await mw.saved.layouts.delete("Study");
 	await wait(300);
 	check("a deleted layout is gone", (await savedData()).layouts, []);
 
 	// Kept for the restart (see layoutsAfterRestart).
-	await mw.persistence.saveLayout({ name: "Keep", ...mw.groups.layoutOf(w1) });
+	await mw.saved.layouts.save({ name: "Keep", ...mw.groups.layoutOf(w1) });
 	await closeWindows();
 }
 
 /** After a restart: the layout saved before it is still there, and window changes did not drop it. */
 export async function layoutsAfterRestart() {
 	await wait(2000);
-	check("a saved layout survives a restart", (await mw.persistence.layouts()).map((l) => l.name), ["Keep"]);
-	const w = await mw.groups.openLayout((await mw.persistence.layouts())[0]);
+	check("a saved layout survives a restart", (await mw.saved.layouts.all()).map((l) => l.name), ["Keep"]);
+	const w = await mw.groups.openLayout((await mw.saved.layouts.all())[0]);
 	await wait(2000);
 	check("and opens", mw.scope.get(w)?.folder.path, "Alpha");
 	await wait(1000);
 	check("still saved after windows change", (await savedData()).layouts?.map((l) => l.name), ["Keep"]);
-	await mw.persistence.deleteLayout("Keep");
+	await mw.saved.layouts.delete("Keep");
 	await closeWindows();
 }
 
@@ -941,7 +941,7 @@ export async function newNotesInFolder() {
 	// A template for the folder fills new notes there.
 	await app.vault.createFolder("Templates").catch(() => undefined);
 	await app.vault.create("Templates/Lecture.md", "# {{title}}\\nYear {{date:YYYY}}\\n");
-	await mw.persistence.setTemplate("Alpha", "Templates/Lecture.md");
+	await mw.saved.templates.set("Alpha", "Templates/Lecture.md");
 	setActive(a.win);
 	const note = await app.fileManager.createNewMarkdownFile(app.fileManager.getNewFileParent(""), "Lecture 1");
 	await wait(1200);
@@ -957,7 +957,7 @@ export async function newNotesInFolder() {
 	await wait(1200);
 	check("a note that already has text is left alone", await app.vault.read(full), "Mine\\n");
 
-	await mw.persistence.setTemplate("Alpha", null);
+	await mw.saved.templates.set("Alpha", null);
 	for (const p of ["Alpha/Made here.md", "Alpha/Lecture 1.md", "Alpha/Has text.md", "Templates/Class.md"]) {
 		const f = app.vault.getAbstractFileByPath(p);
 		if (f) await app.vault.delete(f);
@@ -971,7 +971,7 @@ export async function newNotesInFolder() {
 /** Each window has a color: a strip on top and its number badge. A folder can have its own color. */
 export async function windowColors() {
 	await closeWindows();
-	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors = {}; });
+	await mw.saved.prefs.update((p) => { p.autoColors = true; p.folderColors = {}; });
 	const a = await mw.manager.openWindow();
 	await wait(1500);
 	const n = mw.groups.numberOf(a.win);
@@ -987,7 +987,7 @@ export async function windowColors() {
 	mw.scope.set(a.win, folder("Alpha"));
 	setActive(a.win);
 	check("choosing a folder's color needs a folder", !!app.commands.findCommand("multi-window:choose-window-color").checkCallback(true), true);
-	await mw.persistence.updatePrefs((p) => { p.folderColors.Alpha = "blue"; });
+	await mw.saved.prefs.update((p) => { p.folderColors.Alpha = "blue"; });
 	await wait(300);
 	check("a folder's own color wins", [color(), badge()], ["var(--color-blue)", "var(--color-blue)"]);
 	mw.scope.set(window, folder("Alpha"));
@@ -997,21 +997,21 @@ export async function windowColors() {
 	await wait(300);
 	check("and loses it again", document.documentElement.hasClass("mw-colored-window"), false);
 
-	await mw.persistence.updatePrefs((p) => { p.folderColors.Alpha = "none"; });
+	await mw.saved.prefs.update((p) => { p.folderColors.Alpha = "none"; });
 	await wait(300);
 	check("a folder can have no color", color(), null);
-	await mw.persistence.updatePrefs((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
+	await mw.saved.prefs.update((p) => { delete p.folderColors.Alpha; p.autoColors = false; });
 	await wait(300);
 	check("automatic colors can be turned off", color(), null);
 	check("the choice is saved", (await savedData()).prefs, { autoColors: false, folderColors: {}, windowZoom: {}, windowTheme: {}, focusMode: {}, homeNotes: {}, homeNotesOn: true, readingWindow: null, linkedScroll: [] });
 
-	await mw.persistence.updatePrefs((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
+	await mw.saved.prefs.update((p) => { p.autoColors = true; p.folderColors.Alpha = "green"; });
 	await app.fileManager.renameFile(folder("Alpha"), "Alpha2");
 	await wait(800);
 	check("a folder's color follows a rename", (await savedData()).prefs.folderColors, { Alpha2: "green" });
 	await app.fileManager.renameFile(folder("Alpha2"), "Alpha");
 	await wait(800);
-	await mw.persistence.updatePrefs((p) => { p.folderColors = {}; });
+	await mw.saved.prefs.update((p) => { p.folderColors = {}; });
 	setActive(window);
 	await closeWindows();
 }
@@ -1367,7 +1367,7 @@ export async function linkedScroll() {
 /** Sessions: every window saved under a name and opened again in one go. */
 export async function sessions() {
 	await closeWindows();
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.windowZoom = {};
 		p.readingWindow = null;
 		p.linkedScroll = [];
@@ -1387,7 +1387,7 @@ export async function sessions() {
 	const area = window.electron.remote.screen.getDisplayMatching(window.electronWindow.getBounds()).workArea;
 	const placed = { x: area.x + 40, y: area.y + 60, width: 700, height: 500 };
 	a.win.electronWindow.setBounds(placed);
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.windowZoom = { [na]: 1.25 };
 		p.readingWindow = nb;
 		p.linkedScroll = [1, na];
@@ -1399,7 +1399,7 @@ export async function sessions() {
 	await wait(300);
 	check("Save all windows as a session asks for a name", !!document.querySelector(".modal-container .modal input"), true);
 	document.querySelector(".modal-container .modal-close-button")?.click();
-	await mw.persistence.saveSession(mw.sessions.capture("Study"));
+	await mw.saved.sessions.save(mw.sessions.capture("Study"));
 	await wait(300);
 	const saved = (await savedData()).sessions?.[0];
 	check("it is in data.json", saved?.name, "Study");
@@ -1410,12 +1410,12 @@ export async function sessions() {
 
 	await closeWindows();
 	mw.scope.set(window, null);
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.windowZoom = {};
 		p.readingWindow = null;
 		p.linkedScroll = [];
 	});
-	const session = (await mw.persistence.sessions())[0];
+	const session = (await mw.saved.sessions.all())[0];
 	check("opening it reports no failures", await mw.sessions.open(session, false), 0);
 	await wait(1500);
 	const a2 = byNumber(na);
@@ -1447,11 +1447,11 @@ export async function sessions() {
 	check("Replace closes the open windows first", mw.manager.windows.all().map((m) => mw.groups.numberOf(m.win)).sort(), [na, shown].sort());
 	check("and gives the main window its folder", mw.scope.get(window)?.folder.path, "Alpha");
 
-	await mw.persistence.deleteSession("Study");
+	await mw.saved.sessions.delete("Study");
 	await wait(300);
 	check("a deleted session is gone", (await savedData()).sessions, []);
 	mw.scope.set(window, null);
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.windowZoom = {};
 		p.readingWindow = null;
 		p.linkedScroll = [];
@@ -1462,7 +1462,7 @@ export async function sessions() {
 /** Light or dark per window. */
 export async function windowTheme() {
 	await closeWindows();
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.windowTheme = {};
 	});
 	const a = await mw.manager.openWindow();
@@ -1524,7 +1524,7 @@ export async function windowTheme() {
 /** Focus mode per window: just the note. */
 export async function focusMode() {
 	await closeWindows();
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.focusMode = {};
 	});
 	const a = await mw.manager.openWindow();
@@ -1569,13 +1569,13 @@ export async function focusMode() {
 	check("in the main window too", [parts(window).ribbon, left.collapsed], [false, true]);
 	check("pop-outs are not changed", parts(a.win).ribbon, true);
 	// Obsidian copies the main window's body classes into pop-outs: the main window's marks must not reach them.
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.readingWindow = 1;
 		p.linkedScroll = [1];
 	});
 	await wait(300);
 	check("nor marked as the reading window or linked when the main window is", ["mw-reading-window", "mw-scroll-linked"].map((c) => a.win.document.documentElement.hasClass(c) || a.win.document.body.hasClass(c)), [false, false]);
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.readingWindow = null;
 		p.linkedScroll = [];
 	});
@@ -1655,7 +1655,7 @@ export async function scopedBacklinks() {
 /** Home note per folder: a window that starts showing a folder opens its home note. */
 export async function homeNotes() {
 	await closeWindows();
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.homeNotes = {};
 		p.homeNotesOn = true;
 	});
@@ -1672,7 +1672,7 @@ export async function homeNotes() {
 	const b = await openOn("Beta");
 	check("a folder with no home note leaves the tab empty", shownNotes(b), []);
 
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.homeNotes = { Alpha: "Alpha/Alpha note.md" };
 	});
 	const c = await openOn("Alpha");
@@ -1701,7 +1701,7 @@ export async function homeNotes() {
 	check("they can be turned off", (await savedData()).prefs.homeNotesOn, false);
 	const e = await openOn("Alpha");
 	check("then a window opened on a folder stays empty", shownNotes(e), []);
-	await mw.persistence.updatePrefs((p) => {
+	await mw.saved.prefs.update((p) => {
 		p.homeNotes = {};
 		p.homeNotesOn = true;
 	});

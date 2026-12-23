@@ -1,7 +1,7 @@
 import { App, Component, Notice, OpenViewState, parseLinktext, Plugin, TFile } from "obsidian";
 import { PREFS_CHANGE_EVENT } from "./events";
 import { wrapMethod } from "./internals/patch";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { WindowGroups } from "./windowGroups";
 import { editorLeafOf, showWindow } from "./windowHotkeys";
 import type { WindowManager } from "./windowManager";
@@ -23,7 +23,7 @@ export class ReadingWindow extends Component {
 		private app: App,
 		private manager: WindowManager,
 		private groups: WindowGroups,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -52,11 +52,11 @@ export class ReadingWindow extends Component {
 
 	/** The reading window's number, or null if there is none. */
 	number(): number | null {
-		return this.persistence.prefs().readingWindow;
+		return this.saved.prefs.get().readingWindow;
 	}
 
 	async setNumber(number: number | null): Promise<void> {
-		await this.persistence.updatePrefs((p) => {
+		await this.saved.prefs.update((p) => {
 			p.readingWindow = number;
 		});
 	}

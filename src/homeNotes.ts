@@ -2,7 +2,7 @@ import { App, Component, FuzzySuggestModal, Notice, Plugin, TFile } from "obsidi
 import { SCOPE_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { homeNoteFor } from "./paths";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import { editorLeafOf } from "./windowHotkeys";
 import type { WindowManager } from "./windowManager";
 
@@ -17,7 +17,7 @@ export class HomeNotes extends Component {
 		private app: App,
 		private manager: WindowManager,
 		private scope: FolderScope,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -29,13 +29,13 @@ export class HomeNotes extends Component {
 	/** The home note of `folder`, or null. */
 	homeOf(folder: string): TFile | null {
 		const files = this.app.vault.getMarkdownFiles().map((f) => f.path);
-		const path = homeNoteFor(folder, files, this.persistence.prefs().homeNotes[folder] ?? null);
+		const path = homeNoteFor(folder, files, this.saved.prefs.get().homeNotes[folder] ?? null);
 		const file = path ? this.app.vault.getAbstractFileByPath(path) : null;
 		return file instanceof TFile ? file : null;
 	}
 
 	private async openHome(win: Window): Promise<void> {
-		if (!this.persistence.prefs().homeNotesOn || win.closed) return;
+		if (!this.saved.prefs.get().homeNotesOn || win.closed) return;
 		const folder = this.scope.get(win)?.folder;
 		if (!folder) return;
 		const leaf = editorLeafOf(this.manager, win);
@@ -46,7 +46,7 @@ export class HomeNotes extends Component {
 	}
 }
 
-export function addHomeNoteCommands(plugin: Plugin, scope: FolderScope, persistence: Persistence): void {
+export function addHomeNoteCommands(plugin: Plugin, scope: FolderScope, saved: Saved): void {
 	plugin.addCommand({
 		id: "choose-home-note",
 		name: "Choose the home note of this window's folder",
@@ -55,8 +55,8 @@ export function addHomeNoteCommands(plugin: Plugin, scope: FolderScope, persiste
 			if (!folder) return false;
 			if (!checking) {
 				new HomeSuggestModal(plugin.app, folder.path, (note) => {
-					void persistence
-						.updatePrefs((p) => {
+					void saved
+						.prefs.update((p) => {
 							if (note) p.homeNotes[folder.path] = note.path;
 							else delete p.homeNotes[folder.path];
 						})
@@ -76,13 +76,13 @@ export function addHomeNoteCommands(plugin: Plugin, scope: FolderScope, persiste
 		id: "toggle-home-notes",
 		name: "Turn folder home notes on or off",
 		callback: () => {
-			void persistence
-				.updatePrefs((p) => {
+			void saved
+				.prefs.update((p) => {
 					p.homeNotesOn = !p.homeNotesOn;
 				})
 				.then(() =>
 					new Notice(
-						persistence.prefs().homeNotesOn
+						saved.prefs.get().homeNotesOn
 							? "Multi Window: windows opening on a folder open its home note."
 							: "Multi Window: windows opening on a folder no longer open its home note.",
 					),

@@ -28,7 +28,8 @@ flowchart TD
         manager["WindowManager<br/>builds and sizes sidebars"]
         scope["FolderScope<br/>one folder per window"]
         groups["WindowGroups<br/>combined windows"]
-        persistence["Persistence<br/>what is remembered"]
+        persistence["Persistence<br/>windows after a restart"]
+        saved["Saved<br/>layouts, sessions,<br/>templates, choices"]
     end
 
     subgraph base["Foundations"]
@@ -58,6 +59,7 @@ Dependencies point down. A feature may use the core and the foundations; the cor
 | Core | Windows, their folders, combined windows, saved state | Knows nothing about features |
 | Pure logic | Math and parsing | No `obsidian` import at runtime, so Node can test it |
 | Store | `data.json` | The only code that reads or writes it |
+| `Saved` | What the user saved or chose, one class per kind: layouts, sessions, templates, choices | Features change saved data only through it |
 | `internals/` | Undocumented Obsidian and Electron APIs | The only place they are touched; never throws |
 
 ## Design decisions
@@ -156,7 +158,6 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 ## Known limits
 
-- `Persistence` owns several unrelated kinds of saved data (windows, layouts, sessions, templates, choices). Each could be its own slice over the store.
 - Events carry only the window that changed, so listeners re-read the state they care about.
 - Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
 - There is no settings tab: every choice is a command.

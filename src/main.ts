@@ -3,7 +3,10 @@ import { Core, loadFeatures } from "./feature";
 import { features } from "./features";
 import { FileTreeView } from "./fileTreeView";
 import { FolderScope } from "./folderScope";
+import { PREFS_CHANGE_EVENT } from "./events";
 import { Persistence } from "./persistence";
+import { Saved } from "./saved";
+import { Store } from "./store";
 import { Sessions } from "./sessions";
 import { WindowGroups } from "./windowGroups";
 import { WindowManager } from "./windowManager";
@@ -18,6 +21,7 @@ export default class MultiWindowPlugin extends Plugin {
 	manager!: WindowManager;
 	scope!: FolderScope;
 	groups!: WindowGroups;
+	saved!: Saved;
 	persistence!: Persistence;
 	sessions!: Sessions;
 
@@ -33,9 +37,12 @@ export default class MultiWindowPlugin extends Plugin {
 		this.scope = this.addChild(new FolderScope(this.app, this.manager));
 		// Windows combined into one, switched with the numbers on the ribbon.
 		this.groups = this.addChild(new WindowGroups(this.app, this.manager, this.scope));
+		// data.json, and what the user saved or chose in it.
+		const store = new Store({ load: () => this.loadData(), save: (data) => this.saveData(data) });
+		this.saved = new Saved(store, () => this.app.workspace.trigger(PREFS_CHANGE_EVENT, window));
 		// Remember each window's folder, lock, collapsed sidebars and combined windows across restarts.
-		this.persistence = this.addChild(new Persistence(this.app, this, this.manager, this.scope, this.groups));
-		this.sessions = new Sessions(this.app, this.manager, this.groups, this.scope, this.persistence);
+		this.persistence = this.addChild(new Persistence(this.app, store, this.saved, this.manager, this.scope, this.groups));
+		this.sessions = new Sessions(this.app, this.manager, this.groups, this.scope, this.saved);
 
 		const core: Core = {
 			app: this.app,
@@ -43,7 +50,7 @@ export default class MultiWindowPlugin extends Plugin {
 			manager: this.manager,
 			scope: this.scope,
 			groups: this.groups,
-			persistence: this.persistence,
+			saved: this.saved,
 			sessions: this.sessions,
 			openNewWindow: () => this.openNewWindow(),
 			openFolderWindow: (folder) => this.openFolderWindow(folder),

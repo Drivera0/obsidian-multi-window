@@ -1,7 +1,7 @@
 import { App, Component, Notice, Plugin } from "obsidian";
 import { nextZoom } from "./colors";
 import { GROUP_CHANGE_EVENT, PREFS_CHANGE_EVENT } from "./events";
-import type { Persistence } from "./persistence";
+import type { Saved } from "./saved";
 import type { WindowGroups } from "./windowGroups";
 import type { WindowManager } from "./windowManager";
 
@@ -19,7 +19,7 @@ export class WindowZoom extends Component {
 		private app: App,
 		private manager: WindowManager,
 		private groups: WindowGroups,
-		private persistence: Persistence,
+		private saved: Saved,
 	) {
 		super();
 	}
@@ -43,13 +43,13 @@ export class WindowZoom extends Component {
 	}
 
 	zoomOf(number: number): number {
-		return this.persistence.prefs().windowZoom[String(number)] ?? 1;
+		return this.saved.prefs.get().windowZoom[String(number)] ?? 1;
 	}
 
 	/** Change the zoom of window `number` to `to(its zoom)`, worked out when saved (so quick presses add up). Returns the new zoom. */
 	async changeZoom(number: number, to: (zoom: number) => number): Promise<number> {
 		let next = 1;
-		await this.persistence.updatePrefs((p) => {
+		await this.saved.prefs.update((p) => {
 			const key = String(number);
 			next = to(p.windowZoom[key] ?? 1);
 			if (Math.abs(next - 1) < 0.001) delete p.windowZoom[key];
