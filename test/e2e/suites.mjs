@@ -9,6 +9,7 @@ export const PRELUDE = `
 const mw = app.plugins.plugins[ID];
 const results = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const isMac = navigator.platform.startsWith("Mac");
 /** Wait until fn() returns something truthy (polls; gives up after ms and returns the last value). */
 const until = async (fn, ms = 10000) => {
 	let v;
@@ -329,7 +330,8 @@ export async function persistenceVerifyFlipped() {
 	]);
 	const beta = mw.manager.windows.all().find((m) => mw.scope.get(m.win)?.folder.path === "Beta");
 	beta.win.close();
-	await wait(4500);
+	// Forgotten 3 seconds after Obsidian reports the window closed, which macOS does later than Windows.
+	await until(async () => (await savedData()).windows.length === 1, 15000);
 	check("a closed window is forgotten", (await savedData()).windows.map((w) => w.scope?.path ?? null), ["Alpha/Sub"]);
 }
 
@@ -1173,9 +1175,9 @@ export async function scopedSwitcher() {
 	await wait(400);
 	check("its button suggests the whole vault", notes(await type(p, "note")), ["Alpha note", "Beta note"]);
 	check("and the bar says so", p.querySelector(".mw-switcher-scope")?.textContent, "Whole vault");
-	p.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", ctrlKey: true, shiftKey: true, bubbles: true }));
+	p.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", ctrlKey: !isMac, metaKey: isMac, shiftKey: true, bubbles: true }));
 	await wait(400);
-	check("Ctrl+Shift+A goes back to the folder", notes(await type(p, "note")), ["Alpha note"]);
+	check("Ctrl+Shift+A (Cmd on macOS) goes back to the folder", notes(await type(p, "note")), ["Alpha note"]);
 	await close(p);
 
 	p = await open(window);
@@ -1210,7 +1212,11 @@ export async function windowZoom() {
 	check("in steps", zoomOf(a.win), "1.5");
 	check("saved for its window number", (await savedData()).prefs.windowZoom, { [n]: 1.5 });
 
-	// Clicks still land where they should in a zoomed window.
+	// Clicks still land where they should in a zoomed window. Without its sidebars, so
+	// the editor has room on a small screen too (1024 wide at 150% leaves 680).
+	mw.manager.setCollapsed(a, "left", true, false);
+	mw.manager.setCollapsed(a, "right", true, false);
+	await wait(500);
 	const cm = leaf.view.editor.cm;
 	const pos = 5;
 	const at = cm.coordsAtPos(pos);

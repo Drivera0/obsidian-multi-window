@@ -9,11 +9,27 @@ import { internal, warnOnce } from "./shared";
 interface FollowingView {
 	file: TFile | null;
 	loadFile: (file: TFile | null) => unknown;
+	/** Obsidian 1.12 and earlier: called when a note is opened anywhere in the app. */
+	onFileOpen?: unknown;
 }
 
 type BoundGetter = (this: unknown) => boolean;
 
-const followPatches = new WeakMap<object, { originalBound: (view: object) => boolean; undo: () => void }>();
+/** Whether a view's leaf is pinned or linked, as Obsidian 1.12 and earlier check it. */
+function leafIsBound(view: object): boolean {
+	const leaf = internal<{ group?: unknown; pinned?: unknown }>((view as { leaf?: unknown }).leaf);
+	return !!(leaf?.group || leaf?.pinned);
+}
+
+const followPatches = new WeakMap<
+	object,
+	{
+		originalBound: (view: object) => boolean;
+		undo: () => void;
+		/** How we load a note into the view, where that differs from calling its `loadFile`. */
+		load?: (file: TFile | null) => unknown;
+	}
+>();
 
 /** The `isLeafBoundToFile` getter of a view's class, if it has one. */
 function boundGetter(view: object): BoundGetter | null {
@@ -39,14 +55,38 @@ export function followOwnWindow(view: unknown, isForeign: () => boolean): boolea
 	if (!v) return false;
 	if (followPatches.has(v)) return true;
 	try {
+		if (typeof v.loadFile !== "function") return false;
 		const getter = boundGetter(v);
-		if (!getter || typeof v.loadFile !== "function") return false;
-		const undo = replaceProperty(v, "isLeafBoundToFile", (before) => ({
-			get: (self) => !!before.get(self) || isForeign(),
-			set: before.set,
-		}));
+		if (getter) {
+			const undo = replaceProperty(v, "isLeafBoundToFile", (before) => ({
+				get: (self) => !!before.get(self) || isForeign(),
+				set: before.set,
+			}));
+			if (!undo) return false;
+			followPatches.set(v, { originalBound: (x) => !!getter.call(x), undo: () => undo() });
+			return true;
+		}
+		// Obsidian 1.12 and earlier have no such getter: the view's `onFileOpen`
+		// checks its leaf itself (`leaf.group || leaf.pinned`), then calls
+		// `loadFile`. Obsidian holds on to `onFileOpen` itself, so wrapping it
+		// on the view changes nothing; `loadFile` it looks up at each call.
+		// Skip the loads that come while another window is active, except ours.
+		if (typeof v.onFileOpen !== "function") return false;
+		let ours = false;
+		const undo = wrapMethod(v, "loadFile", (call) => (isForeign() && !ours ? Promise.resolve(false) : call()));
 		if (!undo) return false;
-		followPatches.set(v, { originalBound: (x) => !!getter.call(x), undo: () => undo() });
+		followPatches.set(v, {
+			originalBound: leafIsBound,
+			undo,
+			load: (file) => {
+				ours = true;
+				try {
+					return v.loadFile?.(file);
+				} finally {
+					ours = false;
+				}
+			},
+		});
 		return true;
 	} catch (err) {
 		warnOnce("View.isLeafBoundToFile", err);
@@ -71,7 +111,7 @@ export function showFileInView(view: object, file: TFile | null): void {
 	const patch = followPatches.get(view);
 	if (!v || !patch || patch.originalBound(view) || v.file === file || typeof v.loadFile !== "function") return;
 	try {
-		Promise.resolve(v.loadFile(file)).catch((err: unknown) => warnOnce("View.loadFile", err));
+		Promise.resolve(patch.load ? patch.load(file) : v.loadFile(file)).catch((err: unknown) => warnOnce("View.loadFile", err));
 	} catch (err) {
 		warnOnce("View.loadFile", err);
 	}

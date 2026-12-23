@@ -44,14 +44,27 @@ jobs:
         run: npm run check:release -- --audit
 
   e2e:
-    # Every feature in a real Obsidian, across restarts (test/e2e). Windows,
-    # because that is where the suite is run before each release.
-    name: End-to-end tests (Obsidian on Windows)
-    runs-on: windows-latest
+    # Every feature in a real Obsidian, across restarts (test/e2e), on each
+    # desktop system the plugin supports, and on the last Obsidian from before
+    # declarative settings (1.13), where the settings page is drawn by display().
+    name: End-to-end tests (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 1.15.1: the oldest Obsidian the whole suite is run on.
+          - { name: "Obsidian 1.15.1 on Windows", os: windows-latest, obsidian: "1.15.1" }
+          - { name: "Obsidian 1.15.1 on macOS", os: macos-latest, obsidian: "1.15.1" }
+          - { name: "Obsidian 1.15.1 on Linux", os: ubuntu-latest, obsidian: "1.15.1" }
+          - { name: "Obsidian 1.12.7 on Windows", os: windows-latest, obsidian: "1.12.7" }
     env:
-      # The oldest Obsidian the suite is run on. Its installer is a public release asset.
-      OBSIDIAN_VERSION: "1.15.1"
+      # Installers are public release assets of obsidianmd/obsidian-releases.
+      OBSIDIAN_VERSION: ${{ matrix.obsidian }}
+      GH_TOKEN: ${{ github.token }}
+      E2E_APP: installer
+      E2E_ONLY: ${{ matrix.only }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,24 +72,51 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Install Obsidian
+      - run: npm run build
+
+      - name: Install Obsidian (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $installer = "Obsidian-$env:OBSIDIAN_VERSION.exe"
           gh release download "v$env:OBSIDIAN_VERSION" --repo obsidianmd/obsidian-releases --pattern $installer --dir $env:RUNNER_TEMP
           Start-Process -FilePath (Join-Path $env:RUNNER_TEMP $installer) -ArgumentList "/S" -Wait
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Obsidian\Obsidian.exe")) { throw "Obsidian did not install" }
-      - name: Use a desktop-sized screen
+      - name: Use a desktop-sized screen (Windows)
         # The runner's screen is 1024x768. Windows open smaller than the tests
         # expect, and a zoomed window's editor is too narrow to click in.
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::PrimaryScreen.Bounds | Format-List Width, Height
+
+      - name: Install Obsidian (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          gh release download "v$OBSIDIAN_VERSION" --repo obsidianmd/obsidian-releases --pattern "Obsidian-$OBSIDIAN_VERSION.dmg" --dir "$RUNNER_TEMP"
+          hdiutil attach -nobrowse -quiet -mountpoint "$RUNNER_TEMP/obsidian-dmg" "$RUNNER_TEMP/Obsidian-$OBSIDIAN_VERSION.dmg"
+          cp -R "$RUNNER_TEMP/obsidian-dmg/Obsidian.app" /Applications/
+          hdiutil detach -quiet "$RUNNER_TEMP/obsidian-dmg"
+          test -x /Applications/Obsidian.app/Contents/MacOS/Obsidian
+          system_profiler SPDisplaysDataType | grep -i resolution || true
+
+      - name: Install Obsidian (Linux)
+        # With a virtual screen and a window manager: without one, windows cannot be moved or sized.
+        if: runner.os == 'Linux'
+        run: |
+          gh release download "v$OBSIDIAN_VERSION" --repo obsidianmd/obsidian-releases --pattern "obsidian_${OBSIDIAN_VERSION}_amd64.deb" --dir "$RUNNER_TEMP"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "$RUNNER_TEMP/obsidian_${OBSIDIAN_VERSION}_amd64.deb" xvfb openbox
+          command -v obsidian
+
       - name: End-to-end tests
-        run: npm run test:e2e
+        if: runner.os != 'Linux'
+        run: node test/e2e/run.mjs
+      - name: End-to-end tests (Linux)
+        if: runner.os == 'Linux'
+        # GitHub's Linux runners do not allow Chromium's sandbox.
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" bash -c "openbox & sleep 2; node test/e2e/run.mjs"
         env:
-          E2E_APP: installer
+          E2E_ARGS: --no-sandbox

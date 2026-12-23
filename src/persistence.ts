@@ -27,6 +27,8 @@ const FORGET_CLOSED_MS = 3000;
  */
 export class Persistence extends Component {
 	private byWindow = new Map<Window, SavedWindow>();
+	/** Windows that are closing or closed: never saved again. */
+	private closing = new WeakSet<Window>();
 	/** Saved windows not matched to a live window yet (only during startup). */
 	private pending = new Set<SavedWindow>();
 	private restoring = false;
@@ -73,6 +75,9 @@ export class Persistence extends Component {
 		// timer runs, so their entries are kept for the next start.
 		this.registerEvent(
 			workspace.on("window-close", (_w, win) => {
+				// Should the window still be in the layout when the next snapshot
+				// runs, it must not be saved again as a new window.
+				this.closing.add(win);
 				const entry = this.byWindow.get(win);
 				if (!entry) return;
 				this.byWindow.delete(win);
@@ -159,6 +164,7 @@ export class Persistence extends Component {
 		const main = this.scope.get(window);
 		this.store.data.main.scope = main ? { path: main.folder.path, locked: main.locked } : null;
 		for (const m of this.manager.windows.all()) {
+			if (this.closing.has(m.win)) continue;
 			let entry = this.byWindow.get(m.win);
 			if (!entry) {
 				entry = { leafIds: [], scope: null, collapsed: { left: false, right: false } };

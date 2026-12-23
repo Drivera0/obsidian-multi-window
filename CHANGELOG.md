@@ -14,6 +14,16 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-22
+
+### Changed
+
+- The end-to-end tests now run on Windows, macOS and Linux, and on Obsidian 1.12.7 as well as 1.15.1.
+
+### Fixed
+
+- On Obsidian 1.12, the outline, backlinks and outgoing links panels of one window no longer switch to a note opened in another window.
+
 ## [0.25.0] - 2026-12-22
 
 ### Added
@@ -409,7 +419,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.1...HEAD
+[0.25.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.0...0.25.1
 [0.25.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.1...0.25.0
 [0.24.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.0...0.24.1
 [0.24.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.9...0.24.0
