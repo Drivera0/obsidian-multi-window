@@ -330,7 +330,8 @@ export async function persistenceVerifyFlipped() {
 	]);
 	const beta = mw.manager.windows.all().find((m) => mw.scope.get(m.win)?.folder.path === "Beta");
 	beta.win.close();
-	await wait(4500);
+	// Forgotten 3 seconds after Obsidian reports the window closed, which macOS does later than Windows.
+	await until(async () => (await savedData()).windows.length === 1, 15000);
 	check("a closed window is forgotten", (await savedData()).windows.map((w) => w.scope?.path ?? null), ["Alpha/Sub"]);
 }
 

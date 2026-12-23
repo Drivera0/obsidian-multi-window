@@ -170,8 +170,8 @@ Trade-off: two short drawing paths instead of one. The end-to-end suite runs bot
 
 The split between pure logic and Obsidian code exists for the first row: anything that can be decided without Obsidian is a plain function, so it can be tested in milliseconds. The rest can only be trusted in the real app, which is what the end-to-end suite is for.
 
-CI runs the whole end-to-end suite four times: on Windows, macOS and Linux with Obsidian 1.15.1, and on Windows with Obsidian 1.12.7, the last version from before declarative settings. Each has caught something the others did not: a small screen on the Windows and macOS runners, a window that macOS reports closed while it is still in the layout, and panels that Obsidian 1.12 loads through a different method than later versions.
+CI runs the whole end-to-end suite four times: on Windows, macOS and Linux with Obsidian 1.15.1, and on Windows with Obsidian 1.12.7, the last version from before declarative settings. Each has caught something the others did not: a small screen on the Windows and macOS runners, macOS reporting a closed window later than a test waited for, and a bug on Obsidian 1.12, which loads a panel's note through a different method than later versions.
 
 ## Known limits
 
-- The oldest Obsidian the suite runs on is 1.12.7. The plugin's manifest allows 1.7.2 and later; 1.7 to 1.11 are not tested.
+- The oldest Obsidian the suite runs on is 1.12.7. The plugin's manifest allows 1.7.2 and later, and 1.7 to 1.11 are not tested: a trial run on 1.7.7 loaded the plugin and passed the first two suites, then stopped responding in the third.

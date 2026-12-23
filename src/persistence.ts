@@ -75,8 +75,8 @@ export class Persistence extends Component {
 		// timer runs, so their entries are kept for the next start.
 		this.registerEvent(
 			workspace.on("window-close", (_w, win) => {
-				// On macOS the window is still in the layout for a moment after this
-				// event: without this, the next snapshot would save it again.
+				// Should the window still be in the layout when the next snapshot
+				// runs, it must not be saved again as a new window.
 				this.closing.add(win);
 				const entry = this.byWindow.get(win);
 				if (!entry) return;

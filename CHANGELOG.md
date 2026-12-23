@@ -16,10 +16,13 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [0.25.1] - 2026-12-22
 
+### Changed
+
+- The end-to-end tests now run on Windows, macOS and Linux, and on Obsidian 1.12.7 as well as 1.15.1.
+
 ### Fixed
 
 - On Obsidian 1.12 and earlier, the outline, backlinks and outgoing links panels of one window no longer switch to a note opened in another window.
-- On macOS, a window you close is forgotten right away, instead of leaving an entry in the plugin's saved data until the next restart.
 
 ## [0.25.0] - 2026-12-22
 
