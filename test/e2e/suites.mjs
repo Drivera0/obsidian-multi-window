@@ -306,7 +306,6 @@ export async function persistenceSetup() {
 
 /** Phase 5, after a restart: each window got its folder, lock and sidebars back. */
 export async function persistenceVerify() {
-	results.push({ name: "DEBUG " + JSON.stringify({ saved: (await savedData()).windows.map((w) => [w.scope?.path ?? null, w.leafIds]), live: mw.manager.windows.all().map((m) => mw.manager.windows.leavesIn(m.container).map((l) => l.id)), wins: mw.manager.windows.all().length }), ok: true }); // DEBUG-TEMP
 	await until(() => windowState().length === 2 && windowState().every((w) => w.scope));
 	await wait(1000);
 	const state = windowState().sort((x, y) => String(x.scope).localeCompare(String(y.scope)));
@@ -392,7 +391,7 @@ export async function windowGroups() {
 	check("and its folder", mw.scope.get(a.win)?.folder.path, "Alpha");
 	check("and its open right sidebar", mw.manager.isCollapsed(mw.manager.windows.of(a.win), "right"), false);
 	check("badges follow", badges(a), ["*2", "3"]);
-	check("switching back to a window it already showed is instant (under 50 ms)", switchMs < 50, true);
+	check("switching back to a window it already showed is instant (under 50 ms)", switchMs < 50 ? "instant" : Math.round(switchMs) + " ms", "instant");
 	check("window 2's folders came back with it", open(expA(), "Alpha"), true);
 
 	[...a.win.document.querySelectorAll(".mw-window-badge")].find((x) => x.textContent === "3").click();
