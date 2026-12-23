@@ -14,6 +14,17 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-22
+
+### Changed
+
+- The end-to-end tests also run on Obsidian 1.7.7, the oldest version the plugin supports, and passed once on 1.8.10, 1.9.14, 1.10.6 and 1.11.7.
+- A test suite that does not finish, or a test Obsidian that does not start, now fails with where it stopped instead of hanging.
+
+### Fixed
+
+- On Obsidian 1.7, windows get their folders and sidebars back after a restart. Obsidian 1.7 can stop saving its window layout once pop-out windows have been closed, and then restores windows the plugin does not recognise; the plugin now saves that layout itself there.
+
 ## [0.25.1] - 2026-12-22
 
 ### Changed
@@ -419,7 +430,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.1...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.2...HEAD
+[0.25.2]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.1...0.25.2
 [0.25.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.25.0...0.25.1
 [0.25.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.1...0.25.0
 [0.24.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.0...0.24.1

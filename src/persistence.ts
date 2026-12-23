@@ -1,7 +1,7 @@
-import { App, Component, TFolder } from "obsidian";
+import { App, Component, TFolder, requireApiVersion } from "obsidian";
 import { GROUP_CHANGE_EVENT, SCOPE_CHANGE_EVENT, SIDEBAR_TOGGLE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
-import { getLeafId } from "./internals/workspace";
+import { getLeafId, saveLayoutNow } from "./internals/workspace";
 import type { SavedScope, SavedWindow, Side } from "./savedData";
 import type { Saved } from "./saved";
 import type { Store } from "./store";
@@ -213,6 +213,12 @@ export class Persistence extends Component {
 	}
 
 	private save(): Promise<void> {
+		// Windows are found again by the leaf ids in Obsidian's own saved layout,
+		// so that has to be as recent as ours. Obsidian 1.7 can stop saving its
+		// layout once pop-out windows have been closed (seen in the end-to-end
+		// tests: the file stayed as it was, with windows closed long before), and
+		// a restart then brings back those windows, which nothing here matches.
+		if (!requireApiVersion("1.8.0")) saveLayoutNow(this.app.workspace);
 		return this.store.write();
 	}
 }

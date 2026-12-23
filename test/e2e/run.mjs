@@ -18,6 +18,7 @@
 //                  profile, so the tests run on what you run.
 //   E2E_ARGS       extra arguments for Obsidian, separated by spaces
 //                  (e.g. --no-sandbox, on Linux machines that need it)
+//   E2E_SUITE_MS   how long one suite may take, in milliseconds (default 120000)
 //   E2E_SHOW=1     show the test Obsidian's windows. By default they are
 //                  invisible (fully transparent, off the taskbar, ignoring the
 //                  mouse and never taking focus), so you can keep working.
@@ -198,6 +199,12 @@ function makeVault(root) {
 let child = null;
 
 async function start(userData) {
+	// Open the test vault, not the vault picker. Obsidian 1.7 forgets that the
+	// vault was open when its main window is closed, which is how quit() leaves.
+	const list = join(userData, "obsidian.json");
+	const known = JSON.parse(readFileSync(list, "utf8"));
+	for (const v of Object.values(known.vaults ?? {})) v.open = true;
+	writeFileSync(list, JSON.stringify(known));
 	const extra = (process.env.E2E_ARGS ?? "").split(" ").filter(Boolean);
 	child = spawn(obsidianPath(), [`--user-data-dir=${userData}`, `--remote-debugging-port=${PORT}`, ...extra], { stdio: "ignore" });
 	child.on("error", (err) => {
@@ -208,12 +215,13 @@ async function start(userData) {
 		await sleep(500);
 		const session = await connectMain(PORT).catch(() => null);
 		if (!session) continue;
-		await session.evaluate(QUIET).catch(() => undefined);
-		const ready = await session.evaluate("!!(app.workspace && app.workspace.layoutReady)").catch(() => false);
+		await session.evaluate(QUIET, 5000).catch(() => undefined);
+		const ready = await session.evaluate("!!(app.workspace && app.workspace.layoutReady)", 5000).catch(() => false);
 		if (ready) return session;
 		session.close();
 	}
-	throw new Error("Obsidian did not start");
+	const targets = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json(), () => null);
+	throw new Error(`Obsidian did not start. Its windows: ${JSON.stringify(targets?.map((t) => ({ type: t.type, url: t.url, title: t.title })))}`);
 }
 
 async function enablePlugin(session) {
@@ -225,17 +233,44 @@ async function enablePlugin(session) {
 	})()`);
 	if (!ok) throw new Error(`plugin ${ID} did not load`);
 	// The trust dialog may have opened while we were connecting.
-	await session.evaluate(QUIET).catch(() => undefined);
+	await session.evaluate(QUIET, 5000).catch(() => undefined);
 }
+
+/**
+ * Wait until Obsidian has written its window layout to disk: every pop-out
+ * window that is open, and no other. Obsidian saves it a few seconds after a
+ * change, and Obsidian 1.7 does not save it again when it quits, so quitting
+ * straight after a suite would bring back the windows of a moment earlier.
+ */
+const LAYOUT_SAVED = `(async () => {
+	const live = new Map();
+	app.workspace.iterateAllLeaves((l) => {
+		const c = l.getContainer();
+		if (c.win === window) return;
+		if (!live.has(c)) live.set(c, []);
+		if (l.id) live.get(c).push(l.id);
+	});
+	const ids = [...live.values()].flat();
+	app.workspace.requestSaveLayout();
+	for (const end = Date.now() + 10000; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) {
+		const text = await app.vault.adapter.read(app.vault.configDir + "/workspace.json").catch(() => "");
+		let saved = null;
+		try { saved = JSON.parse(text); } catch {}
+		if (saved && (saved.floating?.children?.length ?? 0) === live.size && ids.every((id) => text.includes(id))) return true;
+	}
+	return false;
+})()`;
 
 /**
  * Quit the test Obsidian like a user would: by closing its main window, or
  * on macOS, where that leaves the app running, with its Quit command.
  */
 async function quit(session) {
+	const layoutSaved = await session.evaluate(LAYOUT_SAVED, 15000).catch(() => false);
+	if (layoutSaved !== true) console.log("  (Obsidian had not saved its window layout before this restart)");
 	const exited = new Promise((r) => child.once("exit", r));
 	const leave = process.platform === "darwin" ? "window.electron.remote.app.quit()" : "window.close()";
-	await session.evaluate(`setTimeout(() => ${leave}, 100), true`).catch(() => undefined);
+	await session.evaluate(`setTimeout(() => ${leave}, 100), true`, 5000).catch(() => undefined);
 	session.close();
 	const timedOut = await Promise.race([exited.then(() => false), sleep(15000).then(() => true)]);
 	if (timedOut) child.kill();
@@ -249,13 +284,38 @@ async function quit(session) {
 /** Wait until the plugin has loaded and restored its windows after a start. */
 async function settle(session) {
 	for (let i = 0; i < 40; i++) {
-		if (await session.evaluate(`!!app.plugins.plugins[${JSON.stringify(ID)}]`).catch(() => false)) break;
+		if (await session.evaluate(`!!app.plugins.plugins[${JSON.stringify(ID)}]`, 5000).catch(() => false)) break;
 		await sleep(250);
 	}
 	await sleep(3000);
 }
 
+/** How long one suite may take. The slowest takes about 20 seconds. */
+const SUITE_MS = Number(process.env.E2E_SUITE_MS ?? 120000);
+/** After this many suites that did not finish, the run stops. */
+const MAX_STUCK = 3;
+let stuck = 0;
+
+const within = (promise, ms) => Promise.race([promise, sleep(ms).then(() => within.LATE)]);
+within.LATE = Symbol("late");
+
+/**
+ * Run one suite. A suite that does not finish in time is reported as failed,
+ * with the checks it did get through, instead of holding up the run forever.
+ */
 async function runSuite(session, name) {
+	const done = await within(evaluateSuite(session, name), SUITE_MS);
+	if (done !== within.LATE) return done;
+	stuck++;
+	// What it got through, if Obsidian still answers.
+	const partial = await within(session.evaluate(`JSON.parse(JSON.stringify(window.__e2eResults ?? [], (k, v) => (v && typeof v === "object" && "vault" in v && "path" in v ? v.path : v)))`).catch(() => null), 5000);
+	const got = Array.isArray(partial) ? partial : [];
+	const where = got.length ? `after "${got[got.length - 1].name}"` : "before its first check";
+	const answers = Array.isArray(partial) ? "Obsidian still answers" : "Obsidian stopped answering";
+	return [...got, { name: `did not finish in ${SUITE_MS / 1000} seconds: stopped ${where} (${answers})`, ok: false }];
+}
+
+async function evaluateSuite(session, name) {
 	const fn = suites[name];
 	const expression = `(async () => {
 		const ID = ${JSON.stringify(ID)};
@@ -297,6 +357,11 @@ async function main() {
 					console.log(`  ✗ ${r.name}`);
 					if ("expected" in r) console.log(`      expected ${JSON.stringify(r.expected)}\n      actual   ${JSON.stringify(r.actual)}`);
 				}
+			}
+			if (stuck >= MAX_STUCK) {
+				console.log(`\n${stuck} suites did not finish: stopping here.`);
+				failed++;
+				break;
 			}
 		}
 	} finally {
