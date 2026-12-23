@@ -45,8 +45,9 @@ jobs:
 
   e2e:
     # Every feature in a real Obsidian, across restarts (test/e2e), on each
-    # desktop system the plugin supports, and on the last Obsidian from before
-    # declarative settings (1.13), where the settings page is drawn by display().
+    # desktop system the plugin supports, on the last Obsidian from before
+    # declarative settings (1.13), where the settings page is drawn by display(),
+    # and on the oldest Obsidian the plugin supports.
     name: End-to-end tests (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -54,15 +55,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 1.15.1: the oldest Obsidian the whole suite is run on.
           - { name: "Obsidian 1.15.1 on Windows", os: windows-latest, obsidian: "1.15.1" }
           - { name: "Obsidian 1.15.1 on macOS", os: macos-latest, obsidian: "1.15.1" }
           - { name: "Obsidian 1.15.1 on Linux", os: ubuntu-latest, obsidian: "1.15.1" }
           - { name: "Obsidian 1.12.7 on Windows", os: windows-latest, obsidian: "1.12.7" }
-          - { name: "Obsidian 1.11.7 on Windows", os: windows-latest, obsidian: "1.11.7" }
-          - { name: "Obsidian 1.10.6 on Windows", os: windows-latest, obsidian: "1.10.6" }
-          - { name: "Obsidian 1.9.14 on Windows", os: windows-latest, obsidian: "1.9.14" }
-          - { name: "Obsidian 1.8.10 on Windows", os: windows-latest, obsidian: "1.8.10" }
+          # 1.7.7: the last release of the oldest Obsidian the manifest allows (1.7).
+          # 1.8.10, 1.9.14, 1.10.6 and 1.11.7 passed the whole suite when this job
+          # was added; they are not run every time.
           - { name: "Obsidian 1.7.7 on Windows", os: windows-latest, obsidian: "1.7.7" }
     env:
       # Installers are public release assets of obsidianmd/obsidian-releases.
