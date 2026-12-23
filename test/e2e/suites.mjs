@@ -1803,3 +1803,102 @@ export async function scopedBases() {
 	await closeWindows();
 	await app.vault.delete(file);
 }
+
+export async function settingsTab() {
+	await closeWindows();
+	await mw.saved.prefs.update((p) => {
+		p.autoColors = true;
+		p.homeNotesOn = true;
+		p.folderColors = { Alpha: "blue" };
+		p.homeNotes = { Beta: "Beta/Beta note.md" };
+	});
+	for (const l of [...(await mw.saved.layouts.all())]) await mw.saved.layouts.delete(l.name);
+	for (const s of [...(await mw.saved.sessions.all())]) await mw.saved.sessions.delete(s.name);
+	for (const f of Object.keys(await mw.saved.templates.all())) await mw.saved.templates.set(f, null);
+	await mw.saved.templates.set("Alpha", "Templates/Lecture.md");
+	await mw.saved.layouts.save({ name: "Study", layout: [{ type: "tabs" }], scope: { path: "Alpha", locked: false }, collapsed: { left: false, right: false } });
+	await mw.saved.sessions.save(mw.sessions.capture("Morning"));
+
+	app.setting.open();
+	app.setting.openTabById(ID);
+	const page = () => app.setting.activeTab?.containerEl;
+	const row = (key) => page()?.querySelector('[data-mw-row="' + key + '"]');
+	const rows = () => [...(page()?.querySelectorAll("[data-mw-row]") ?? [])].map((e) => e.getAttribute("data-mw-row"));
+	const isOn = (key) => row(key)?.querySelector(".checkbox-container")?.hasClass("is-enabled") ?? null;
+	await until(() => row("autoColors"));
+	check("the plugin has a page in settings", app.setting.activeTab?.id, ID);
+	check("it lists the choices and everything saved", rows(), [
+		"autoColors", "homeNotesOn", "color:Alpha", "home:Beta", "template:Alpha", "layout:Study", "session:Morning",
+	]);
+	check("the switches show the saved choices", [isOn("autoColors"), isOn("homeNotesOn")], [true, true]);
+	check("a row says what it holds", [
+		row("home:Beta").querySelector(".setting-item-description").textContent,
+		row("template:Alpha").querySelector(".setting-item-description").textContent,
+		row("layout:Study").querySelector(".setting-item-description").textContent,
+		row("color:Alpha").querySelector("select").value,
+	], ["Beta/Beta note.md", "Templates/Lecture.md", "Folder: Alpha", "blue"]);
+
+	row("autoColors").querySelector(".checkbox-container").click();
+	await until(() => mw.saved.prefs.get().autoColors === false);
+	check("a switch changes the choice", mw.saved.prefs.get().autoColors, false);
+	await until(() => isOn("autoColors") === false);
+	check("and the page shows it", isOn("autoColors"), false);
+
+	await mw.saved.prefs.update((p) => { p.homeNotesOn = false; });
+	await until(() => isOn("homeNotesOn") === false);
+	check("a choice changed by a command shows on the open page", isOn("homeNotesOn"), false);
+
+	const select = row("color:Alpha").querySelector("select");
+	select.value = "green";
+	select.dispatchEvent(new Event("change"));
+	await until(() => mw.saved.prefs.get().folderColors.Alpha === "green");
+	check("a folder's color can be changed", mw.saved.prefs.get().folderColors.Alpha, "green");
+
+	const remove = async (key) => {
+		row(key).querySelector(".extra-setting-button").click();
+		await wait(300);
+	};
+	await remove("color:Alpha");
+	await remove("home:Beta");
+	await remove("template:Alpha");
+	await until(() => !row("template:Alpha"));
+	check("colors, home notes and templates can be removed", [
+		mw.saved.prefs.get().folderColors, mw.saved.prefs.get().homeNotes, await mw.saved.templates.all(),
+	], [{}, {}, {}]);
+
+	const answer = async (text) => {
+		const button = await until(() => [...activeDocument.querySelectorAll(".modal-container .modal button")].find((b) => b.textContent === text));
+		button.click();
+		await wait(300);
+	};
+	await remove("layout:Study");
+	await answer("Cancel");
+	check("deleting a layout asks first", (await mw.saved.layouts.all()).map((l) => l.name), ["Study"]);
+	await remove("layout:Study");
+	await answer("Delete");
+	await remove("session:Morning");
+	await answer("Delete");
+	await until(() => !row("session:Morning"));
+	check("layouts and sessions can be deleted", [(await mw.saved.layouts.all()).length, (await mw.saved.sessions.all()).length], [0, 0]);
+	check("what is left is the two switches", rows(), ["autoColors", "homeNotesOn"]);
+	check("an empty list says which command adds to it", (page().textContent.match(/None yet\. Add one with the command/g) ?? []).length, 5);
+
+	// Obsidian before 1.13 has no declarative settings: it calls display(), which draws the same page.
+	await mw.saved.templates.set("Alpha", "Templates/Lecture.md");
+	const tab = app.setting.activeTab;
+	tab.display();
+	check("drawn the old way, the page has the same rows", rows(), ["autoColors", "homeNotesOn", "template:Alpha"]);
+	check("with their text, headings and empty lists", [
+		row("template:Alpha").querySelector(".setting-item-description").textContent,
+		[...page().querySelectorAll(".setting-item-heading")].map((h) => h.textContent),
+		page().querySelectorAll("p.setting-item-description").length,
+	], ["Templates/Lecture.md", ["Folder colors", "Home notes", "Templates for new notes", "Saved window layouts", "Sessions"], 4]);
+	row("template:Alpha").querySelector(".extra-setting-button").click();
+	await until(async () => !Object.keys(await mw.saved.templates.all()).length);
+	check("and its buttons work", await mw.saved.templates.all(), {});
+	const saved = await until(async () => { const d = await savedData(); return d.layouts.length === 0 && d.sessions.length === 0 ? d : null; });
+	check("the changes are in data.json", [saved.prefs.autoColors, saved.prefs.homeNotesOn, saved.prefs.folderColors, saved.folderTemplates], [false, false, {}, {}]);
+
+	app.setting.close();
+	await mw.saved.prefs.update((p) => { p.autoColors = true; p.homeNotesOn = true; });
+}

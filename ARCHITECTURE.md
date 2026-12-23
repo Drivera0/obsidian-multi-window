@@ -14,7 +14,7 @@ The plugin makes each pop-out a full window (sidebars, explorer, ribbon, status 
 flowchart TD
     main["main.ts<br/>builds the core, loads the features"]
 
-    subgraph features["Features (features.ts: 26 entries, each loads on its own)"]
+    subgraph features["Features (features.ts: 27 entries, each loads on its own)"]
         direction LR
         f1["Scoped panels<br/>Search, graph, tags,<br/>backlinks, Bases, switcher"]
         f2["Per-window choices<br/>color, zoom, theme,<br/>focus mode"]
@@ -150,6 +150,14 @@ sequenceDiagram
 
 `FolderScope` does not know which panels exist. A new scoped panel listens for the event and needs no change anywhere else.
 
+### 7. The settings page is described once and drawn two ways
+
+Obsidian 1.13 added declarative settings (`getSettingDefinitions()`), which also puts a plugin's settings in the settings search. The plugin supports Obsidian from 1.7.2, where only the older `display()` exists.
+
+`settingsTab.ts` builds one description of the page from `Saved` (rows with a name, a line of text and their controls). `getSettingDefinitions()` hands it to Obsidian 1.13 and later; `display()` draws the same rows itself on older versions. The page listens for `prefs-change`, so a choice changed by a command shows on the open page.
+
+Trade-off: two short drawing paths instead of one. The end-to-end suite runs both: the page as the app draws it, then `display()` called directly.
+
 ## Testing
 
 | Level | What | How |
@@ -163,4 +171,4 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 ## Known limits
 
 - Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
-- There is no settings tab: every choice is a command.
+- The settings page lists and removes what was saved, but adding (a color, a home note, a template, a layout) is still done with a command, in the window it is for.

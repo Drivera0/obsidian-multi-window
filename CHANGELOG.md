@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-22
+
+### Added
+
+- A settings page (**Settings → Multi Window**): turn automatic window colors and folder home notes on or off, change or remove a folder's color, remove home notes and templates, and delete saved layouts and sessions. On Obsidian 1.13 and later it also shows up in the settings search.
+
 ## [0.23.9] - 2026-12-22
 
 ### Changed
@@ -391,7 +397,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.9...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.0...HEAD
+[0.24.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.9...0.24.0
 [0.23.9]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.8...0.23.9
 [0.23.8]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...0.23.8
 [0.23.7]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...0.23.7

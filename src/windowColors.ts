@@ -76,9 +76,9 @@ export class WindowColors extends Component {
 	}
 }
 
-const AUTO = "auto";
+export const AUTO = "auto";
 type Choice = FolderColor | typeof AUTO;
-const LABEL: Record<Choice, string> = {
+export const COLOR_LABEL: Record<Choice, string> = {
 	auto: "Automatic (by window number)",
 	none: "No color",
 	red: "Red",
@@ -141,7 +141,7 @@ class ColorSuggestModal extends FuzzySuggestModal<Choice> {
 	}
 
 	getItemText(choice: Choice): string {
-		return LABEL[choice];
+		return COLOR_LABEL[choice];
 	}
 
 	onChooseItem(choice: Choice): void {

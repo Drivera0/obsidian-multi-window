@@ -49,6 +49,15 @@ describe("Saved layouts and sessions", () => {
 		assert.equal((await saved.layouts.all()).length, 1);
 	});
 
+	it("can be read without waiting: empty until data.json is read", async () => {
+		const { saved } = setup({ layouts: [layout("Study")], folderTemplates: { Physics: "T.md" } });
+		assert.deepEqual(saved.layouts.current(), []);
+		assert.deepEqual(saved.templates.current(), {});
+		await saved.loaded();
+		assert.deepEqual(saved.layouts.current().map((l) => l.name), ["Study"]);
+		assert.deepEqual(saved.templates.current(), { Physics: "T.md" });
+	});
+
 	it("keeps layouts and sessions apart", async () => {
 		const { saved } = setup();
 		await saved.layouts.save(layout("Study"));

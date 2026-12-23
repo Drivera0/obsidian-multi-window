@@ -14,6 +14,7 @@ import { ScopedBacklinks, ScopedBases, ScopedBookmarks, ScopedTags } from "./sco
 import { ScopedSearch } from "./scopedSearch";
 import { ScopedSwitcher } from "./scopedSwitcher";
 import { addSessionCommands } from "./sessions";
+import { MultiWindowSettingTab } from "./settingsTab";
 import { SmartPluginsCompat } from "./smartPlugins";
 import { addArrangeCommands } from "./windowArrange";
 import { WindowChrome } from "./windowChrome";
@@ -156,6 +157,11 @@ export function features(): Feature[] {
 				);
 				plugin.addChild(chrome);
 			},
+		},
+		{
+			// The plugin's page in Obsidian's settings.
+			id: "settings-tab",
+			load: ({ app, plugin, saved }) => plugin.addSettingTab(new MultiWindowSettingTab(app, plugin, saved)),
 		},
 	];
 }

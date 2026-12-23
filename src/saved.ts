@@ -15,6 +15,11 @@ export class NamedList<K extends "layouts" | "sessions"> {
 		return (await this.store.load())[this.key];
 	}
 
+	/** The list as it is now, without waiting: empty until data.json is read. */
+	current(): readonly SavedData[K][number][] {
+		return this.store.data[this.key];
+	}
+
 	/** Save `item`, in place of any saved one with the same name. */
 	async save(item: SavedData[K][number]): Promise<void> {
 		const list: { name: string }[] = (await this.store.load())[this.key];
@@ -38,6 +43,11 @@ export class FolderTemplates {
 
 	async all(): Promise<Readonly<Record<string, string>>> {
 		return (await this.store.load()).folderTemplates;
+	}
+
+	/** The templates as they are now, without waiting: none until data.json is read. */
+	current(): Readonly<Record<string, string>> {
+		return this.store.data.folderTemplates;
 	}
 
 	/** Set (or with null, remove) the template for new notes in `folder`. */

@@ -33,6 +33,7 @@ To try a build, copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.
 | Combined windows | `windowGroups.ts`, `groupModel.ts` |
 | Restoring windows after a restart | `persistence.ts` |
 | What the user saved or chose (layouts, sessions, templates, choices) | `saved.ts`; commands in `layouts.ts`, `sessions.ts` |
+| The page in Obsidian's settings | `settingsTab.ts` |
 | Colors, zoom, arrange, reading window, linked scrolling | `windowColors.ts`, `colors.ts`, `windowZoom.ts`, `windowArrange.ts`, `arrange.ts`, `readingWindow.ts`, `linkedScroll.ts` |
 | Go to / move to window N | `windowHotkeys.ts` |
 | Other plugins | `folderFocus.ts` (Folder Focus Mode), `smartPlugins.ts` (Smart Connections, Smart Lookup) |
