@@ -14,6 +14,13 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.23.9] - 2026-12-22
+
+### Changed
+
+- A window's home note opens when the window starts showing a folder, and no longer also when that folder is locked or renamed.
+- Inside the plugin, each event now says what changed (the folder and lock, the sidebar and its state), and the compiler checks every sender and listener against it.
+
 ## [0.23.8] - 2026-12-22
 
 ### Changed
@@ -384,7 +391,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.8...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.9...HEAD
+[0.23.9]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.8...0.23.9
 [0.23.8]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...0.23.8
 [0.23.7]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.6...0.23.7
 [0.23.6]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.5...0.23.6

@@ -294,7 +294,7 @@ export async function persistenceSetup() {
 	mw.scope.set(window, folder("Alpha"), true);
 	mw.manager.setCollapsed(a, "right", true);
 	mw.manager.setCollapsed(b, "right", false);
-	app.workspace.trigger("multi-window:sidebar-toggle", a.win);
+	app.workspace.trigger("multi-window:sidebar-toggle", { win: a.win, side: "right", collapsed: true });
 	await wait(2000);
 	app.workspace.requestSaveLayout();
 	const savedNow = async () => (await savedData()).windows.map((w) => [w.scope?.path ?? null, w.collapsed.right]).sort();

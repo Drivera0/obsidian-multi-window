@@ -116,12 +116,16 @@ A window the user closes is forgotten a few seconds later. Windows that close be
 
 The core triggers events on Obsidian's workspace, and features listen:
 
-| Event | Fired when |
-| --- | --- |
-| `multi-window:scope-change` | A window's folder or lock changes |
-| `multi-window:sidebar-toggle` | A sidebar of one of our windows is shown or hidden |
-| `multi-window:group-change` | Windows are combined, switched, separated or renumbered |
-| `multi-window:prefs-change` | Saved choices are loaded or changed |
+| Event | Fired when | Tells listeners |
+| --- | --- | --- |
+| `multi-window:scope-change` | A window's folder or lock changes | The window, its folder and lock now, and why: `folder`, `lock` or `redraw` (a folder was renamed) |
+| `multi-window:sidebar-toggle` | A sidebar of one of our windows is shown or hidden | The window, the side, and whether it is now collapsed |
+| `multi-window:group-change` | Windows are combined, switched, separated or renumbered | A window that changed |
+| `multi-window:prefs-change` | Saved choices are loaded or changed | Nothing: listeners redo what they show from all the choices |
+
+`events.ts` has one type, `MultiWindowEvents`, that maps each event name to what it tells. `emit()` and `workspace.on()` are typed from it, so a trigger that leaves a field out, or a listener that reads one that is not there, does not compile.
+
+Trade-off: `prefs-change` says nothing about which choice changed. Each listener rebuilds a few CSS classes or one status bar item, so telling them apart would save little, and a listener cannot miss a choice it depends on.
 
 Example: choosing a folder for a window.
 
@@ -158,6 +162,5 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 ## Known limits
 
-- Events carry only the window that changed, so listeners re-read the state they care about.
 - Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
 - There is no settings tab: every choice is a command.

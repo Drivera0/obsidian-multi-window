@@ -58,7 +58,7 @@ export abstract class ScopedViews extends Component {
 		// A panel opened, closed or moved to another window (Obsidian 1.16 can do that).
 		this.registerEvent(workspace.on("layout-change", () => this.update()));
 		this.registerEvent(
-			workspace.on(SCOPE_CHANGE_EVENT, (win) => {
+			workspace.on(SCOPE_CHANGE_EVENT, ({ win }) => {
 				for (const [view, s] of this.views) if (view.containerEl.win === win) s.wide = false;
 				this.update();
 			}),

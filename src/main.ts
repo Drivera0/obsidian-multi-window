@@ -3,7 +3,7 @@ import { Core, loadFeatures } from "./feature";
 import { features } from "./features";
 import { FileTreeView } from "./fileTreeView";
 import { FolderScope } from "./folderScope";
-import { PREFS_CHANGE_EVENT } from "./events";
+import { emit, PREFS_CHANGE_EVENT } from "./events";
 import { Persistence } from "./persistence";
 import { Saved } from "./saved";
 import { Store } from "./store";
@@ -39,7 +39,7 @@ export default class MultiWindowPlugin extends Plugin {
 		this.groups = this.addChild(new WindowGroups(this.app, this.manager, this.scope));
 		// data.json, and what the user saved or chose in it.
 		const store = new Store({ load: () => this.loadData(), save: (data) => this.saveData(data) });
-		this.saved = new Saved(store, () => this.app.workspace.trigger(PREFS_CHANGE_EVENT, window));
+		this.saved = new Saved(store, () => emit(this.app.workspace, PREFS_CHANGE_EVENT, {}));
 		// Remember each window's folder, lock, collapsed sidebars and combined windows across restarts.
 		this.persistence = this.addChild(new Persistence(this.app, store, this.saved, this.manager, this.scope, this.groups));
 		this.sessions = new Sessions(this.app, this.manager, this.groups, this.scope, this.saved);

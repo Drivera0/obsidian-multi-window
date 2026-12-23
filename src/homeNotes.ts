@@ -1,4 +1,4 @@
-import { App, Component, FuzzySuggestModal, Notice, Plugin, TFile } from "obsidian";
+import { App, Component, FuzzySuggestModal, Notice, Plugin, TFile, TFolder } from "obsidian";
 import { SCOPE_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { homeNoteFor } from "./paths";
@@ -23,7 +23,12 @@ export class HomeNotes extends Component {
 	}
 
 	onload(): void {
-		this.registerEvent(this.app.workspace.on(SCOPE_CHANGE_EVENT, (win: Window) => void this.openHome(win)));
+		// A window that starts showing a folder; not one whose lock changed, or whose folder was renamed.
+		this.registerEvent(
+			this.app.workspace.on(SCOPE_CHANGE_EVENT, ({ win, scope, reason }) => {
+				if (reason === "folder" && scope) void this.openHome(win, scope.folder);
+			}),
+		);
 	}
 
 	/** The home note of `folder`, or null. */
@@ -34,10 +39,8 @@ export class HomeNotes extends Component {
 		return file instanceof TFile ? file : null;
 	}
 
-	private async openHome(win: Window): Promise<void> {
+	private async openHome(win: Window, folder: TFolder): Promise<void> {
 		if (!this.saved.prefs.get().homeNotesOn || win.closed) return;
-		const folder = this.scope.get(win)?.folder;
-		if (!folder) return;
 		const leaf = editorLeafOf(this.manager, win);
 		// Only into an empty tab: a note already open stays.
 		if (!leaf || leaf.view.getViewType() !== "empty") return;

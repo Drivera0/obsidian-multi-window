@@ -1,5 +1,5 @@
 import { App, Component, Notice, Plugin, TextFileView, TFolder, WorkspaceItem, WorkspaceLeaf } from "obsidian";
-import { GROUP_CHANGE_EVENT } from "./events";
+import { emit, GROUP_CHANGE_EVENT } from "./events";
 import type { FolderScope } from "./folderScope";
 import { lowestFree, Member, neighborIndex, resolveNumbers, shownIndex } from "./groupModel";
 import { forgetFoldKey, restoreFoldKey, useOwnFoldKey } from "./internals/explorer";
@@ -221,7 +221,7 @@ export class WindowGroups extends Component {
 	}
 
 	private changed(win: Window): void {
-		this.app.workspace.trigger(GROUP_CHANGE_EVENT, win);
+		emit(this.app.workspace, GROUP_CHANGE_EVENT, { win });
 	}
 
 	/** The number of the window shown in `win`, or null if it is not one of ours. */

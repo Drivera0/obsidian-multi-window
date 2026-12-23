@@ -69,7 +69,7 @@ export class WindowIndicator extends Component {
 		this.registerEvent(workspace.on(GROUP_CHANGE_EVENT, () => this.update()));
 		this.registerEvent(workspace.on("window-close", (_w, win) => this.forget(win)));
 		this.registerEvent(
-			workspace.on(SCOPE_CHANGE_EVENT, (win) => {
+			workspace.on(SCOPE_CHANGE_EVENT, ({ win }) => {
 				this.applyTitle(win);
 				this.update();
 			}),

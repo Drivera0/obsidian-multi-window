@@ -8,7 +8,7 @@ import {
 } from "obsidian";
 import { reapplyIconize } from "./internals/plugins";
 import { createTabNextTo, getChildren, getCurrentTabIndex, getItemEl, getSidedockWidth, selectTab, setItemSize } from "./internals/workspace";
-import { SIDEBAR_TOGGLE_EVENT } from "./events";
+import { emit, SIDEBAR_TOGGLE_EVENT } from "./events";
 import { columnWidths, toPercents } from "./layout";
 import type { Side } from "./savedData";
 import { isWithin, ManagedWindow, WindowRegistry } from "./windowRegistry";
@@ -339,7 +339,7 @@ export class WindowManager {
 			this.applyWidths(m, this.layoutWidth(m));
 			for (const leaf of this.windows.leavesIn(m.container)) leaf.view?.onResize();
 		}
-		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
+		emit(this.app.workspace, SIDEBAR_TOGGLE_EVENT, { win: m.win, side, collapsed });
 	}
 
 	/** Show a column again that we hid, in a window we no longer manage (its explorer was closed). */
@@ -456,7 +456,7 @@ export class WindowManager {
 			edge.detach();
 		}
 		if (built) setItemSize(built, SIZE.side);
-		this.app.workspace.trigger(SIDEBAR_TOGGLE_EVENT, m.win);
+		emit(this.app.workspace, SIDEBAR_TOGGLE_EVENT, { win: m.win, side, collapsed: false });
 	}
 
 	/** Undo what the manager changed in open windows and stop its timers (on unload). */
