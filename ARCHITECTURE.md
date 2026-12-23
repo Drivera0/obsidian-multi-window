@@ -74,6 +74,8 @@ All of that access is in `src/internals/`, one file per part of Obsidian. Every 
 - catches its own errors and warns once in the console, naming the missing API;
 - returns a neutral value (`null`, `false`, `[]`) so the caller falls back to public-API behaviour.
 
+Where the plugin has to change what Obsidian or another plugin does, it replaces a method or a property through `internals/patch.ts` (`replaceMethod`, `replaceProperty`). Other plugins patch the same things, and plugins unload in any order. So each replacement keeps a switch: if it is still on top when the plugin unloads, what was there is put back; if another plugin has patched on top since, theirs is left alone and ours stays in the chain, passing every call straight through. Nothing of the plugin runs after it has unloaded.
+
 **Trade-off.** It costs a wrapper function per internal, and callers must handle "not available". In return, an Obsidian update that breaks an internal turns one feature off instead of breaking the plugin, and the console says which API went missing.
 
 ### 2. A window is ours by what its layout looks like now
@@ -170,5 +172,4 @@ The split between pure logic and Obsidian code exists for the first row: anythin
 
 ## Known limits
 
-- Two patches are properties, not methods (Folder Focus Mode's focus, and whether a sidebar view follows the active note). They are put back on unload, but do not have the pass-through that method patches have (see `internals/patch.ts`) if another plugin redefines the same property on top.
 - The settings page lists and removes what was saved, but adding (a color, a home note, a template, a layout) is still done with a command, in the window it is for.

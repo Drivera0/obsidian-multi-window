@@ -14,6 +14,12 @@ Version tags match `manifest.json` exactly, with no `v` prefix, as Obsidian requ
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-22
+
+### Fixed
+
+- The same protection as in 0.23.7, for the two places where the plugin changes a property instead of a method (Folder Focus Mode's focus, and whether a sidebar panel follows the active note): turned off underneath another plugin's change, Multi Window's layer only passes reads and writes through.
+
 ## [0.24.0] - 2026-12-22
 
 ### Added
@@ -397,7 +403,8 @@ New windows now look and behave like the main window.
   opens it in that same window.
 - Right-click a file or folder for new note, new folder, rename and delete.
 
-[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.0...HEAD
+[Unreleased]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.1...HEAD
+[0.24.1]: https://github.com/Drivera0/obsidian-multi-window/compare/0.24.0...0.24.1
 [0.24.0]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.9...0.24.0
 [0.23.9]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.8...0.23.9
 [0.23.8]: https://github.com/Drivera0/obsidian-multi-window/compare/0.23.7...0.23.8
